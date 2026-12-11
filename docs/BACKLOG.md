@@ -1,0 +1,76 @@
+# Backlog
+
+Roles: `[F]` Design run · `[O]` Build run, needs a spec in `docs/specs/<id>.md` · `[O-free]` Build run, no spec needed · `[BRIAN]` only Brian can do it.
+Mark done as `- [x] ID ... (YYYY-MM-DD, commit)`. Work top to bottom inside the earliest open milestone. Rules: `docs/RUN_RULES.md`.
+
+Already built before this backlog (Phases 1-3): input seam, the one-item serving loop, title/shop/closing screens, attract pause, parent exit, asset-swap seam, config knobs, 99 test assertions, CI.
+
+## M0 — Foundations
+
+- [ ] M0-1 [F] Write `docs/ARCHITECTURE.md` from the code as it is: rules/view split, scene flow, asset and audio seams, config. Then the changes needed for what is coming: content as data (items, customers, themes, activities) instead of the `ITEM_POOL` constant, an activity interface so serving is one activity among several, save data, and a view layer that could be 2D or 3D.
+- [ ] M0-2 [F] Write `docs/LEARNING.md`: what a 4-5 year old can do, the skills ladder (counting 1-5 then to 10, colors, shapes, big/small, sorting, matching, coins worth 1, two-part requests), how difficulty steps up and down, session pacing, and wording rules for spoken lines (short, warm, same phrasing every time).
+- [ ] M0-3 [O] Customers talk: device text-to-speech fallback inside `audio.gd` when no clip exists for a line; line texts in one table generated from `tools/voice_lines.csv`; rate from `voice_speed`; a different pitch per customer; a log of spoken lines for tests; silent and safe when the device has no voice.
+- [ ] M0-4 [O] Order picture bubble over the customer showing what was asked for; tapping the customer repeats the order (spoken and bubble pulse).
+- [ ] M0-5 [O] Screenshot and fixture harness: `-- --screenshot=PATH --fixture=NAME` renders a named scene state to PNG and quits; works under `xvfb-run`.
+- [ ] M0-6 [O] Bot player: plays a whole session headless through synthetic pointers and prints one result line; `-- --bot`.
+- [ ] M0-7 [O-free] Add `docs/RUN_RULES.md`, `CLAUDE.md` and the backlog to the README layout section; README test command points at `tools/run_tests.sh`.
+
+## M1 — Art style choice
+
+- [ ] M1-1 [F] Art bake-off: build the same scene (counter, shelf of six items, one customer ordering with a bubble) as three fixtures: A cel-shaded 3D with ink outlines, B layered 2D / 2.5D, C flat vector. Add a few frames of motion for each (customer bounce, item pickup). Save to `docs/screenshots/art-bakeoff/`, write `docs/ART_STYLE.md` with honest trade-offs (look, effort per new item, tablet performance, fit with the slug-named PNG pipeline and Brian's ComfyUI art), and send all three to Brian with SendUserFile.
+- [ ] M1-2 [BRIAN] Pick a style (or a mix) and write it in `docs/PLAYTEST_NOTES.md` under "Decisions". Until then new content uses simple vector sprites under the existing slugs.
+- [ ] M1-3 [F] After M1-2: style guide (palette, line, proportions, animation rules, asset sizes, the ComfyUI style words for `tools/comfy_batch.py`) and specs to apply it.
+- [ ] M1-4 [O] After M1-3: shop, shelf, customers, shopkeeper and the 8 current items in the chosen style.
+
+## M2 — Content as data, more of everything
+
+- [ ] M2-1 [F] Specs for M2-2 to M2-6.
+- [ ] M2-2 [O] Items, customers and themes move to data files; `ShopModel` reads them; `tools/assets.csv` and `tools/voice_lines.csv` stay in step. No behavior change; tests prove it.
+- [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one.
+- [ ] M2-4 [O] Themes: fruit stand, bakery, toy shop, pet shop, each with its own shelf, background and about 10 items. A start screen a child can use alone: one big picture button per theme, spoken on touch.
+- [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions.
+- [ ] M2-6 [O] Idle help in the round: after a quiet spell the customer repeats the order, then the right item wiggles. Never a visible timer.
+- [ ] M2-7 [O-free] Checkpoint build for M2.
+
+## M3 — Learning
+
+- [ ] M3-1 [F] Specs for M3-2 to M3-9, following `docs/LEARNING.md`.
+- [ ] M3-2 [O] Counting orders: "three bananas"; items counted aloud as they are handed over; the bubble shows the count as pictures.
+- [ ] M3-3 [O] Attribute orders: color, shape, big/small ("the big blue ball").
+- [ ] M3-4 [O] Activity: restock by sorting (put each thing on its matching shelf).
+- [ ] M3-5 [O] Activity: coins in the till (the customer pays 1-5 coins worth 1; count them in).
+- [ ] M3-6 [O] Activity: bagging (match shapes or sizes to the right bag or box).
+- [ ] M3-7 [O] Two-part requests ("an apple and a pear").
+- [ ] M3-8 [O] Gentle adaptive difficulty: steps up after a streak, down after two misses, ceiling set by the grown-up; replaces the fixed `hint_rounds` schedule while keeping the knob as an override.
+- [ ] M3-9 [O] Session mix: serving and activities interleaved to fit about five minutes; session length knob in minutes.
+- [ ] M3-10 [O] Keepsakes: a sticker for each finished session on a sticker shelf. Nothing can be lost.
+- [ ] M3-11 [O-free] Checkpoint build for M3.
+
+## M4 — Feel
+
+- [ ] M4-1 [F] Specs for M4-2 to M4-5.
+- [ ] M4-2 [O] Animation pass: squash and stretch, anticipation, happy reactions, opening and closing the shop.
+- [ ] M4-3 [O] Real sound effects and music (original or CC0, OGG under the existing slugs), with volume knobs.
+- [ ] M4-4 [O] Grown-up corner: the corner hold opens a small panel instead of quitting: session length, sound, speech rate, difficulty ceiling, reset stickers, quit.
+- [ ] M4-5 [O] Speech polish: consistent phrasing across all lines, counting cadence, praise that names what she did.
+- [ ] M4-6 [O-free] Checkpoint build for M4.
+
+## M5 — Android tablet
+
+- [ ] M5-1 [F] Spec the Android target: export preset, Mobile renderer, landscape lock, safe areas and system gesture edges (the parent corner must not collide with them), palm and second-finger handling, text-to-speech on Android, no network permission.
+- [ ] M5-2 [O] Android export preset and a GitHub Actions workflow that builds a debug APK and puts it on `playtest-builds`. If pushing a workflow file is refused, write `docs/INSTALL.md` steps for exporting from the Godot editor and mark the workflow part `[BRIAN]`.
+- [ ] M5-3 [O] Tablet touch tuning: target sizes at 8 to 11 inches, edge margins, drag smoothing, accidental-touch tolerance.
+- [ ] M5-4 [O] Performance pass for mid-range Android tablets.
+- [ ] M5-5 [BRIAN] Install the APK on a tablet, play a session with your child, write what happened in `docs/PLAYTEST_NOTES.md`.
+
+## M6 — v1.0
+
+- [ ] M6-1 [F] Check every point of section 3 of the design against `main`; open items for any gap.
+- [ ] M6-2 [O-free] Final checkpoint build, `docs/INSTALL.md`, README, `docs/DESIGN.md` and `docs/PLAYTEST.md` brought up to date.
+- [ ] M6-3 [F] Stop condition in `docs/RUN_RULES.md`.
+
+## After v1.0 (not scheduled)
+
+- Camera / motion play through a pose provider on the input seam, in the style of Nex Playground.
+- iPad build.
+- Kokoro voice clips and ComfyUI art from Brian's Mac for the new lines and items.
