@@ -31,6 +31,9 @@ pointing/emulate_touch_from_mouse=true
 [audio]
 
 buses/default_bus_layout="res://audio_bus_layout.tres"
+; Customers speak with the device's built-in voice when a line has no recorded
+; clip (scripts/audio.gd). Without this every tts call logs an error.
+general/text_to_speech=true
 
 [shopkeeper]
 

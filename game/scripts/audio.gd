@@ -1,20 +1,106 @@
 class_name ShopAudio
 extends Node
 
-## Sound for the shop: two audio buses (SFX, Voice), a small pool of players, and
-## a named cue per game event. Every sound is fetched BY SLUG through AssetLibrary,
-## so Phase 3's real SFX/voice drop in with zero code change — a real `pop.ogg`
-## simply wins over the placeholder `pop.wav`, a `order_apple.ogg` is spoken where
-## there was silence (see docs/DESIGN.md "Asset naming contract").
+## Sound for the shop: two audio buses (SFX, Voice), a small pool of players, a
+## named cue per game event, and the customers' speech.
 ##
-## Nothing here hard-codes a path or crashes over a missing file: an absent cue is
-## simply silent (AssetLibrary returns null). The Phase 2 placeholder beeps live
-## in assets/sfx/*.wav until the Mac pass; voice is silent until order_*/thanks
-## files land.
+## Every sound is fetched BY SLUG through AssetLibrary, so real SFX and voice
+## clips drop in with zero code change (see docs/DESIGN.md "Asset naming
+## contract"). Nothing here hard-codes a path or crashes over a missing file.
+##
+## Speech (M0-3): game code asks for a line by slug: play_order(), play_thanks(),
+## play_oops(), or say(). For each line, most specific first:
+##   recorded clip <slug>_c<n>  ->  recorded clip <slug>
+##   ->  the device's built-in voice speaking Lines.text(slug)  ->  silence.
+## Lines wait their turn (one at a time, never cut off), and every request is
+## written to a spoken log whichever way it was answered, so tests can check the
+## words on a machine with no voice. DeviceSpeech below is the ONLY code in the
+## game that calls DisplayServer.tts_* (hard boundary 4).
 ##
 ## Usage: add as a child node, call config(), then play("pop"),
-## play_order(item_id, customer_no), play_thanks(customer_no). shop.gd already
-## calls the right cue on every event, so Phase 3 is purely an asset swap.
+## play_order(item_id, customer_no), play_thanks(customer_no).
+
+
+## Something that can speak text aloud. The default is DeviceSpeech; tests put
+## in a fake with set_speech_backend().
+class SpeechBackend extends RefCounted:
+	func available() -> bool:
+		return false
+
+	## Speak `text`; call `_on_done` exactly once when it ends or is cancelled.
+	func speak(_text: String, _pitch: float, _rate: float, _on_done: Callable) -> void:
+		pass
+
+	func stop() -> void:
+		pass
+
+
+## The device's built-in text-to-speech. Looks for a voice once; with no voice
+## it reports unavailable and never touches the speech engine again (under xvfb
+## the feature exists but has no voices, and speaking would log errors).
+class DeviceSpeech extends SpeechBackend:
+	var _voice_id := ""
+	var _volume := 80
+	var _utterance := 0
+	var _on_done: Callable = Callable()
+
+	func _init(voice_hint: String = "", volume: int = 80) -> void:
+		_volume = clampi(volume, 0, 100)
+		if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+			return
+		if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
+			return
+		_voice_id = _pick_voice(DisplayServer.tts_get_voices(), voice_hint)
+		if _voice_id == "":
+			return
+		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _utterance_over)
+		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _utterance_over)
+
+	## Preferred name among English voices, else first English, else first of any.
+	static func _pick_voice(voices: Array, voice_hint: String) -> String:
+		var english: Array = []
+		for v in voices:
+			if str(v.get("language", "")).to_lower().begins_with("en"):
+				english.append(v)
+		var hint := voice_hint.strip_edges().to_lower()
+		if hint != "":
+			for v in english:
+				if str(v.get("name", "")).to_lower().contains(hint):
+					return str(v.get("id", ""))
+		if not english.is_empty():
+			return str(english[0].get("id", ""))
+		if not voices.is_empty():
+			return str(voices[0].get("id", ""))
+		return ""
+
+	func set_volume(volume: int) -> void:
+		_volume = clampi(volume, 0, 100)
+
+	func available() -> bool:
+		return _voice_id != ""
+
+	func speak(text: String, pitch: float, rate: float, on_done: Callable) -> void:
+		if not available():
+			if on_done.is_valid():
+				on_done.call_deferred()
+			return
+		_utterance += 1
+		_on_done = on_done
+		DisplayServer.tts_speak(text, _voice_id, _volume, clampf(pitch, 0.0, 2.0), clampf(rate, 0.1, 10.0), _utterance, false)
+
+	func stop() -> void:
+		_on_done = Callable()
+		if available():
+			DisplayServer.tts_stop()
+
+	func _utterance_over(id: int) -> void:
+		if id != _utterance:
+			return
+		var cb := _on_done
+		_on_done = Callable()
+		if cb.is_valid():
+			cb.call()
+
 
 const _SFX_BUS := "SFX"
 const _VOICE_BUS := "Voice"
@@ -31,17 +117,46 @@ const _CUES := {
 
 const _SFX_VOICES := 6   # small pool so overlapping cues don't cut each other off
 
-var _voice_speed: float = 1.0
+## Device-speech pitch per customer, so each one keeps one voice for the whole
+## game: 1 child, 2 grandma, 3 dog, 4 robot, 5 rabbit.
+# moves to data/customers.json in M2-2
+const _TTS_PITCH := {1: 1.25, 2: 0.95, 3: 1.10, 4: 0.80, 5: 1.35}
+
+const _QUEUE_CAP := 3     # lines waiting behind the one being spoken
+const _LOG_CAP := 200
+## If a line has not reported its end after this long, move on, so one lost
+## device callback can never leave the customers silent for the whole session.
+const _LINE_TIMEOUT_S := 10.0
+
+## One device voice for the whole run: the voice is looked up once, and its
+## callbacks stay valid across scene changes.
+static var _device: DeviceSpeech = null
+
+var _rate: float = 0.9
+var _tts_on := true
+var _tts_voice := ""
+var _tts_volume := 80
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_next := 0
 var _voice_player: AudioStreamPlayer
 
+var _backend: SpeechBackend = null
+var _clip_lookup: Callable = Callable()
+var _queue: Array = []            # waiting lines: {slug, customer}
+var _current: Dictionary = {}     # the line being spoken; empty when idle
+var _token := 0                   # identifies the current line to late callbacks
+var _line_age := 0.0
+var _log: Array = []
+
 
 func config(cfg: GameConfig) -> void:
 	if cfg != null:
-		_voice_speed = cfg.voice_speed
-		if _voice_player != null:
-			_voice_player.pitch_scale = _voice_speed
+		_rate = cfg.voice_speed
+		_tts_on = cfg.tts
+		_tts_voice = cfg.tts_voice
+		_tts_volume = cfg.tts_volume
+		if _device != null:
+			_device.set_volume(_tts_volume)
 
 
 func _ready() -> void:
@@ -52,8 +167,20 @@ func _ready() -> void:
 		_sfx_players.append(p)
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.bus = _VOICE_BUS if _bus_exists(_VOICE_BUS) else "Master"
-	_voice_player.pitch_scale = _voice_speed
+	_voice_player.finished.connect(_on_clip_finished)
 	add_child(_voice_player)
+
+
+func _exit_tree() -> void:
+	stop_speech()
+
+
+func _process(delta: float) -> void:
+	if _current.is_empty():
+		return
+	_line_age += delta
+	if _line_age > _LINE_TIMEOUT_S:
+		_line_done(_token)
 
 
 ## Play a game-event SFX cue by name (see _CUES). No-op if no file is present yet.
@@ -70,37 +197,154 @@ func play(cue: String) -> void:
 	player.play()
 
 
-## Speak a customer's order. Prefers a per-customer line if one exists
-## (order_<item>_c<n>), else the shared line (order_<item>). Silent until Phase 3
-## voice lands — each customer gets its own Kokoro voice there (see DESIGN).
+# --- speech -------------------------------------------------------------------
+
+## Speak a customer's order: "Can I have an apple, please?"
 func play_order(item_id: String, customer_no: int = -1) -> void:
-	_speak(_voice_slugs("order_" + item_id, customer_no))
+	say("order_" + item_id, customer_no)
 
 
-## A thank-you after a correct delivery. Per-customer (thanks_c<n>) if present,
-## else the shared thanks. A name-baked variant ("thanks, Rose!") can ship as a
-## customer-specific file with no code change.
+## The thank-you after a correct delivery.
 func play_thanks(customer_no: int = -1) -> void:
-	_speak(_voice_slugs("thanks", customer_no))
+	say("thanks", customer_no)
+
+
+## After a wrong item: the customer names what she was given, kindly.
+func play_oops(item_id: String, customer_no: int = -1) -> void:
+	say("oops_" + item_id, customer_no)
+
+
+## Queue a line by slug. It starts at once when nothing is being said, else it
+## waits. At most _QUEUE_CAP lines wait; when full the oldest waiting line is
+## dropped (never the one being spoken).
+func say(slug: String, customer_no: int = -1) -> void:
+	var line := {"slug": slug, "customer": customer_no}
+	if _current.is_empty():
+		_start(line)
+		return
+	_queue.append(line)
+	while _queue.size() > _QUEUE_CAP:
+		_queue.pop_front()
+
+
+## Like say(), but does nothing when that line is already being spoken or is
+## waiting (a tap on the customer repeats the order once, not in a stack).
+func say_once(slug: String, customer_no: int = -1) -> void:
+	if not _current.is_empty() and _current["slug"] == slug:
+		return
+	for line in _queue:
+		if line["slug"] == slug:
+			return
+	say(slug, customer_no)
+
+
+func is_speaking() -> bool:
+	return not _current.is_empty()
+
+
+## Drop every waiting line and silence the one being spoken.
+func stop_speech() -> void:
+	_queue.clear()
+	_current = {}
+	_token += 1
+	if _voice_player != null and _voice_player.playing:
+		_voice_player.stop()
+	if _backend != null:
+		_backend.stop()
+
+
+## Use this voice instead of the device's (tests). Call before or after _ready.
+func set_speech_backend(b: SpeechBackend) -> void:
+	_backend = b
+
+
+## Replace "is there a recorded clip for this slug?" (tests). An invalid
+## Callable restores the default, which asks AssetLibrary.
+func set_clip_lookup(lookup: Callable) -> void:
+	_clip_lookup = lookup
+
+
+## What was asked to be spoken, oldest first: Array of
+## { slug, text, backend ("clip" | "tts" | "none"), customer }.
+func spoken_log() -> Array:
+	return _log.duplicate(true)
+
+
+func clear_spoken_log() -> void:
+	_log.clear()
+
+
+static func tts_pitch_for(customer_no: int) -> float:
+	return float(_TTS_PITCH.get(customer_no, 1.0))
 
 
 # --- internals --------------------------------------------------------------
-func _voice_slugs(base: String, customer_no: int) -> Array[String]:
-	# Most specific first: a per-customer file beats the shared one.
+
+## Decide how a line will be answered. Returns { slug, text, backend }; `slug`
+## is the one that was resolved (thanks_c2 when that clip exists, else thanks).
+func _resolve(slug: String, customer_no: int) -> Dictionary:
+	var text := Lines.text(slug)
 	if customer_no >= 1:
-		return ["%s_c%d" % [base, customer_no], base]
-	return [base]
+		var own := "%s_c%d" % [slug, customer_no]
+		if _has_clip(own):
+			return {"slug": own, "text": text, "backend": "clip"}
+	if _has_clip(slug):
+		return {"slug": slug, "text": text, "backend": "clip"}
+	if _tts_on and text != "":
+		var voice := _speech_backend()
+		if voice != null and voice.available():
+			return {"slug": slug, "text": text, "backend": "tts"}
+	return {"slug": slug, "text": text, "backend": "none"}
 
 
-func _speak(slugs: Array[String]) -> void:
-	for slug in slugs:
-		var stream := AssetLibrary.voice(slug)
-		if stream != null:
-			_voice_player.stream = stream
-			_voice_player.pitch_scale = _voice_speed
-			_voice_player.play()
-			return
-	# Nothing recorded yet for any candidate slug → stay silent (correct pre-Phase-3).
+func _has_clip(slug: String) -> bool:
+	if _clip_lookup.is_valid():
+		return bool(_clip_lookup.call(slug))
+	return AssetLibrary.voice(slug) != null
+
+
+func _speech_backend() -> SpeechBackend:
+	if _backend == null:
+		if _device == null:
+			_device = DeviceSpeech.new(_tts_voice, _tts_volume)
+		_backend = _device
+	return _backend
+
+
+func _start(line: Dictionary) -> void:
+	var how := _resolve(line["slug"], line["customer"])
+	_token += 1
+	_line_age = 0.0
+	_current = line
+	_log.append({"slug": how["slug"], "text": how["text"], "backend": how["backend"], "customer": line["customer"]})
+	while _log.size() > _LOG_CAP:
+		_log.pop_front()
+	var token := _token
+	match how["backend"]:
+		"clip":
+			var stream := AssetLibrary.voice(how["slug"])
+			if stream != null and _voice_player != null and _voice_player.is_inside_tree():
+				_voice_player.stream = stream
+				_voice_player.pitch_scale = 1.0   # clips keep their natural speed and pitch
+				_voice_player.play()
+			else:
+				_line_done.call_deferred(token)
+		"tts":
+			_backend.speak(how["text"], tts_pitch_for(line["customer"]), _rate, _line_done.bind(token))
+		_:
+			_line_done.call_deferred(token)   # nothing to say: finish on the next frame
+
+
+func _on_clip_finished() -> void:
+	_line_done(_token)
+
+
+func _line_done(token: int) -> void:
+	if token != _token or _current.is_empty():
+		return   # a late callback for a line that was stopped or timed out
+	_current = {}
+	if not _queue.is_empty():
+		_start(_queue.pop_front())
 
 
 func _bus_exists(bus_name: String) -> bool:

@@ -76,6 +76,8 @@ var _last_down := false
 func set_provider_override(p: InputProvider) -> void: _provider_override = p
 func set_config_override(c: GameConfig) -> void: _config_override = c
 func set_model_seed(s: int) -> void: _model_seed = s
+## The scene's sound service (tests inject a fake voice and read the spoken log).
+func audio() -> ShopAudio: return _audio
 
 
 func _ready() -> void:
@@ -386,7 +388,11 @@ func _on_delivered_landed(slot: int) -> void:
 
 
 func _reject(slot: int) -> void:
+	# Kind, never "wrong": a giggle, the customer names what she gave, then asks
+	# again in the same words. The lines queue, so neither cuts the other off.
 	_audio.play("giggle")
+	_audio.play_oops(_model.shelf_item(slot), _customer_no)
+	_audio.play_order(_model.order_item(), _customer_no)
 	_return_to_slot(slot, false)
 	_update_hints()   # wrong_attempts > 0 now → the right item glows brighter
 

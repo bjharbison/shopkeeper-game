@@ -23,7 +23,10 @@ var hint_rounds: int = 3
 var shuffle_every: int = 3
 
 # --- [voice] ---
-var voice_speed: float = 1.0
+var voice_speed: float = 0.9   ## device speech rate (clips play at natural speed)
+var tts: bool = true            ## device speech when a line has no recorded clip
+var tts_voice: String = ""      ## part of a voice name to prefer; "" = first English voice
+var tts_volume: int = 80        ## device speech volume, 0..100
 
 # --- [session] (attract / exit) ---
 var attract_idle_seconds: float = 20.0      ## idle seconds before the attract pause
@@ -53,7 +56,10 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
 
-	voice_speed = clampf(float(cfg.get_value("voice", "voice_speed", voice_speed)), 0.25, 4.0)
+	voice_speed = clampf(float(cfg.get_value("voice", "voice_speed", voice_speed)), 0.5, 2.0)
+	tts = _as_bool(cfg.get_value("voice", "tts", tts))
+	tts_voice = str(cfg.get_value("voice", "tts_voice", tts_voice)).strip_edges()
+	tts_volume = clampi(int(cfg.get_value("voice", "tts_volume", tts_volume)), 0, 100)
 	return self
 
 
@@ -72,7 +78,10 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"shuffle_every": shuffle_every = int(overrides[key])
 			"attract_idle_seconds": attract_idle_seconds = float(overrides[key])
 			"parent_exit_hold_seconds": parent_exit_hold_seconds = float(overrides[key])
-			"voice_speed": voice_speed = float(overrides[key])
+			"voice_speed": voice_speed = clampf(float(overrides[key]), 0.5, 2.0)
+			"tts": tts = _as_bool(overrides[key])
+			"tts_voice": tts_voice = str(overrides[key]).strip_edges()
+			"tts_volume": tts_volume = clampi(int(overrides[key]), 0, 100)
 			_: push_warning("GameConfig: unknown override '%s'" % key)
 	return self
 

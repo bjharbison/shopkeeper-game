@@ -40,19 +40,24 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     assets.gd         # AssetLibrary — loads every sprite/voice/SFX BY SLUG (the swap seam)
     attract.gd        # the idle "come and play" pause (pure, tested)
     corner_hold.gd    # the hidden parent-exit gesture (pure, tested)
-    audio.gd          # SFX/voice by slug (placeholder beeps; real OGG drops in)
+    audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
+    lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
+    dev/gen_lines.gd  # dev tool behind tools/gen_lines.sh
     title.gd / closing.gd / session_state.gd
   scenes/
     title.tscn        # shop name + big start target  (main scene)
     shop.tscn         # the game loop
     closing.tscn      # "closing time" wrap-up + replay target
     main.tscn/.gd     # Phase 1 input-seam demo (kept; no longer the entry point)
+  data/
+    lines.json        # GENERATED from tools/voice_lines.csv by tools/gen_lines.sh
   assets/
     sprites/ backgrounds/ sfx/ voice/   # PLACEHOLDER art + beeps (see tools/)
   test/               # headless test runner + fixtures
 tools/                # Mac-side asset pipeline (NOT run on the console)
   assets.csv          # item/character manifest -> comfy_batch.py
-  voice_lines.csv     # voice-line manifest    -> make_voice.py
+  voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
+  gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
@@ -111,7 +116,16 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `shuffle_every` | `3` | reshuffle shelf positions every N rounds |
 | `[session]` | `attract_idle_seconds` | `20` | idle seconds before the attract pause |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
-| `[voice]` | `voice_speed` | `1.0` | playback speed of the voice lines |
+| `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
+| `[voice]` | `tts` | `on` | device speech says a line when it has no recorded clip |
+| `[voice]` | `tts_voice` | `""` | part of a voice name to prefer; empty = first English voice |
+| `[voice]` | `tts_volume` | `80` | device speech volume, 0..100 |
+
+**Customers talk without clips.** Each line is spoken by a recorded clip when
+`game/assets/voice/<slug>.ogg` exists, and otherwise by the device's built-in
+speech, saying the same words. The words live in `tools/voice_lines.csv`; after
+editing it run `bash tools/gen_lines.sh` to refresh `game/data/lines.json` (a test
+fails if the two differ). On a device with no voice the game is simply silent.
 
 A gentler first-session starting point and how to walk it back toward the
 defaults is in [`docs/PLAYTEST.md`](docs/PLAYTEST.md).

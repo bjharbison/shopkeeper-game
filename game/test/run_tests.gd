@@ -27,6 +27,9 @@ const AssetLibraryCls := preload("res://scripts/assets.gd")
 const AttractCls := preload("res://scripts/attract.gd")
 const CornerHoldCls := preload("res://scripts/corner_hold.gd")
 
+const LinesCls := preload("res://scripts/lines.gd")
+const ShopAudioCls := preload("res://scripts/audio.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -57,6 +60,23 @@ func _initialize() -> void:
 	_test_corner_hold_exit()
 
 	await _test_scenes_instantiate()   # needs a real frame for _ready to fire
+
+	print("\n== M0-3 speech ==")
+	_test_lines_csv_parsing()
+	_test_lines_json_in_step_with_csv()
+	_test_lines_follow_wording_rules()
+	_test_speech_falls_back_to_device_voice()
+	_test_speech_clip_wins()
+	await _test_speech_no_voice_is_silent_and_safe()
+	_test_speech_tts_knob_off()
+	_test_speech_queue_and_cap()
+	_test_speech_say_once()
+	await _test_speech_unknown_slug()
+	_test_speech_stop_clears_queue()
+	_test_speech_lost_callback_does_not_stall()
+	_test_speech_knobs()
+	await _test_shop_speaks_order_and_kind_wrong_answer()
+	_test_project_enables_text_to_speech()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -527,3 +547,344 @@ func _test_scenes_instantiate() -> void:
 			"%s built its view on _ready (%d children)" % [entry["path"], inst.get_child_count()])
 		get_root().remove_child(inst)
 		inst.free()
+
+
+# ============================ M0-3: customers talk ============================
+
+## A device voice for tests: remembers what it was asked to say and holds each
+## line "in the air" until the test calls finish().
+class FakeSpeech extends ShopAudio.SpeechBackend:
+	var utterances: Array = []      # [text, pitch, rate]
+	var is_available := true
+	var stopped := 0
+	var _pending: Callable = Callable()
+
+	func available() -> bool:
+		return is_available
+
+	func speak(text: String, pitch: float, rate: float, on_done: Callable) -> void:
+		utterances.append([text, pitch, rate])
+		_pending = on_done
+
+	func stop() -> void:
+		stopped += 1
+		_pending = Callable()
+
+	func finish() -> void:
+		var cb := _pending
+		_pending = Callable()
+		if cb.is_valid():
+			cb.call()
+
+
+func _no_clips(_slug: String) -> bool:
+	return false
+
+
+## A ShopAudio outside the tree, with a fake voice and no recorded clips.
+func _speech_audio(fake: FakeSpeech, overrides: Dictionary = {}) -> ShopAudio:
+	var a = ShopAudioCls.new()
+	a.config(GameConfigCls.new().set_overrides(overrides))
+	a.set_clip_lookup(_no_clips)
+	if fake != null:
+		a.set_speech_backend(fake)
+	return a
+
+
+func _csv_path() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../tools/voice_lines.csv").simplify_path()
+
+
+func _test_lines_csv_parsing() -> void:
+	print("\n[lines: CSV rows parse with quotes, commas and escapes]")
+	var f := LinesCls.parse_csv_line('a,b,0.9,"Can I have an apple, please?"')
+	_check(f.size() == 4, "quoted comma stays in one field (got %d fields)" % f.size())
+	_check(f.size() == 4 and f[3] == "Can I have an apple, please?", "last field is the whole sentence")
+	var g := LinesCls.parse_csv_line('x,"say ""hi"""')
+	_check(g.size() == 2 and g[1] == 'say "hi"', 'doubled quote becomes one quote')
+	var t: Dictionary = LinesCls.table_from_csv_text(
+		"# a comment\n\nslug,voice,speed,text\nhello,v,1.0,\"Hi, you!\"\n# another\nbye,v,1.0,Bye!\n")
+	_check(t.size() == 2 and t.get("hello") == "Hi, you!" and t.get("bye") == "Bye!",
+		"comments, blank lines and the header are skipped")
+	_check(LinesCls.table_from_csv_text("a,b\n1,2\n").is_empty(), "a CSV without slug and text columns gives an empty table")
+
+
+func _test_lines_json_in_step_with_csv() -> void:
+	print("\n[lines: data/lines.json matches tools/voice_lines.csv]")
+	_check(LinesCls.load_table() == 17, "lines.json holds 17 lines (got %d)" % LinesCls.load_table())
+	_check(LinesCls.text("order_apple") == "Can I have an apple, please?", "order_apple text")
+	_check(LinesCls.text("oops_bread") == "Hee hee, that's some bread!", "oops_bread text")
+	_check(LinesCls.has("thanks") and not LinesCls.has("nope"), "has() knows real slugs only")
+	_check(LinesCls.text("nope") == "", "unknown slug gives empty text")
+	if not FileAccess.file_exists(_csv_path()):
+		print("  (tools/voice_lines.csv not present; skipping the in-step check)")
+		return
+	var csv: Dictionary = LinesCls.table_from_csv_text(FileAccess.get_file_as_string(_csv_path()))
+	_check(csv.size() == 17, "the real CSV has 17 slugs (got %d)" % csv.size())
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LinesCls.PATH))
+	_check(parsed is Dictionary and parsed == csv, "lines.json equals the CSV (if not: run tools/gen_lines.sh)")
+
+
+func _test_lines_follow_wording_rules() -> void:
+	print("\n[lines: wording rules from LEARNING section 5]")
+	LinesCls.load_table()
+	var order_re := RegEx.new()
+	order_re.compile("^Can I have (a|an|some) [a-z]+, please\\?$")
+	var word_re := RegEx.new()
+	word_re.compile("[A-Za-z']+")
+	var banned := ["no", "wrong", "bad", "oops", "hurry", "quick", "time", "lose"]
+	var orders_ok := true
+	var words_ok := true
+	var length_ok := true
+	var orders := 0
+	for slug in LinesCls.slugs():
+		var text: String = LinesCls.text(slug)
+		if slug.begins_with("order_"):
+			orders += 1
+			if order_re.search(text) == null:
+				orders_ok = false
+				print("    bad order frame: %s = %s" % [slug, text])
+		var lower := text.to_lower()
+		if lower.contains("try again") or lower.contains("last chance"):
+			words_ok = false
+		for sentence in text.replace("!", ".").replace("?", ".").replace("…", ".").split(".", false):
+			var n := 0
+			for m in word_re.search_all(sentence):
+				n += 1
+				if m.get_string().to_lower() in banned:
+					words_ok = false
+					print("    banned word in %s: %s" % [slug, m.get_string()])
+			if n > 8:
+				length_ok = false
+				print("    too long: %s" % slug)
+	_check(orders == 8 and orders_ok, "all 8 order lines are 'Can I have <a|an|some> <word>, please?'")
+	_check(words_ok, "no line uses a word the game never says")
+	_check(length_ok, "every sentence is at most 8 words")
+
+
+func _test_speech_falls_back_to_device_voice() -> void:
+	print("\n[speech: no clip -> the device voice says the line]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake, {"voice_speed": 0.8})
+	a.play_order("apple", 2)
+	_check(fake.utterances.size() == 1, "one utterance reached the voice")
+	if fake.utterances.size() == 1:
+		_check(fake.utterances[0][0] == "Can I have an apple, please?", "the words are the order line")
+		_check(is_equal_approx(fake.utterances[0][1], 0.95), "customer 2 speaks at pitch 0.95")
+		_check(is_equal_approx(fake.utterances[0][2], 0.8), "rate is voice_speed")
+	var log: Array = a.spoken_log()
+	_check(log.size() == 1 and log[0]["backend"] == "tts" and log[0]["slug"] == "order_apple"
+		and log[0]["customer"] == 2 and log[0]["text"] == "Can I have an apple, please?",
+		"spoken log records slug, text, backend tts and customer")
+	_check(a.is_speaking(), "is_speaking while the line is in the air")
+	fake.finish()
+	_check(not a.is_speaking(), "not speaking once the voice finished")
+	_check(is_equal_approx(ShopAudioCls.tts_pitch_for(1), 1.25) and is_equal_approx(ShopAudioCls.tts_pitch_for(4), 0.80)
+		and is_equal_approx(ShopAudioCls.tts_pitch_for(5), 1.35) and is_equal_approx(ShopAudioCls.tts_pitch_for(-1), 1.0)
+		and is_equal_approx(ShopAudioCls.tts_pitch_for(99), 1.0), "each customer keeps one pitch; unknown is 1.0")
+	a.play_thanks(3)
+	a.play_oops("teddy", 3)
+	_check(fake.utterances.size() == 2 and fake.utterances[1][0] == "Thank you!", "play_thanks says the thanks line")
+	fake.finish()
+	_check(fake.utterances.size() == 3 and fake.utterances[2][0] == "Hee hee, that's a teddy!", "play_oops names what she gave")
+	a.clear_spoken_log()
+	_check(a.spoken_log().is_empty(), "clear_spoken_log empties the log")
+	a.free()
+
+
+func _test_speech_clip_wins() -> void:
+	print("\n[speech: a recorded clip wins over the device voice]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.set_clip_lookup(func(s: String) -> bool: return s == "thanks_c2" or s == "thanks")
+	var r: Dictionary = a._resolve("thanks", 2)
+	_check(r["backend"] == "clip" and r["slug"] == "thanks_c2", "per-customer clip wins (got %s/%s)" % [r["backend"], r["slug"]])
+	a.set_clip_lookup(func(s: String) -> bool: return s == "thanks")
+	r = a._resolve("thanks", 2)
+	_check(r["backend"] == "clip" and r["slug"] == "thanks", "shared clip is next (got %s/%s)" % [r["backend"], r["slug"]])
+	a.set_clip_lookup(_no_clips)
+	r = a._resolve("thanks", 2)
+	_check(r["backend"] == "tts" and r["slug"] == "thanks", "no clip: device voice")
+	a.free()
+
+
+func _test_speech_no_voice_is_silent_and_safe() -> void:
+	print("\n[speech: no voice on the device -> silent, queue still drains]")
+	var fake := FakeSpeech.new()
+	fake.is_available = false
+	var a := _speech_audio(fake)
+	a.play_order("apple", 1)
+	a.play_thanks(1)
+	_check(fake.utterances.is_empty(), "nothing was sent to a voice that is not there")
+	await process_frame
+	await process_frame
+	var log: Array = a.spoken_log()
+	_check(log.size() == 2 and log[0]["backend"] == "none" and log[1]["backend"] == "none", "both lines logged as none")
+	_check(not a.is_speaking(), "queue drained")
+	# The real device backend in this headless run has no voice either.
+	var b = ShopAudioCls.new()
+	b.config(GameConfigCls.new())
+	b.set_clip_lookup(_no_clips)
+	b.play_order("apple", 1)
+	await process_frame
+	_check(b.spoken_log().size() == 1 and b.spoken_log()[0]["backend"] == "none" and not b.is_speaking(),
+		"default backend without a voice: none, no error")
+	a.free()
+	b.free()
+
+
+func _test_speech_tts_knob_off() -> void:
+	print("\n[speech: tts knob off -> device voice is not used]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake, {"tts": "off"})
+	a.play_order("apple", 1)
+	_check(fake.utterances.is_empty() and a.spoken_log()[0]["backend"] == "none", "tts=off gives none")
+	a.free()
+
+
+func _test_speech_queue_and_cap() -> void:
+	print("\n[speech: lines wait their turn; the queue is capped]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say("thanks")
+	a.say("order_apple")
+	_check(fake.utterances.size() == 1, "second line waits while the first is spoken")
+	fake.finish()
+	_check(fake.utterances.size() == 2 and fake.utterances[0][0] == "Thank you!"
+		and fake.utterances[1][0] == "Can I have an apple, please?", "lines are spoken in order")
+	fake.finish()
+	_check(not a.is_speaking(), "idle after both")
+
+	fake.utterances.clear()
+	for id in ["apple", "bread", "teddy", "fish", "hat"]:
+		a.say("order_" + id)
+	var said: Array = []
+	for i in 10:
+		if not a.is_speaking():
+			break
+		fake.finish()
+	for u in fake.utterances:
+		said.append(u[0])
+	_check(said.size() == 4, "5 quick lines -> 1 speaking + 3 waiting (got %d)" % said.size())
+	_check(said.size() == 4 and said[0] == "Can I have an apple, please?", "the line being spoken is never dropped")
+	_check(said.size() == 4 and said[3] == "Can I have a hat, please?" and not said.has("Can I have some bread, please?"),
+		"the newest is kept, the oldest waiting line is dropped")
+	a.free()
+
+
+func _test_speech_say_once() -> void:
+	print("\n[speech: say_once does not stack the same line]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say_once("order_apple", 1)
+	a.say_once("order_apple", 1)
+	a.say_once("order_apple", 1)
+	fake.finish()
+	_check(fake.utterances.size() == 1 and not a.is_speaking(), "three say_once calls while speaking -> one utterance")
+	a.say("thanks")
+	a.say_once("order_apple")
+	a.say_once("order_apple")
+	fake.finish()
+	fake.finish()
+	_check(fake.utterances.size() == 3, "a queued line is not queued twice either")
+	a.free()
+
+
+func _test_speech_unknown_slug() -> void:
+	print("\n[speech: unknown slug -> none, no error]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say("order_spaceship", 1)
+	await process_frame
+	_check(fake.utterances.is_empty() and a.spoken_log()[0]["backend"] == "none" and not a.is_speaking(),
+		"unknown slug is silent and the queue moves on")
+	a.free()
+
+
+func _test_speech_stop_clears_queue() -> void:
+	print("\n[speech: stop_speech clears everything]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say("thanks")
+	a.say("order_apple")
+	a.stop_speech()
+	_check(not a.is_speaking() and fake.stopped >= 1, "stopped and idle")
+	fake.finish()
+	_check(fake.utterances.size() == 1, "the waiting line was dropped")
+	a.say("order_hat")
+	_check(fake.utterances.size() == 2, "speech works again after a stop")
+	a.free()
+
+
+func _test_speech_lost_callback_does_not_stall() -> void:
+	print("\n[speech: a voice that never reports the end does not silence the game]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say("thanks")
+	a.say("order_apple")
+	a._process(5.0)
+	_check(fake.utterances.size() == 1, "a slow line is given time")
+	a._process(6.0)
+	_check(fake.utterances.size() == 2 and fake.utterances[1][0] == "Can I have an apple, please?",
+		"after the timeout the next line is spoken")
+	a.free()
+
+
+func _test_speech_knobs() -> void:
+	print("\n[speech: knobs]")
+	var d = GameConfigCls.new()
+	_check(is_equal_approx(d.voice_speed, 0.9) and d.tts == true and d.tts_voice == "" and d.tts_volume == 80,
+		"defaults: voice_speed 0.9, tts on, no preferred voice, volume 80")
+	var shipped = GameConfigCls.new().load_from("res://config.cfg")
+	_check(is_equal_approx(shipped.voice_speed, 0.9) and shipped.tts and shipped.tts_volume == 80, "config.cfg ships the same defaults")
+	var tmp := "user://test_voice.cfg"
+	var w := ConfigFile.new()
+	w.set_value("voice", "voice_speed", 9.0)
+	w.set_value("voice", "tts", "off")
+	w.set_value("voice", "tts_voice", "Samantha")
+	w.set_value("voice", "tts_volume", 500)
+	w.save(tmp)
+	var cfg = GameConfigCls.new().load_from(tmp)
+	_check(is_equal_approx(cfg.voice_speed, 2.0), "voice_speed clamps to 2.0")
+	_check(cfg.tts == false and cfg.tts_voice == "Samantha", "tts and tts_voice read from file")
+	_check(cfg.tts_volume == 100, "tts_volume clamps to 100")
+
+
+func _test_shop_speaks_order_and_kind_wrong_answer() -> void:
+	print("\n[shop: the customer speaks the order; a wrong item is named kindly and the order repeats]")
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_model_seed(SEED)
+	get_root().add_child(shop)
+	await process_frame
+	var fake := FakeSpeech.new()
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	audio.set_speech_backend(fake)
+	var model = shop._model
+	shop._present_customer()
+	var log: Array = audio.spoken_log()
+	_check(log.size() == 1 and log[0]["slug"] == "order_" + model.order_item() and log[0]["backend"] == "tts",
+		"first spoken line is the order")
+	var wrong: int = (model.order_slot() + 1) % model.items_on_shelf
+	var offered: String = model.shelf_item(wrong)
+	shop._on_item_released(wrong, true)
+	for i in 4:
+		fake.finish()
+	log = audio.spoken_log()
+	_check(log.size() == 3 and log[1]["slug"] == "oops_" + offered, "then she hears what she gave (oops_%s)" % offered)
+	_check(log.size() == 3 and log[2]["slug"] == "order_" + model.order_item(), "then the same order again")
+	_check(model.till == 0, "nothing is lost")
+	get_root().remove_child(shop)
+	_check(not audio.is_speaking(), "leaving the scene stops speech")
+	shop.free()
+	# The giggle was still playing; give the audio server a moment to let go of
+	# it so the run ends without a leak warning.
+	for i in 3:
+		await process_frame
+
+
+func _test_project_enables_text_to_speech() -> void:
+	print("\n[project: text to speech is switched on]")
+	_check(ProjectSettings.get_setting("audio/general/text_to_speech", false) == true, "audio/general/text_to_speech is true")

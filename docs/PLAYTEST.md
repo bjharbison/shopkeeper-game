@@ -73,9 +73,23 @@ lasts before the training wheels come off. Raise it if she needs the hint longer
 item every N rounds, so positions don't become rote. `1` = every round; `0` =
 never shuffle.
 
-**`voice_speed`** — default `1.0`, range `0.25`–`4.0`. Playback speed for the
-spoken order lines. **No audible effect yet** — the voice lines arrive in Phase 3;
-this knob is here so it's ready for them.
+**`voice_speed`** — default `0.9`, range `0.5`–`2.0`. How fast the device's
+built-in speech talks. Customers now speak every line: the order ("Can I have an
+apple, please?"), a kind answer to a wrong item ("Hee hee, that's a teddy!" and
+then the order again), and "Thank you!". Lower it if she misses the words.
+Recorded clips, once they exist, play at their own speed and ignore this knob.
+
+**`tts`** — default `"on"`. `"off"` silences the device speech (recorded clips
+still play).
+
+**`tts_voice`** — default `""` (the first English voice the device offers). Put
+part of a voice name here to prefer it, for example `"Samantha"` or `"Zira"`.
+
+**`tts_volume`** — default `80`, range `0`–`100`. Loudness of the device speech.
+
+If the customers are silent: the device has no speech voice installed. On
+Windows add one under Settings → Time & language → Speech; on Linux install
+`speech-dispatcher` and a voice. The game plays fine without one.
 
 ## A good first session
 
@@ -101,7 +115,7 @@ always finishes wanting one more customer.
 
 ## What you can't tune here (yet)
 
-The real art, the spoken voice lines, and the music/SFX are **Phase 3** — none of
+The real art, recorded voice clips (the device's speech stands in until then), and the music/SFX are **Phase 3** — none of
 that is adjustable in `config.cfg` because it isn't built yet. If something about
 the *feel* can't be fixed with a knob above (for example, the item should animate
 differently, or a new interaction is needed), jot it down from the play-test and

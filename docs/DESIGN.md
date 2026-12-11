@@ -71,6 +71,7 @@ these names.
 | `backgrounds/` | `shop.png` | shop interior (title + play) |
 | `backgrounds/` | `shop_sunset.png` | sunset interior (closing screen) |
 | `voice/` | `order_<id>.ogg` | the customer asking for `item_<id>` |
+| `voice/` | `oops_<id>.ogg` | the customer naming `item_<id>` when it was handed over by mistake ("Hee hee, that's a teddy!") |
 | `voice/` | `thanks.ogg` | the thank-you after a correct delivery |
 | `sfx/` | `pop` / `boing` / `cheer` / `giggle` / `coin` / `till` | event sounds |
 
@@ -82,10 +83,16 @@ Resolution rules (`AssetLibrary`):
   `.png`.
 - **Fallback, never a crash.** A missing sprite slug yields an empty
   `PlaceholderTexture2D` (the view still lays out); a missing background yields a
-  flat fill; a missing voice/SFX slug is simply silent. Present files are always
+  flat fill; a missing SFX slug is simply silent. Present files are always
   used in preference.
+- **A missing voice clip is spoken by the device.** Every voice slug has its
+  words in `game/data/lines.json` (generated from `tools/voice_lines.csv` by
+  `tools/gen_lines.sh`). When no clip exists, `ShopAudio` has the device's
+  built-in speech say those words (rate `voice_speed`, one pitch per customer);
+  with no voice on the device, or `tts="off"`, the line is silent. Clips play
+  at their natural speed and pitch. Lines queue: one at a time, never cut off.
 - **Per-customer voice (optional).** `order_<id>_c<n>.ogg` / `thanks_c<n>.ogg`
-  (customer `n` = 1..5) are preferred over the shared line when present — this is
+  (and `oops_<id>_c<n>.ogg`; customer `n` = 1..5) are preferred over the shared line when present — this is
   how "one voice per character" and name-baked lines ("thanks, Rose!") ship with
   no code change.
 
