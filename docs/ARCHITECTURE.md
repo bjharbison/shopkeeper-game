@@ -1,0 +1,226 @@
+# Shopkeeper — architecture
+
+Written by the Design run on 2026-12-11 from the code on `main` (68dfd7a). Part 1 is the game as it is. Part 2 is where it has to go for v1.0 and in what order. Where part 2 and the code disagree, part 2 is the plan and the code is what is true today. `CLAUDE.md` holds the hard boundaries; this document shows how the code keeps them.
+
+## Part 1 — as built
+
+### Layers
+
+```
+hardware ─► game/input/        the only code that sees InputEvent or pixels
+              │  Pointer {t, x, y, down, present}, x/y normalized 0..1
+              ▼
+            rules (plain RefCounted, no nodes, no textures, no SceneTree)
+              GameConfig  Zones  Select  ShopModel  Attract  CornerHold
+              │  signals and return values
+              ▼
+            services
+              AssetLibrary (static, by slug)   ShopAudio (Node, by cue / line slug)
+              ▼
+            views (Node2D scripts, one per scene)
+              title.gd   shop.gd   closing.gd
+```
+
+| File | Kind | Owns | Does not know |
+| --- | --- | --- | --- |
+| `input/input_provider.gd` | seam | the `Pointer` sample and the `start/poll/stop` contract | the game |
+| `input/touch_provider.gd` | seam | finger/mouse to `Pointer`; first finger wins; clamps to 0..1 | the SceneTree (events are pushed in with `feed_event`) |
+| `input/replay_provider.gd` | seam | JSONL playback, deterministic or clocked | — |
+| `input/recorder.gd` | seam | wraps a provider, writes JSONL to `user://` | — |
+| `scripts/game_config.gd` | rules | every knob, typed, clamped, defaulted; `set_overrides` for tests | the screen |
+| `scripts/zones.gd` | rules | geometry in 0..1: shelf slots, hit boxes, customer strip, counter | sprites, items |
+| `scripts/select.gd` | rules | gesture state machine (drag, tap-tap) over `Pointer` | which item is right |
+| `scripts/shop_model.gd` | rules | shelf, order, till, rounds, hint schedule, seeded RNG | how anything looks or sounds |
+| `scripts/attract.gd` | rules | idle clock and the `present=false` pause | — |
+| `scripts/corner_hold.gd` | rules | the hidden grown-up hold | — |
+| `scripts/assets.gd` | service | slug to file, format priority, fallbacks, cache | what a slug means |
+| `scripts/audio.gd` | service | SFX cues and voice lines by slug, two buses | when to play |
+| `scripts/shop.gd` | view + wiring | builds nodes in code, tweens, confetti, calls audio, pumps the provider | — |
+| `scripts/title.gd`, `closing.gd` | view | start / replay target, labels | — |
+| `scripts/session_state.gd` | static | `last_till` carried from shop to closing | — |
+
+The three `.tscn` files are one root node with a script each. Every view is built in code in `_ready`, so there are no node paths to break.
+
+### Scene flow
+
+`title.tscn` (any touch) → `shop.tscn` (`rounds_per_session` correct deliveries) → `closing.tscn` (any touch) → `title.tscn`. `scenes/main.tscn` is the Phase 1 seam demo and is not on the path.
+
+### One round, end to end
+
+1. `shop.gd._present_customer` picks the sprite `customer_<n>` (`n = round_index % 5 + 1`), asks `ShopAudio.play_order(item, n)`, and lights the hint if `ShopModel.should_hint()`.
+2. Each frame `_pump_provider` drains `provider.poll()`. Samples go to `Attract` and, unless the celebration is running or the game is attracting, to `Select.feed`.
+3. `Select` emits `item_grabbed(slot)`, `item_moved(pos)`, `item_released(slot, delivered)`. `delivered` only means "let go over the customer strip".
+4. On a delivered release `shop.gd` calls `ShopModel.deliver(slot)`: `"correct"` → till +1, next round, maybe a reshuffle; `"wrong"` → nothing changes except `wrong_attempts`, which makes the hint stronger.
+5. The view plays it: cheer, thanks, confetti, coin, then after 0.5 s the next customer; or giggle and the item floats home.
+6. When `ShopModel.is_closing()` the view stores `SessionState.last_till` and changes scene.
+
+### Seams that must stay
+
+- **Input.** Game code reads `Pointer` only. Providers are chosen by `--provider=` / `--replay=` / `--record[=]` after `--`, or the `shopkeeper/input/provider` project setting.
+- **Assets.** `AssetLibrary.texture/background/voice/sfx(slug)`. A missing sprite is an empty placeholder, a missing background is a flat fill, missing audio is silence. `.ogg` beats `.wav`. The contract table is in `docs/DESIGN.md`.
+- **Speech.** `ShopAudio.play_order(item_id, customer_no)` and `play_thanks(customer_no)`; a per-customer clip `<slug>_c<n>` beats the shared one. Today a line with no clip is silent.
+- **Config.** `GameConfig.load_from("res://config.cfg")`; unknown or missing keys keep defaults.
+- **Tests.** `game/test/run_tests.gd` is a `SceneTree` script with `_check(cond, msg)`. Scenes take `set_provider_override`, `set_config_override`, `set_model_seed` before entering the tree.
+
+### Where today's code breaks its own rules
+
+These are the debts the next items pay. None is visible to a child yet.
+
+| # | What | Rule | Paid by |
+| --- | --- | --- | --- |
+| D1 | `title.gd` and `closing.gd` read `InputEvent` directly; `shop.gd._input` forwards raw events and parses the provider CLI args | boundary 3 | M0-8 (InputHub) |
+| D2 | The order is a text label (`"fish" please!`) and customers are silent | boundaries 2 and 4 | M0-3, M0-4 |
+| D3 | `ITEM_POOL` is a constant in `shop_model.gd`; `CUSTOMER_COUNT` and the choice of customer live in the view | boundary 6, design §3.4 | M2-2 |
+| D4 | The closing screen is three sentences of text with no spoken line or picture | boundary 2 | M2-4 / M3-10 (closing gets a spoken line and stickers) |
+| D5 | `ShopAudio` applies `voice_speed` as `pitch_scale`, so slower also means lower | — | M0-3 |
+| D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | M0-5 (view clock) |
+| D7 | Pacing lives in the view as tween lengths and a bare `0.5 s` timer | boundary 7 | M4-2 (animation pass moves them to named constants in one place) |
+| D8 | `export_presets.cfg` is in `game/.gitignore`, and plain data files are not exported unless a preset's include filter names them | design §3.8 | M2-7 checkpoint, M5-2 |
+| D10 | Views draw a fixed 1920x1080 stage at the top-left while touches are normalized against the whole window. On a 16:10 tablet (checked at 1280x800) the bottom tenth of the screen is an empty grey band and touch `y` drifts up to 10% from what is drawn | boundary 10, design §3.8 | M0-9 (screen fit) |
+| D9 | `tools/voice_lines.csv` and `tools/assets.csv` had unquoted commas in their last column, which Python's `csv.DictReader` splits into extra fields; the Mac tools would have stopped on the first row | — | fixed 2026-12-11 (fields quoted) |
+
+## Part 2 — what v1.0 needs
+
+Five changes. Each lands with one backlog item so `main` stays playable between them.
+
+### 2.1 One input hub (M0-8)
+
+`game/input/input_hub.gd`, `class_name InputHub extends Node`. It is the only place that receives `InputEvent`, the only place that parses provider CLI args, and it outlives scene changes because it is a child of the tree root, not of the scene.
+
+```gdscript
+static func ensure(tree: SceneTree) -> InputHub          # create on first use, reuse after
+static func install(tree: SceneTree, provider: InputProvider) -> InputHub   # tests and the bot
+func drain() -> Array                                    # Array[InputProvider.Pointer] since last call
+func last() -> InputProvider.Pointer                     # latest known sample (never null after start)
+func pressed_this_frame() -> bool                        # an up→down edge arrived in the last drain
+```
+
+Scenes call `InputHub.ensure(get_tree())` in `_ready` and read it in `_process`. Title and closing start on `pressed_this_frame()` instead of `_unhandled_input`. A recording, a replay or the bot therefore covers the whole session, title to closing. An autoload was rejected: the test runner is a `--script` SceneTree and should not depend on project autoload settings.
+
+### 2.1b One stage that fits any screen (M0-9)
+
+`scripts/screen_fit.gd` (`ScreenFit`, pure): given the visible size it returns the 16:9 stage rectangle centered inside it. Views draw inside the stage, backgrounds scale to cover the whole screen, and the `InputHub` tells the touch provider the stage rectangle so `Pointer` 0..1 means "across the stage" on every device. Rules and tests do not change: they already think in 0..1.
+
+### 2.2 Speech with a fallback (M0-3) and a picture for every line (M0-4)
+
+- `game/data/lines.json` is generated from `tools/voice_lines.csv` (the source). `scripts/lines.gd` (`Lines`, static) answers `text(slug)`. A test fails when the JSON and the CSV differ.
+- `ShopAudio` gains one public entry, `say(slug, customer_no)`, used by `play_order` and `play_thanks`. Order of preference: clip `<slug>_c<n>` → clip `<slug>` → device speech of `Lines.text(slug)` → silence. Every request is appended to a spoken log whichever backend answered, so tests assert on words without a voice.
+- `voice_speed` is the device speech rate. Recorded clips play at their natural speed and pitch (Brian bakes speed into each clip with the CSV `speed` column), which ends debt D5. Per-customer pitch applies to device speech only.
+- Every line that tells the child something has a **picture twin**: a `Prompt` (below) that the view draws. Nothing is ever said that is not also shown.
+
+### 2.3 Content as data (M2-2)
+
+Plain JSON under `game/data/`, read once by `scripts/content.gd` (`Content`, RefCounted, no nodes). JSON rather than `.tres` because Brian's Python tools and a text editor must read it too.
+
+```
+data/items.json      [{ "id": "apple", "name": "apple", "plural": "apples", "article": "an",
+                        "themes": ["corner_shop", "fruit_stand"],
+                        "color": "red", "shape": "round", "size": "small" }]
+data/customers.json  [{ "id": 1, "slug": "customer_1", "kind": "child", "tts_pitch": 1.15, "kokoro_voice": "af_heart" }]
+data/themes.json     [{ "id": "corner_shop", "background": "shop", "closing_background": "shop_sunset",
+                        "items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"] }]
+data/lines.json      { "order_apple": "Can I have an apple, please?", ... }   (generated)
+```
+
+- Ids are the slugs: item `apple` is sprite `item_apple` and line `order_apple`. The contract in `docs/DESIGN.md` does not change; it gets more rows.
+- `color`, `shape`, `size` are filled only where they are unambiguous in the picture (see `docs/LEARNING.md`); an item without them is never used in an attribute order.
+- The theme `corner_shop` holds exactly today's eight items, so M2-2 changes no behavior and the existing seeded tests still pass.
+- `ShopModel.new(config, seed, content, theme_id)`; `content == null` falls back to the built-in eight so old tests keep running.
+- Which customer comes next moves from the view into the model (`ShopModel.customer_id()`).
+- A test walks every data file: every item has a sprite row in `tools/assets.csv` and an order line in `tools/voice_lines.csv`; every theme item exists; no duplicate ids.
+- Export: data files must be named in each preset's `include_filter` (`data/*.json`). The checkpoint build smoke test loads `Content` from the exported build to catch a missing filter.
+
+### 2.4 Activities: everything is "carry this to there" (M2-3)
+
+Serving, restocking by sorting, coins in the till and bagging are the same physical act: pick one thing up and put it somewhere. v1.0 keeps that single verb. One gesture machine, one tap-tap mode, one bot strategy, and later one pose-provider mapping cover every activity; the child never has to learn a second way to play.
+
+Rules side (all plain RefCounted):
+
+```gdscript
+class_name Prompt            # what is being asked, as data. The view draws it, audio speaks it.
+var line_slug: String        # "order_apple"; "" when nothing is spoken
+var pictures: Array          # [{ "sprite": "item_apple", "count": 1, "tint": "", "scale": 1.0 }]
+var speaker: int             # customer id, or 0 for the shopkeeper
+
+class_name Activity
+func id() -> String                                  # "serve", "restock", "coins", "bagging"
+func start(ctx: Dictionary) -> void                  # content, config, rng, theme_id, level
+func sources() -> Array                              # [{ "id": String, "sprite": String, "slot": int }]
+func dests() -> Array                                # [{ "id": String, "sprite": String, "slot": int }]
+func prompt() -> Prompt
+func place(source_id: String, dest_id: String) -> String   # "correct" | "again"  (never "wrong", never a penalty)
+func hint() -> Dictionary                            # { "source": id, "dest": id, "strength": 0..2 }
+func is_done() -> bool
+func progress() -> Vector2i                          # (done, total) for the closing celebration, never shown as a score
+
+class_name Session
+func _init(plan: Array, content, config, seed)       # plan: [{ "activity": "serve", "turns": 4 }, ...]
+func current() -> Activity
+func advance() -> void
+func is_closing() -> bool
+```
+
+- `ShopModel` becomes `ServeActivity` behind this interface; its tests move with it unchanged in meaning.
+- `Zones` grows from "shelf slots and one customer strip" to named source slots and named destination rects per activity layout. `Select` changes one signal: `item_released(source: int, dest: int)` with `dest == -1` for "nowhere". Today's behavior is the layout with one destination.
+- Destinations obey `hit_box_size` and edge margins exactly like sources.
+- The session plan is data (`data/sessions.json` later, a constant list in M2-3), so M3-9 can fit plans to minutes without code.
+- A turn never ends on a timer. Idle help (M2-6) is a rule object like `Attract`: quiet → repeat the prompt → wiggle the hint.
+
+### 2.5 A view that can be swapped (M1-1 proves it, M1-4 applies it)
+
+The controller must not care whether the shop is flat vector, layered 2D or cel-shaded 3D. The split:
+
+```
+scripts/shop.gd            controller: owns hub, session, select, attract, audio; no drawing
+scripts/views/shop_view.gd interface (Node):
+    func build(layout: Zones, theme: Dictionary) -> void
+    func show_sources(sources: Array) -> void
+    func show_customer(customer: Dictionary) -> void
+    func show_prompt(prompt: Prompt) -> void
+    func pulse_prompt() -> void
+    func set_hint(hint: Dictionary) -> void
+    func hold(source: int, at: Vector2) -> void          # 0..1 screen space
+    func play(event: String, args: Dictionary) -> Signal # "grab", "return", "deliver", "giggle", "coin", "close"; emits when finished
+    func set_attract(on: bool) -> void
+    func set_time(seconds: float) -> void                # view clock; fixtures freeze it
+scripts/views/flat/...     today's look, extracted
+scripts/views/<style>/...  whatever Brian picks
+```
+
+- Rules, the bot and the tests keep speaking normalized screen coordinates. A 3D view places its fixed camera so shelf slots project onto the `Zones` rects, and a test checks that projection against `Zones` within a tolerance. The hit boxes stay in screen space, so target-size guarantees do not depend on the style.
+- Styles B and C keep the PNG slug contract as is. Style A needs a parallel contract (`models/item_<id>.glb`, with the PNG as the bubble icon and the fallback); `docs/ART_STYLE.md` will spell it out so Brian sees the cost before he chooses.
+- Until M1-4 the bake-off fixtures are separate scenes that take the same data. Nothing in the playable game moves before Brian decides.
+
+### 2.6 Save data and settings (M3-10, M4-4)
+
+`scripts/save_data.gd` (`SaveData`, RefCounted): one JSON file `user://save.json` with a `version`, written to a temp name and renamed. A missing, unreadable or newer-version file yields defaults and is never an error a child sees. It holds stickers earned, the difficulty level per skill, and the grown-up settings.
+
+Knob layering, lowest to highest: defaults in `GameConfig` → `res://config.cfg` (shipped) → grown-up settings in the save file (session length, sound, speech rate, difficulty ceiling). On Android nobody can edit `config.cfg`, so anything a parent should change must be in that third layer. Nothing is ever taken away by a save: stickers only accumulate, and "reset stickers" exists only in the grown-up corner.
+
+### 2.7 Test tooling (M0-5, M0-6)
+
+- **Screenshots.** `xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT_BIN" --path game --rendering-driver opengl3 --resolution 1920x1080 -- --screenshot=PATH --fixture=NAME`. Checked on 2026-12-11: the cloud renders through llvmpipe and saves a correct 1920x1080 PNG. Fixtures are named states built from seeds, with the view clock frozen.
+- **Bot.** `--bot` installs a `BotProvider` in the `InputHub` and plays title → session → closing by reading what a child would have to perceive (the prompt and the layout), with `Engine.time_scale` raised. It prints one line. Checked: a root-level node survives `change_scene_to_file`, and timers honor `time_scale` headless.
+- **Speech.** The cloud has no voices: headless reports no TTS feature; under xvfb the voice list is empty. `ShopAudio` must check for voices once and never call the device when there are none.
+
+### 2.8 Order of work
+
+| Step | Item | Touches |
+| --- | --- | --- |
+| 1 | M0-3 speech fallback | `audio.gd`, `lines.gd`, `data/lines.json`, `project.godot` |
+| 2 | M0-5 screenshots and fixtures | `scripts/dev/`, `boot.gd`, view clock |
+| 3 | M0-4 picture bubble, tap to repeat | `prompt.gd`, `order_bubble.gd`, `select.gd`, `shop.gd` |
+| 4 | M0-8 input hub | `input/input_hub.gd`, the three scene scripts |
+| 4b | M0-9 screen fit | `screen_fit.gd`, `touch_provider.gd`, the three scene scripts |
+| 5 | M0-6 bot | `input/bot_provider.gd`, `scripts/dev/` |
+| 6 | M1-1 bake-off | separate fixture scenes only |
+| 7 | M2-2 content data, M2-3 activities | `content.gd`, `ShopModel` → `ServeActivity`, `Select`, `Zones` |
+| 8 | M1-4 view split in the chosen style | `scripts/views/` |
+| 9 | M3-10 / M4-4 save data and settings | `save_data.gd`, `GameConfig` layering |
+
+### Things that must not change
+
+- `Pointer` stays `{t, x, y, down, present}` and normalized; `present=false` still pauses. That is the door for the camera provider after v1.0.
+- Slugs in `docs/DESIGN.md` stay valid forever. New content adds rows; it never renames.
+- No class under "rules" may extend `Node` or touch a texture.
+- The game requests no Android permission. Device speech and local saves need none.
