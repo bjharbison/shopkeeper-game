@@ -7,13 +7,15 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 ## M0 — Foundations
 
-- [ ] M0-1 [F] Write `docs/ARCHITECTURE.md` from the code as it is: rules/view split, scene flow, asset and audio seams, config. Then the changes needed for what is coming: content as data (items, customers, themes, activities) instead of the `ITEM_POOL` constant, an activity interface so serving is one activity among several, save data, and a view layer that could be 2D or 3D.
-- [ ] M0-2 [F] Write `docs/LEARNING.md`: what a 4-5 year old can do, the skills ladder (counting 1-5 then to 10, colors, shapes, big/small, sorting, matching, coins worth 1, two-part requests), how difficulty steps up and down, session pacing, and wording rules for spoken lines (short, warm, same phrasing every time).
-- [ ] M0-3 [O] Customers talk: device text-to-speech fallback inside `audio.gd` when no clip exists for a line; line texts in one table generated from `tools/voice_lines.csv`; rate from `voice_speed`; a different pitch per customer; a log of spoken lines for tests; silent and safe when the device has no voice.
-- [ ] M0-4 [O] Order picture bubble over the customer showing what was asked for; tapping the customer repeats the order (spoken and bubble pulse).
-- [ ] M0-5 [O] Screenshot and fixture harness: `-- --screenshot=PATH --fixture=NAME` renders a named scene state to PNG and quits; works under `xvfb-run`.
-- [ ] M0-6 [O] Bot player: plays a whole session headless through synthetic pointers and prints one result line; `-- --bot`.
-- [ ] M0-7 [O-free] Add `docs/RUN_RULES.md`, `CLAUDE.md` and the backlog to the README layout section; README test command points at `tools/run_tests.sh`.
+- [x] M0-1 [F] Write `docs/ARCHITECTURE.md` from the code as it is, then the changes needed for what is coming: content as data, an activity interface, save data, and a view layer that could be 2D or 3D. (2026-12-11, 60de087)
+- [x] M0-2 [F] Write `docs/LEARNING.md`: what a 4-5 year old can do, the skills ladder, how difficulty steps up and down, session pacing, and wording rules for spoken lines. (2026-12-11, 60de087)
+- [ ] M0-3 [O] Customers talk: device text-to-speech fallback inside `audio.gd` when no clip exists for a line; line texts in one table generated from `tools/voice_lines.csv`; rate from `voice_speed`; a different pitch per customer; a log of spoken lines for tests; silent and safe when the device has no voice. Spec: `docs/specs/M0-3.md`.
+- [ ] M0-5 [O] Screenshot and fixture harness: `-- --screenshot=PATH --fixture=NAME` renders a named scene state to PNG and quits; works under `xvfb-run`. Spec: `docs/specs/M0-5.md`. (Moved ahead of M0-4 on 2026-12-11: the bubble is visual work and needs fixtures to be checked.)
+- [ ] M0-4 [O] Order picture bubble over the customer showing what was asked for; tapping the customer repeats the order (spoken and bubble pulse). Spec: `docs/specs/M0-4.md`. Needs M0-3 and M0-5.
+- [ ] M0-8 [O] Bug: title and closing read `InputEvent` directly and `shop.gd` forwards raw events (hard boundary 3). One `InputHub` under `game/input/` owns events and provider flags and outlives scene changes, so a replay, a recording or the bot covers a whole session. Spec: `docs/specs/M0-8.md`.
+- [ ] M0-9 [O] Bug: on a 16:10 tablet the stage leaves an empty band at the bottom and touches land up to 10% away from what is drawn (rendered at 1280x800 on 2026-12-11). Center the 16:9 stage, cover the screen with the background, normalize touches to the stage. Spec: `docs/specs/M0-9.md`. Needs M0-5 and M0-8.
+- [ ] M0-6 [O] Bot player: plays a whole session headless through synthetic pointers and prints one result line; `-- --bot`. Spec: `docs/specs/M0-6.md`. Needs M0-4, M0-5 and M0-8.
+- [ ] M0-7 [O-free] Add `docs/RUN_RULES.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/LEARNING.md`, `docs/specs/` and the backlog to the README layout section; README test command points at `tools/run_tests.sh`.
 
 ## M1 — Art style choice
 
@@ -29,7 +31,7 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 - [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one.
 - [ ] M2-4 [O] Themes: fruit stand, bakery, toy shop, pet shop, each with its own shelf, background and about 10 items. A start screen a child can use alone: one big picture button per theme, spoken on touch.
 - [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions.
-- [ ] M2-6 [O] Idle help in the round: after a quiet spell the customer repeats the order, then the right item wiggles. Never a visible timer.
+- [ ] M2-6 [O] Help inside a turn, per `docs/LEARNING.md` §3: after a quiet spell the customer repeats the order, then the right item wiggles; after wrong tries the hint grows, the other items dim, and on the third only the right one is left. Never a visible timer.
 - [ ] M2-7 [O-free] Checkpoint build for M2.
 
 ## M3 — Learning
