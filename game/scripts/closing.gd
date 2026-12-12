@@ -25,6 +25,7 @@ var _last_down := false
 func _ready() -> void:
 	var bg := Sprite2D.new()
 	bg.centered = false
+	bg.show_behind_parent = true   # children draw over _draw(); keep the big target visible
 	var bg_tex := AssetLibrary.background("shop_sunset")
 	if bg_tex != null:
 		bg.texture = bg_tex

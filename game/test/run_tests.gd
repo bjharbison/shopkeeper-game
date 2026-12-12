@@ -107,6 +107,9 @@ func _initialize() -> void:
 	await _test_fixture_determinism()
 	await _test_boot_routes()
 
+	print("\n== M0-10 start and replay targets ==")
+	await _test_targets_not_hidden_by_background()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -1242,3 +1245,30 @@ func _test_boot_routes() -> void:
 	if is_instance_valid(boot):
 		boot.queue_free()
 	await process_frame
+
+
+# --- M0-10: the start and replay targets must be visible -----------------------
+# title.gd and closing.gd draw their big target in _draw(). A child node is
+# drawn on top of its parent's own drawing, so a full-screen background child
+# hid the target completely (seen in the first M0-5 screenshots).
+func _test_targets_not_hidden_by_background() -> void:
+	print("\n[title and closing: nothing full-screen is drawn over the big target]")
+	ViewClockCls.freeze(0.0)
+	for n in ["title", "closing"]:
+		var scene := _add_fixture(n)
+		await process_frame
+		var target: Vector2 = scene.TARGET_CENTER
+		var covering := 0
+		var backgrounds := 0
+		for child in scene.get_children():
+			if child is Sprite2D and (child as Sprite2D).texture != null:
+				var spr := child as Sprite2D
+				backgrounds += 1
+				var rect := Rect2(spr.position, spr.texture.get_size() * spr.scale)
+				if rect.has_point(target) and not spr.show_behind_parent and spr.z_index >= 0:
+					covering += 1
+		_check(backgrounds > 0, "%s has a background picture" % n)
+		_check(covering == 0, "%s: the background is drawn behind the target (%d in front)" % [n, covering])
+		_drop_fixture(scene)
+	SessionState.last_till = 0
+	ViewClockCls.unfreeze()
