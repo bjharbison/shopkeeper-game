@@ -49,3 +49,27 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Failed:** nothing. One slip: the merge command did not stop on the test result; the suite was re-run on `main` three times afterwards and is green.
 - **Bot:** not built yet (M0-6). **Screenshot:** tool not built yet (M0-5).
 - **Next:** Design run takes M1-1, the art bake-off. Next Build run takes M0-5, the screenshot harness.
+
+## 2026-12-12 — Design run
+
+- **Item:** M1-1, the art bake-off. On `main` (2b35187). Suite went from 158 to 190 assertions, green.
+- **Start state:** `main` green (158), the one `run/*` branch already merged, no playtest notes, no decision from Brian. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **Specs:** nothing new needed. Five `[O]` items already have specs (M0-5, M0-4, M0-8, M0-9, M0-6).
+- **What was made:** the same shop moment (shelf of six, counter and till, customer 1 asking for the apple with the M0-4 bubble) in three styles, each as a still, an 8-frame motion sheet and an animated GIF, in `docs/screenshots/art-bakeoff/`; `docs/ART_STYLE.md` with the trade-offs; `tools/bakeoff.sh` to re-render. The fixtures are dev-only (`game/scripts/dev/bakeoff/`, `game/scenes/bakeoff.tscn`) and nothing in the playable game changed. The pictures were sent to Brian; the choice is his (M1-2).
+- **Calls made and why:**
+  - One scene description and one set of 2D outlines feed all three styles, and tests check each style draws the six things on the `Zones` slot centres. Brian then compares treatment, not drawing luck.
+  - Style A places everything through a small pure camera mapping (`cel_camera.gd`, stage 0..1 to room and back), so 3D keeps the 0..1 touch targets. Horizontal field of view is fixed, so a 16:10 tablet sees more room above and below and never loses the sides.
+  - Dropped real cast shadows in A after looking at them: they smeared down the shelf back and onto the wall. Blob shadows instead.
+  - Ink outlines in A are a second, slightly larger copy of each solid drawn inside-out. A shader that pushes outlines along normals breaks at the hard edges of boxes and cylinders.
+  - Pictures are rendered at twice the size and scaled down, because the cloud renderer has no 2D anti-aliasing. Said so in `docs/ART_STYLE.md` so the smooth edges are not mistaken for a free property of live-drawn shapes.
+  - The runner is its own scene started by path, not a `--fixture` of the M0-5 harness, so it does not collide with tonight's Build item. Folding it into `Fixtures` later is optional.
+  - Customer drawn as a plain friendly child, the same in all three. Who the ten customers are is M2-5's question, not decided here.
+  - `docs/PLAYTEST_NOTES.md` "Decisions" line said backlog M2-2; corrected to M1-2 and pointed at the pictures. No choice was written for Brian.
+  - Did not start M2-1 (five specs). The Build run has five specced M0 items queued, so it is not waiting on it, and it deserves a whole run.
+- **Found:** the flower drawing was 6% taller than its box; a test caught it and it was shrunk. Nothing for the backlog.
+- **Checked:** all 27 frames rendered at 1920x1080 and looked at; stills at 1280x800 show no empty band in any style; two renders of the same still are byte-identical for A and C (useful for M0-5's acceptance check).
+- **Not checked, cannot be in the cloud:** frame rate of any style on a tablet. A is the only one where it is a real question (about 130 meshes in this one scene).
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6).
+- **Waiting on Brian:** M1-2, the style choice. Runs do not wait; M1-3 and M1-4 stay parked until it is written.
+- **Next:** Build run takes M0-5, the screenshot harness. Tomorrow's Design run takes M2-1 (specs for content as data, activities, themes, customers, help in a turn), or M1-3 if Brian has chosen.
