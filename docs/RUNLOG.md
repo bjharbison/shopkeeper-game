@@ -31,3 +31,21 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Failed:** nothing.
 - **Bot:** not built yet (M0-6).
 - **Next:** Build run takes M0-3. Tomorrow's Design run takes M1-1, the art bake-off, and sends Brian the three pictures.
+
+## 2026-12-11 — Build run
+
+- **Item:** M0-3, customers talk. On `main` (f69a468, plus a test-only follow-up in the commit that carries this entry). Suite went from 99 to 158 assertions, green.
+- **Start state:** `main` green (99), no `run/*` branches. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **What changed for the child:** every line is spoken. The order is "Can I have an apple, please?"; a wrong item gets a giggle, "Hee hee, that's a teddy!", then the same order again; a right one gets "Thank you!". A recorded clip wins when one exists, otherwise the device's built-in speech says the same words; with no voice the game is silent and safe. Lines wait their turn and are never cut off. Nothing visual changed; the text label still stands in for the picture until M0-4.
+- **Calls made and why** (all recorded in `docs/specs/M0-3.md`, "Corrections"):
+  - `Lines.reload()` became `Lines.load_table()`: every script resource already has a `reload()`, and the tests, which preload the script, were calling the engine's.
+  - One device voice shared for the whole run (a static), so the voice lookup happens once and its callbacks stay valid across scene changes.
+  - Added a 10-second safety on a spoken line: if the device never reports the end of a line, the queue moves on. Without it one lost callback would silence the customers for the session. It is not a timer the child can see or lose to.
+  - Kept the spec's order of lines after a wrong item (oops, then the order) as plain queueing. With the cap of 3 waiting lines, very fast repeated wrong drops can drop an older "that's a ..." line; the order always survives.
+  - Did not start M0-5. It is a large item (new boot scene, fixtures, view clock, 18 renders to look at) and would not have been finished and checked in what was left of this run.
+- **Checked:** `tools/gen_lines.sh` twice leaves the tree clean; a headless 3-second run logs no speech errors; `DisplayServer.tts_` appears only in `scripts/audio.gd`. Under xvfb the one-time voice lookup logs a single `Parameter "synth" is null` (no speech service installed here) and then speech is not touched again.
+- **Not checked, cannot be in the cloud:** what the device voice actually sounds like. First thing to listen for on Brian's machine: are the customers audible and is 0.9 a good speed. Knobs: `voice_speed`, `tts_voice`, `tts_volume`, `tts`.
+- **Noted for M2-7 / M5-2:** `game/data/lines.json` must be in the export include filter, or exported builds will have nothing to say (same as debt D8).
+- **Failed:** nothing. One slip: the merge command did not stop on the test result; the suite was re-run on `main` three times afterwards and is green.
+- **Bot:** not built yet (M0-6). **Screenshot:** tool not built yet (M0-5).
+- **Next:** Design run takes M1-1, the art bake-off. Next Build run takes M0-5, the screenshot harness.

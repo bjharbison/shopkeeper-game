@@ -881,8 +881,7 @@ func _test_shop_speaks_order_and_kind_wrong_answer() -> void:
 	shop.free()
 	# The giggle was still playing; give the audio server a moment to let go of
 	# it so the run ends without a leak warning.
-	for i in 3:
-		await process_frame
+	await create_timer(0.25).timeout
 
 
 func _test_project_enables_text_to_speech() -> void:
