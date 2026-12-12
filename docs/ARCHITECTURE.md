@@ -43,7 +43,7 @@ The three `.tscn` files are one root node with a script each. Every view is buil
 
 ### Scene flow
 
-`title.tscn` (any touch) → `shop.tscn` (`rounds_per_session` correct deliveries) → `closing.tscn` (any touch) → `title.tscn`. `scenes/main.tscn` is the Phase 1 seam demo and is not on the path.
+`boot.tscn` (the main scene; no dev flags) → `title.tscn` (any touch) → `shop.tscn` (`rounds_per_session` correct deliveries) → `closing.tscn` (any touch) → `title.tscn`. `scenes/main.tscn` is the Phase 1 seam demo and is not on the path.
 
 ### One round, end to end
 
@@ -73,7 +73,7 @@ These are the debts the next items pay. None is visible to a child yet.
 | D3 | `ITEM_POOL` is a constant in `shop_model.gd`; `CUSTOMER_COUNT` and the choice of customer live in the view | boundary 6, design §3.4 | M2-2 |
 | D4 | The closing screen is three sentences of text with no spoken line or picture | boundary 2 | M2-4 / M3-10 (closing gets a spoken line and stickers) |
 | D5 | `ShopAudio` applied `voice_speed` as `pitch_scale`, so slower also meant lower | — | fixed 2026-12-11 (M0-3: clips play at pitch 1.0) |
-| D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | M0-5 (view clock) |
+| D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | fixed 2026-12-12, M0-5 (`ViewClock`) |
 | D7 | Pacing lives in the view as tween lengths and a bare `0.5 s` timer | boundary 7 | M4-2 (animation pass moves them to named constants in one place) |
 | D8 | `export_presets.cfg` is in `game/.gitignore`, and plain data files are not exported unless a preset's include filter names them | design §3.8 | M2-7 checkpoint, M5-2 |
 | D10 | Views draw a fixed 1920x1080 stage at the top-left while touches are normalized against the whole window. On a 16:10 tablet (checked at 1280x800) the bottom tenth of the screen is an empty grey band and touch `y` drifts up to 10% from what is drawn | boundary 10, design §3.8 | M0-9 (screen fit) |

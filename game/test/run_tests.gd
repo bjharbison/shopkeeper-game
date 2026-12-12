@@ -36,6 +36,12 @@ const BakeoffArtCls := preload("res://scripts/dev/bakeoff/bakeoff_art.gd")
 const BakeoffCls := preload("res://scripts/dev/bakeoff/bakeoff.gd")
 const CelCameraCls := preload("res://scripts/dev/bakeoff/cel_camera.gd")
 
+# M0-5 screenshot and fixture harness.
+const DevArgsCls := preload("res://scripts/dev/dev_args.gd")
+const FixturesCls := preload("res://scripts/dev/fixtures.gd")
+const ViewClockCls := preload("res://scripts/view_clock.gd")
+const BootCls := preload("res://scripts/boot.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -91,6 +97,15 @@ func _initialize() -> void:
 	_test_bakeoff_art_parts()
 	_test_bakeoff_args()
 	await _test_bakeoff_styles_put_slots_where_zones_says()
+
+	print("\n== M0-5 screenshots ==")
+	_test_dev_args()
+	_test_view_clock()
+	_test_fixture_table()
+	await _test_fixtures_instantiate()
+	await _test_fixture_states()
+	await _test_fixture_determinism()
+	await _test_boot_routes()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -1033,3 +1048,197 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 		await process_frame
 	var scene: PackedScene = load("res://scenes/bakeoff.tscn")
 	_check(scene != null and scene.can_instantiate(), "the bake-off scene loads")
+
+
+# --- M0-5 screenshot and fixture harness --------------------------------------
+# One command renders a named game state to a PNG. Headless, these tests check
+# the parser, the frozen clock and that every fixture builds the state it names;
+# the pixels are looked at through tools/screenshot.sh.
+
+const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
+	"shop_three_items", "shop_eight_items", "shop_attract", "closing"]
+
+
+func _test_dev_args() -> void:
+	print("\n[dev args: the one parser of dev flags]")
+	var a: Dictionary = DevArgsCls.parse(PackedStringArray(["--screenshot=/tmp/a.png", "--fixture=title", "--frames=9"]))
+	_check(a.get("screenshot") == "/tmp/a.png" and a.get("fixture") == "title" and a.get("frames") == 9, "screenshot, fixture and frames are read")
+	var d: Dictionary = DevArgsCls.parse(PackedStringArray(["--screenshot=/tmp/b.png"]))
+	_check(d.get("fixture") == "shop_order" and d.get("frames") == 4, "defaults: fixture shop_order, 4 frames")
+	var big: Dictionary = DevArgsCls.parse(PackedStringArray(["--screenshot=/tmp/b.png", "--frames=999"]))
+	_check(big.get("frames") == 120, "--frames=999 clamps to 120")
+	var small: Dictionary = DevArgsCls.parse(PackedStringArray(["--screenshot=/tmp/b.png", "--frames=0"]))
+	_check(small.get("frames") == 1, "--frames=0 clamps to 1")
+	_check(DevArgsCls.parse(PackedStringArray(["--provider=replay"])).is_empty(), "provider flags are not dev flags: {}")
+	_check(DevArgsCls.parse(PackedStringArray()).is_empty(), "no args: {}")
+	var b: Dictionary = DevArgsCls.parse(PackedStringArray(["--bot", "--bot-seed=7", "--bot-pace=2.5"]))
+	_check(b.get("bot") == true and b.get("bot_seed") == 7 and is_equal_approx(b.get("bot_pace"), 2.5), "bot flags are read for M0-6")
+	_check(DevArgsCls.parse(PackedStringArray(["--fixtures"])).get("fixtures") == true, "--fixtures asks for the list of names")
+
+
+func _test_view_clock() -> void:
+	print("\n[view clock: views animate from one clock that can be frozen]")
+	ViewClockCls.freeze(2.5)
+	_check(ViewClockCls.is_frozen() and ViewClockCls.now() == 2.5 and ViewClockCls.now() == 2.5, "frozen at 2.5: now() is 2.5 twice in a row")
+	ViewClockCls.unfreeze()
+	var t0: float = ViewClockCls.now()
+	OS.delay_msec(30)
+	var t1: float = ViewClockCls.now()
+	_check(not ViewClockCls.is_frozen() and t1 > t0, "unfrozen: now() advances with the wall clock")
+	for path in ["res://scripts/shop.gd", "res://scripts/title.gd", "res://scripts/closing.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		_check(not src.contains("get_ticks_msec") and src.contains("ViewClock.now()"), "%s animates from ViewClock" % path)
+
+
+func _test_fixture_table() -> void:
+	print("\n[fixtures: the named states]")
+	var names: PackedStringArray = FixturesCls.names()
+	var all_there := names.size() == FIXTURE_NAMES.size()
+	for n in FIXTURE_NAMES:
+		all_there = all_there and names.has(n)
+	_check(all_there, "the nine fixtures are named (%s)" % ", ".join(names))
+	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
+	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
+	for n in names:
+		var f: Dictionary = FixturesCls.get_fixture(n)
+		_check(f.has("scene") and ResourceLoader.exists(f["scene"]), "%s: scene %s exists" % [n, f.get("scene", "?")])
+
+
+func _add_fixture(name: String) -> Node:
+	var node: Node = FixturesCls.instantiate(name)
+	if node != null:
+		get_root().add_child(node)
+	return node
+
+
+func _drop_fixture(node: Node) -> void:
+	if node != null:
+		get_root().remove_child(node)
+		node.free()
+
+
+func _test_fixtures_instantiate() -> void:
+	print("\n[fixtures: every one builds]")
+	ViewClockCls.freeze(0.0)
+	for n in FIXTURE_NAMES:
+		var node := _add_fixture(n)
+		_check(node != null, "%s instantiates" % n)
+		if node == null:
+			continue
+		await process_frame
+		_check(node.is_node_ready() and node.get_child_count() > 0, "%s is ready with %d children" % [n, node.get_child_count()])
+		_drop_fixture(node)
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout   # let the audio server let go of nothing-in-particular
+
+
+func _test_fixture_states() -> void:
+	print("\n[fixtures: each state is what its name says]")
+	ViewClockCls.freeze(0.0)
+	var mid := _add_fixture("shop_mid_session")
+	await process_frame
+	_check(mid.model().round_index == 5 and mid.model().till == 5, "shop_mid_session: five rounds done, five coins in the till")
+	_check(mid._coins_root.get_child_count() == 5, "shop_mid_session: five coins drawn on the counter")
+	_check(mid._customer_no == 1, "shop_mid_session: customer 1 is back")
+	var said: Array = mid.audio().spoken_log()
+	var only_orders := true
+	for line in said:
+		only_orders = only_orders and str(line["slug"]).begins_with("order_")
+	_check(only_orders and said.size() > 0 and said[-1]["slug"] == "order_" + mid.model().order_item(),
+		"shop_mid_session: the skipped rounds said no thanks; the last line is the standing order")
+	_drop_fixture(mid)
+
+	var hint := _add_fixture("shop_hint_strong")
+	await process_frame
+	_check(hint.model().wrong_attempts() == 1 and hint.model().till == 0, "shop_hint_strong: one wrong try, nothing lost")
+	var os: int = hint.model().order_slot()
+	_check(hint.shelf_sprite(os).modulate == Color(1.6, 1.45, 0.5), "shop_hint_strong: the right item glows strongly")
+	_drop_fixture(hint)
+
+	var drag := _add_fixture("shop_drag")
+	await process_frame
+	var held: Sprite2D = drag.shelf_sprite(drag.model().order_slot())
+	_check(drag._held_slot == drag.model().order_slot(), "shop_drag: the ordered item is the one held")
+	_check(held.position.is_equal_approx(Vector2(0.45, 0.5) * Vector2(1920, 1080)), "shop_drag: the held item is at (0.45, 0.5) of the stage")
+	_check(held.z_index > 0, "shop_drag: the held item is drawn above the shelf")
+	await process_frame
+	_check(held.position.is_equal_approx(Vector2(0.45, 0.5) * Vector2(1920, 1080)), "shop_drag: it stays there (no idle bob on a held item)")
+	_drop_fixture(drag)
+
+	var three := _add_fixture("shop_three_items")
+	await process_frame
+	_check(three.model().items_on_shelf == 3 and is_equal_approx(three._config.hit_box_size, 0.30), "shop_three_items: three items, hit box 0.30")
+	_drop_fixture(three)
+
+	var eight := _add_fixture("shop_eight_items")
+	await process_frame
+	_check(eight.model().items_on_shelf == 8, "shop_eight_items: eight items")
+	_drop_fixture(eight)
+
+	var attract := _add_fixture("shop_attract")
+	await process_frame
+	await process_frame
+	_check(attract._attract.is_attracting() and attract._attract_overlay.visible, "shop_attract: the attract overlay is on")
+	_drop_fixture(attract)
+
+	var order := _add_fixture("shop_order")
+	await process_frame
+	_check(order.model().round_index == 0 and order._held_slot == -1 and order._customer_no == 1, "shop_order: first customer asking, nothing held")
+	_check(order.model().items_on_shelf == 6, "shop_order: six items on the shelf")
+	_drop_fixture(order)
+
+	SessionState.last_till = 0
+	var closing := _add_fixture("closing")
+	await process_frame
+	_check(SessionState.last_till == 10, "closing: the till carried over is 10")
+	_drop_fixture(closing)
+	SessionState.last_till = 0
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
+
+
+func _shelf_signature(shop: Node) -> Array:
+	var sig := []
+	for i in shop.model().items_on_shelf:
+		var spr: Sprite2D = shop.shelf_sprite(i)
+		sig.append([spr.position, spr.texture.resource_path if spr.texture != null else "", spr.modulate])
+	return sig
+
+
+func _test_fixture_determinism() -> void:
+	print("\n[fixtures: the same name gives the same picture]")
+	ViewClockCls.freeze(0.0)
+	var sigs := []
+	for k in 2:
+		var shop := _add_fixture("shop_order")
+		await process_frame
+		await process_frame
+		sigs.append(_shelf_signature(shop))
+		_drop_fixture(shop)
+	_check(sigs[0].size() == 6 and sigs[0] == sigs[1], "shop_order twice: shelf positions, textures and tints are identical")
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
+
+
+func _test_boot_routes() -> void:
+	print("\n[boot: the main scene routes to the title or to a dev mode]")
+	_check(ProjectSettings.get_setting("application/run/main_scene", "") == "res://scenes/boot.tscn", "the main scene is boot.tscn")
+	_check(BootCls.route({}) == "title", "no dev args: title")
+	_check(BootCls.route({"screenshot": "/tmp/a.png", "fixture": "title", "frames": 4}) == "screenshot", "--screenshot: screenshot mode")
+	_check(BootCls.route({"fixtures": true}) == "fixtures", "--fixtures: list the names")
+	_check(BootCls.route({"bot": true}) == "title", "--bot alone still opens the title until M0-6")
+	var boot: Node = load("res://scenes/boot.tscn").instantiate()
+	get_root().add_child(boot)
+	await process_frame
+	await process_frame
+	await process_frame
+	var scene := current_scene
+	var script_path := ""
+	if scene != null and scene.get_script() != null:
+		script_path = (scene.get_script() as Script).resource_path
+	_check(script_path == "res://scripts/title.gd", "boot with no dev args ends on the title (got '%s')" % script_path)
+	if scene != null:
+		scene.queue_free()
+	if is_instance_valid(boot):
+		boot.queue_free()
+	await process_frame

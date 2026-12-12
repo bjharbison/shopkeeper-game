@@ -23,7 +23,7 @@ contract.
 
 ```
 game/                 # the Godot 4 project (open THIS folder in Godot)
-  project.godot       # main scene = scenes/title.tscn; landscape-locked; SFX/Voice buses
+  project.godot       # main scene = scenes/boot.tscn; landscape-locked; SFX/Voice buses
   config.cfg          # ALL difficulty / layout knobs, no code (see below)
   audio_bus_layout.tres
   input/              # the portable input seam (Phase 1)
@@ -42,11 +42,17 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     corner_hold.gd    # the hidden parent-exit gesture (pure, tested)
     audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
     lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
+    boot.gd           # the main scene: opens the title, or a dev mode when a dev flag is given
+    view_clock.gd     # ViewClock: the one clock looks animate from (frozen for screenshots)
     dev/gen_lines.gd  # dev tool behind tools/gen_lines.sh
+    dev/dev_args.gd   # DevArgs: the only parser of dev flags (--screenshot, --fixture, --bot ...)
+    dev/fixtures.gd   # Fixtures: named game states (title, shop_order, shop_drag, closing ...)
+    dev/screenshot.gd # ScreenshotRun: renders one fixture to a PNG and quits
     dev/bakeoff/      # dev-only: the art-style comparison (three looks of one scene)
     title.gd / closing.gd / session_state.gd
   scenes/
-    title.tscn        # shop name + big start target  (main scene)
+    boot.tscn         # main scene; draws nothing, routes to the title (or a dev mode)
+    title.tscn        # shop name + big start target
     shop.tscn         # the game loop
     closing.tscn      # "closing time" wrap-up + replay target
     main.tscn/.gd     # Phase 1 input-seam demo (kept; no longer the entry point)
@@ -61,6 +67,7 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
+  screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
@@ -194,6 +201,34 @@ uv run make_voice.py
 Real voice/SFX ship as **OGG**; the loader prefers `.ogg` over the placeholder
 `.wav` at the same slug, so dropping a real file in simply wins. To rebuild the
 placeholders themselves (e.g. after adding an item): `uv run make_placeholders.py`.
+
+## Take a picture of a game state
+
+One command renders a named state (a "fixture") to a PNG and quits. It is how
+visual work is checked without a tablet, and it always draws the same picture
+for the same name (the view clock is frozen, the shelf comes from a fixed seed).
+
+```sh
+export GODOT_BIN=/path/to/godot
+bash tools/screenshot.sh --list                     # the fixture names
+bash tools/screenshot.sh shop_order                 # -> docs/screenshots/shop_order_1920x1080.png
+bash tools/screenshot.sh shop_drag 1280x800 /tmp/s  # a 16:10 tablet, into /tmp/s
+bash tools/screenshot.sh --all /tmp/s               # every fixture at 1920x1080 and 1280x800
+```
+
+Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
+`shop_mid_session`, `shop_three_items`, `shop_eight_items`, `shop_attract`,
+`closing`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
+it wraps, which also works on a desktop without xvfb:
+
+```sh
+godot --path game --resolution 1920x1080 -- --screenshot=/abs/out.png --fixture=shop_order
+```
+
+It prints one line, `SCREENSHOT ok <path> <w>x<h> <fixture>` or
+`SCREENSHOT fail ...`. `docs/screenshots/baseline/` holds the "before" pictures
+of the placeholder look.
 
 ## Run the tests headless
 

@@ -24,7 +24,7 @@ There are two runs a day: the **Design run** (5:48 AM ET) and the **Build run** 
 
 - Branch `run/YYYYMMDD-<role>-<item-id>` from current `main`.
 - Tests first for logic. Keep every hard boundary in `CLAUDE.md` and the design's anti-goals.
-- Visual work: render with `xvfb-run "$GODOT_BIN" --path game -- --screenshot=PATH [--fixture=NAME]` (backlog item M0-5 builds this) and look at the images at 1920x1080 and at 1280x800. The cloud renderer is a software approximation: judge composition, readability, target sizes and regressions, not final lighting or frame rate.
+- Visual work: render with `bash tools/screenshot.sh NAME [WIDTHxHEIGHT] [OUT_DIR]` or `bash tools/screenshot.sh --all OUT_DIR` (it wraps `xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT_BIN" --path game --rendering-driver opengl3 --resolution 1920x1080 -- --screenshot=/abs/out.png --fixture=NAME`; fixture names: `tools/screenshot.sh --list`; render to a directory outside the repo unless a spec asks for the picture to be committed) and look at the images at 1920x1080 and at 1280x800. The cloud renderer is a software approximation: judge composition, readability, target sizes and regressions, not final lighting or frame rate.
 - Speech: the cloud has no speech voice. Test against a log of the lines `audio.gd` was asked to speak. Every spoken line must also have a picture.
 - Child fit, checked on every item that changes play: one thing to do at a time; no reading; targets at least `hit_box_size` wide; nothing waits longer than about 30 seconds without a prompt; wrong answers are kind; a session fits in about five minutes.
 - Learning content follows `docs/LEARNING.md`. Numbers, colors and shapes must be correct, and spoken and pictured the same way every time.

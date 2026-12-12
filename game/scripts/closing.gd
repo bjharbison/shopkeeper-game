@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# A big pulsing REPLAY target: a disc with two circling arrows (a loop glyph).
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := ViewClock.now()
 	var pulse := 1.0 + sin(t * 2.4) * 0.05
 	var r := TARGET_RADIUS * pulse
 	draw_circle(TARGET_CENTER, r + 14.0, Color(1.0, 1.0, 1.0, 0.35))

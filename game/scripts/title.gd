@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# A big pulsing start target: an outer ring, a filled disc, and a play triangle.
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := ViewClock.now()
 	var pulse := 1.0 + sin(t * 2.4) * 0.05
 	var r := TARGET_RADIUS * pulse
 	draw_circle(TARGET_CENTER, r + 16.0, Color(1.0, 1.0, 1.0, 0.35))

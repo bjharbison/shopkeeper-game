@@ -31,6 +31,7 @@ const DEFAULT_RECORD_PATH := "user://tuning_session.jsonl"
 var _provider_override: InputProvider = null
 var _config_override: GameConfig = null
 var _model_seed: int = 0
+var _fixture_state: Dictionary = {}
 
 var _config: GameConfig
 var _zones: Zones
@@ -76,8 +77,13 @@ var _last_down := false
 func set_provider_override(p: InputProvider) -> void: _provider_override = p
 func set_config_override(c: GameConfig) -> void: _config_override = c
 func set_model_seed(s: int) -> void: _model_seed = s
+## A named state to build once ready (dev fixtures; see apply_fixture below).
+func set_fixture_state(state: Dictionary) -> void: _fixture_state = state
 ## The scene's sound service (tests inject a fake voice and read the spoken log).
 func audio() -> ShopAudio: return _audio
+## Read-only looks for tests and dev tools.
+func model() -> ShopModel: return _model
+func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
 
 
 func _ready() -> void:
@@ -107,6 +113,54 @@ func _ready() -> void:
 	if _provider != null:
 		_provider.start()
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	if not _fixture_state.is_empty():
+		apply_fixture(_fixture_state)
+
+
+# ---------------------------------------------------------------- dev fixtures
+## Put the shop into a named moment without playing up to it (the screenshot
+## harness, docs/specs/M0-5.md). No tweens, no sound effects; rules still go
+## through the model. Keys, all optional, applied in this order:
+##   "order_slot": int      the customer asks for the item in this slot
+##   "rounds_done": int     that many correct deliveries already made; coins drawn
+##   "wrong_attempts": int  that many wrong items already offered; hint refreshed
+##   "held": { "slot": int, "at": [x, y] }   an item shown lifted at a 0..1
+##                          position; slot -1 means the item that was asked for
+##   "attract": bool        the attract pause is on
+func apply_fixture(state: Dictionary) -> void:
+	if state.has("order_slot"):
+		_model.new_customer(int(state["order_slot"]))
+		_audio.stop_speech()   # the order spoken on _ready is no longer the order
+		_present_customer()
+	if state.has("rounds_done"):
+		# Never play into closing time: that is the closing scene's picture.
+		var n := clampi(int(state["rounds_done"]), 0, _model.rounds_total - 1)
+		for i in n:
+			_model.deliver(_model.order_slot())
+			_spawn_coin(false)
+		_update_till()
+		_refresh_shelf()
+		_audio.stop_speech()
+		_present_customer()
+	if state.has("wrong_attempts") and _model.items_on_shelf > 1:
+		var wrong := (_model.order_slot() + 1) % _model.items_on_shelf
+		for i in maxi(0, int(state["wrong_attempts"])):
+			_model.deliver(wrong)
+		_update_hints()
+	if state.has("held"):
+		var held: Dictionary = state["held"]
+		var slot := int(held.get("slot", -1))
+		if slot < 0:
+			slot = _model.order_slot()
+		var at: Array = held.get("at", [0.5, 0.5])
+		if slot >= 0 and slot < _shelf_sprites.size() and at.size() >= 2:
+			var pos := Vector2(float(at[0]), float(at[1]))
+			_held_slot = slot
+			_shelf_sprites[slot].z_index = 10
+			_shelf_sprites[slot].position = pos * DESIGN
+			_update_drop_highlight(pos)
+	if state.get("attract", false):
+		_attract.notice_absent()
 
 
 # ---------------------------------------------------------------- provider setup
@@ -205,7 +259,7 @@ func _pump_provider(delta: float) -> void:
 
 func _animate_idle(_delta: float) -> void:
 	# Gentle bob on shelf items that are sitting in their slots.
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := ViewClock.now()
 	for i in _shelf_sprites.size():
 		if i == _held_slot:
 			continue
@@ -221,7 +275,7 @@ func _update_attract(delta: float) -> void:
 	_attract_overlay.visible = attracting
 	if attracting:
 		# Shopkeeper waves: a gentle bob plus a rocking rotation.
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := ViewClock.now()
 		if _attract_keeper != null:
 			_attract_keeper.position.y = _keeper_home.y + sin(t * 2.0) * 16.0
 			_attract_keeper.rotation = sin(t * 3.2) * 0.22
@@ -476,7 +530,7 @@ func _pop(spr: Sprite2D) -> void:
 	t.tween_property(spr, "scale", base, 0.08)
 
 
-func _spawn_coin() -> void:
+func _spawn_coin(animated: bool = true) -> void:
 	var coin := Sprite2D.new()
 	var tex := AssetLibrary.texture("coin")
 	if tex != null:
@@ -488,6 +542,9 @@ func _spawn_coin() -> void:
 	coin.position = Vector2(cx, cy - 220.0)
 	_coins_root.add_child(coin)
 	_coins_placed += 1
+	if not animated:
+		coin.position = Vector2(cx, cy)
+		return
 	var t := create_tween()
 	t.tween_property(coin, "position", Vector2(cx, cy), 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 

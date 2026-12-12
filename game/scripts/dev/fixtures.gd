@@ -1,0 +1,66 @@
+class_name Fixtures
+extends RefCounted
+
+## Named game states for looking at (docs/specs/M0-5.md). Each one is a scene
+## plus a seed, config overrides and a little state, so `--fixture=NAME` always
+## builds the same moment. Dev-only: play never reads this file.
+##
+## To add one: add a row to TABLE. Shop state keys are documented on
+## shop.gd apply_fixture().
+
+const SHOP := "res://scenes/shop.tscn"
+const TITLE := "res://scenes/title.tscn"
+const CLOSING := "res://scenes/closing.tscn"
+const SEED := 20261025
+
+## In "held", slot -1 means "the item the customer asked for".
+const TABLE := {
+	"title": {"scene": TITLE},
+	"shop_order": {"scene": SHOP, "seed": SEED},
+	"shop_hint_strong": {"scene": SHOP, "seed": SEED, "state": {"wrong_attempts": 1}},
+	"shop_drag": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.45, 0.5]}}},
+	"shop_mid_session": {"scene": SHOP, "seed": SEED, "state": {"rounds_done": 5}},
+	"shop_three_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 3, "hit_box_size": 0.30}},
+	"shop_eight_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 8}},
+	"shop_attract": {"scene": SHOP, "seed": SEED, "state": {"attract": true}},
+	"closing": {"scene": CLOSING, "till": 10},
+}
+
+
+static func names() -> PackedStringArray:
+	return PackedStringArray(TABLE.keys())
+
+
+## {} when unknown. Shape: { "scene": path, "seed": int, "config": Dictionary of
+## GameConfig overrides, "state": Dictionary for the scene's apply_fixture,
+## "till": int (closing only) }. Every key but "scene" is optional.
+static func get_fixture(name: String) -> Dictionary:
+	if not TABLE.has(name):
+		return {}
+	return (TABLE[name] as Dictionary).duplicate(true)
+
+
+## The scene, built with its overrides and an input provider that never says
+## anything. Not yet in the tree; the state is applied when it becomes ready.
+## null when the name is unknown.
+static func instantiate(name: String) -> Node:
+	var f := get_fixture(name)
+	if f.is_empty():
+		return null
+	var packed: PackedScene = load(f["scene"])
+	if packed == null:
+		return null
+	var node := packed.instantiate()
+	if f.has("till"):
+		SessionState.last_till = int(f["till"])
+	if node.has_method("set_provider_override"):
+		node.call("set_provider_override", InputProvider.new())
+	if node.has_method("set_config_override"):
+		var cfg := GameConfig.new().load_from("res://config.cfg")
+		cfg.set_overrides(f.get("config", {}))
+		node.call("set_config_override", cfg)
+	if node.has_method("set_model_seed"):
+		node.call("set_model_seed", int(f.get("seed", 0)))
+	if node.has_method("set_fixture_state"):
+		node.call("set_fixture_state", f.get("state", {}))
+	return node

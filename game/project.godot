@@ -11,7 +11,7 @@ config_version=5
 
 config/name="Shopkeeper"
 config/description="A touch-based kids' game. Phase 3: code-complete v1 with placeholder art — title/closing screens, attract pause, parent-exit, asset-swap seam, Mac asset tooling."
-run/main_scene="res://scenes/title.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4")
 
 [display]
