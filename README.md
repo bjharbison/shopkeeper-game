@@ -43,12 +43,14 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
     lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
     dev/gen_lines.gd  # dev tool behind tools/gen_lines.sh
+    dev/bakeoff/      # dev-only: the art-style comparison (three looks of one scene)
     title.gd / closing.gd / session_state.gd
   scenes/
     title.tscn        # shop name + big start target  (main scene)
     shop.tscn         # the game loop
     closing.tscn      # "closing time" wrap-up + replay target
     main.tscn/.gd     # Phase 1 input-seam demo (kept; no longer the entry point)
+    bakeoff.tscn      # dev-only: art-style comparison, not on the game path
   data/
     lines.json        # GENERATED from tools/voice_lines.csv by tools/gen_lines.sh
   assets/
@@ -58,12 +60,14 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   assets.csv          # item/character manifest -> comfy_batch.py
   voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
+  bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
   make_placeholders.py# regenerate the placeholder art + beeps (Phase 2 stand-in)
   pyproject.toml      # uv; dependencies for tools/ ONLY
 docs/
+  ART_STYLE.md        # the three art styles compared; Brian picks one (pictures in screenshots/art-bakeoff/)
   DESIGN.md           # v1 design spec + asset naming contract
   PLAYTEST.md         # knob-by-knob tuning guide for the Spectre play-test
 ```

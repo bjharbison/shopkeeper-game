@@ -30,6 +30,12 @@ const CornerHoldCls := preload("res://scripts/corner_hold.gd")
 const LinesCls := preload("res://scripts/lines.gd")
 const ShopAudioCls := preload("res://scripts/audio.gd")
 
+# M1-1 art bake-off (dev-only fixtures).
+const BakeoffDataCls := preload("res://scripts/dev/bakeoff/bakeoff_data.gd")
+const BakeoffArtCls := preload("res://scripts/dev/bakeoff/bakeoff_art.gd")
+const BakeoffCls := preload("res://scripts/dev/bakeoff/bakeoff.gd")
+const CelCameraCls := preload("res://scripts/dev/bakeoff/cel_camera.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -77,6 +83,14 @@ func _initialize() -> void:
 	_test_speech_knobs()
 	await _test_shop_speaks_order_and_kind_wrong_answer()
 	_test_project_enables_text_to_speech()
+
+	print("\n== M1-1 art bake-off ==")
+	_test_bakeoff_shared_scene()
+	_test_bakeoff_poses()
+	_test_bakeoff_cel_camera_round_trip()
+	_test_bakeoff_art_parts()
+	_test_bakeoff_args()
+	await _test_bakeoff_styles_put_slots_where_zones_says()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -887,3 +901,135 @@ func _test_shop_speaks_order_and_kind_wrong_answer() -> void:
 func _test_project_enables_text_to_speech() -> void:
 	print("\n[project: text to speech is switched on]")
 	_check(ProjectSettings.get_setting("audio/general/text_to_speech", false) == true, "audio/general/text_to_speech is true")
+
+
+# --- M1-1 art bake-off -------------------------------------------------------
+# The three style fixtures must show the SAME scene, placed where the rules say
+# things are, so Brian compares styles and nothing else.
+
+func _test_bakeoff_shared_scene() -> void:
+	print("\n[bakeoff: one shared scene]")
+	var d = BakeoffDataCls.new()
+	_check(d.ITEMS.size() == 6, "the shelf has six items")
+	_check(d.order_slot() >= 0, "the ordered item is on the shelf")
+	var z = ZonesCls.new(6, 0.22, 0.33)
+	var same := true
+	for i in 6:
+		if not d.slot_center(i).is_equal_approx(z.slot_center(i)):
+			same = false
+	_check(same, "slot centres come straight from Zones with the shipped knobs")
+	_check(LinesCls.text("order_" + d.ORDER_ITEM) != "", "the order has a spoken line (order_%s)" % d.ORDER_ITEM)
+	var sprites := true
+	for id in d.ITEMS:
+		if not FileAccess.file_exists("res://assets/sprites/item_%s.png" % id):
+			sprites = false
+	_check(sprites, "every bake-off item is an existing item_<id> slug")
+	_check(d.zones.in_customer_zone(d.CUSTOMER_FEET) and d.zones.in_customer_zone(d.CUSTOMER_HANDS), "the customer stands and receives inside the drop zone")
+
+
+func _test_bakeoff_poses() -> void:
+	print("\n[bakeoff: motion frames]")
+	var d = BakeoffDataCls.new()
+	var rest: Dictionary = d.pose(0)
+	_check(rest["squash"] == Vector2.ONE and rest["lift"] == 0.0 and not rest["held"] and rest["bubble"] and not rest["happy"], "frame 0 is the still picture: at rest, bubble shown, nothing held")
+	var bounce_ok := true
+	var volume_ok := true
+	var moved := false
+	for f in range(1, 5):
+		var p: Dictionary = d.pose(f)
+		if p["held"] or not p["bubble"]:
+			bounce_ok = false
+		var area: float = p["squash"].x * p["squash"].y
+		if area < 0.96 or area > 1.04:
+			volume_ok = false
+		if p["squash"] != Vector2.ONE or p["lift"] > 0.0:
+			moved = true
+		if p["lift"] < 0.0 or p["lift"] > 0.06:
+			bounce_ok = false
+	_check(bounce_ok and moved, "frames 1-4 are the customer's hop: nothing held, a small lift")
+	_check(volume_ok, "squash and stretch keep the customer's size (width x height within 4%)")
+	var held_ok := true
+	var in_stage := true
+	for f in range(5, 9):
+		var p: Dictionary = d.pose(f)
+		if not p["held"]:
+			held_ok = false
+		var at: Vector2 = p["held_at"]
+		if at.x < 0.05 or at.x > 0.95 or at.y < 0.05 or at.y > 0.95:
+			in_stage = false
+	_check(held_ok, "frames 5-8 carry the ordered item")
+	_check(in_stage, "the carried item stays well inside the stage")
+	_check(d.zones.slot_rect(d.order_slot()).has_point(d.pose(5)["held_at"]), "frame 5: picked up, still over its own slot")
+	var last: Dictionary = d.pose(8)
+	_check(d.zones.in_customer_zone(last["held_at"]) and last["happy"] and not last["bubble"], "frame 8: handed over in the drop zone, customer happy, bubble gone")
+	_check(d.pose(99)["frame"] == 8 and d.pose(-3)["frame"] == 0, "frame numbers out of range clamp")
+
+
+func _test_bakeoff_cel_camera_round_trip() -> void:
+	print("\n[bakeoff: 3D camera maps stage to room and back]")
+	var cam = CelCameraCls.new(Vector3(0.0, 2.9, 10.0), Vector3(0.0, 1.25, 0.0), 46.0)
+	var worst := 0.0
+	for uv in [Vector2(0.5, 0.5), Vector2(0.1, 0.1), Vector2(0.9, 0.2), Vector2(0.165, 0.86), Vector2(0.96, 0.98)]:
+		for z in [0.0, 1.0, 3.0]:
+			var back: Vector2 = cam.project(cam.to_plane(uv, z))
+			worst = maxf(worst, back.distance_to(uv))
+	_check(worst < 0.0001, "project(to_plane(uv)) returns uv (worst error %.6f)" % worst)
+	_check(absf(cam.to_plane(Vector2(0.3, 0.7), 1.5).z - 1.5) < 0.0001, "to_plane lands on the plane asked for")
+	_check(cam.project(Vector3(0, 0, 50)) == Vector2(-1, -1), "a point behind the camera is reported as off stage")
+	_check(cam.world_per_stage_width(0.0) > cam.world_per_stage_width(3.0), "nearer planes span less of the room")
+
+
+func _test_bakeoff_art_parts() -> void:
+	print("\n[bakeoff: drawn parts]")
+	var all_have := true
+	var fits := true
+	for id in BakeoffDataCls.ITEMS:
+		var parts: Array = BakeoffArtCls.item_parts(id)
+		if parts.is_empty():
+			all_have = false
+		for p in parts:
+			var pts: PackedVector2Array = p["pts"] if p.has("pts") else p["line"]
+			for v in pts:
+				if absf(v.x) > 1.05 or absf(v.y) > 1.05:
+					fits = false
+	_check(all_have, "every shelf item has a drawing")
+	_check(fits, "every item drawing fits its -1..1 box (so it fits inside its hit box)")
+	_check(BakeoffArtCls.item_parts("nope").is_empty(), "an unknown item draws nothing and does not crash")
+	var rest: Array = BakeoffArtCls.customer_parts(false)
+	var happy: Array = BakeoffArtCls.customer_parts(true)
+	_check(rest.size() > 8 and happy.size() > 8, "the customer has a resting and a happy drawing")
+	_check(BakeoffArtCls.rrect(Vector2.ZERO, 2.0, 1.0, 0.3).size() == 36, "rounded rectangle has 4 corners of 9 points")
+
+
+func _test_bakeoff_args() -> void:
+	print("\n[bakeoff: runner arguments]")
+	var o: Dictionary = BakeoffCls.parse_args(PackedStringArray(["--style=A", "--out=/tmp/x", "--frames=2-5", "--ss=2", "--provider=replay"]))
+	_check(o["style"] == "a" and o["out"] == "/tmp/x" and o["first"] == 2 and o["last"] == 5 and o["ss"] == 2, "style, out, frames and ss are read; other flags ignored")
+	var dflt: Dictionary = BakeoffCls.parse_args(PackedStringArray())
+	_check(dflt["style"] == "c" and dflt["out"] == "" and dflt["first"] == 0 and dflt["last"] == 8 and dflt["ss"] == 1, "defaults: flat style, all frames, no output")
+	var odd: Dictionary = BakeoffCls.parse_args(PackedStringArray(["--style=z", "--frames=7-99", "--ss=40"]))
+	_check(odd["style"] == "c" and odd["first"] == 7 and odd["last"] == 8 and odd["ss"] == 4, "bad values fall back or clamp")
+
+
+func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
+	print("\n[bakeoff: every style draws the slots where the rules say]")
+	var d = BakeoffDataCls.new()
+	for style in ["a", "b", "c"]:
+		var node: Node = BakeoffCls.make_style(style, d)
+		root.add_child(node)
+		await process_frame
+		var worst := 0.0
+		for i in d.ITEMS.size():
+			var at: Vector2 = node.call("slot_stage_pos", i)
+			worst = maxf(worst, at.distance_to(d.slot_center(i)))
+		_check(worst < 0.002, "style %s: all six items sit on their Zones slot centres (worst %.5f)" % [style, worst])
+		node.call("set_pose", d.pose(6))
+		if style == "a":
+			var held: Vector2 = node.call("order_item_stage_pos")
+			_check(held.distance_to(d.pose(6)["held_at"]) < 0.002, "style a: the carried 3D item is seen where the pose says")
+			node.call("set_pose", d.pose(0))
+			_check((node.call("order_item_stage_pos") as Vector2).distance_to(d.slot_center(d.order_slot())) < 0.002, "style a: the item goes home when the pose is at rest")
+		node.queue_free()
+		await process_frame
+	var scene: PackedScene = load("res://scenes/bakeoff.tscn")
+	_check(scene != null and scene.can_instantiate(), "the bake-off scene loads")

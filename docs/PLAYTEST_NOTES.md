@@ -4,7 +4,7 @@ Brian writes here; the Design run reads it every morning and turns new notes int
 
 ## Decisions
 
-- Art style (backlog M2-2): _not chosen yet_. Options A cel-shaded 3D, B 2D / 2.5D, C flat vector. Pictures will be in `docs/screenshots/art-bakeoff/`.
+- Art style (backlog M1-2): _not chosen yet_. Replace this with your pick: A cel-shaded 3D, B layered 2D / 2.5D, C flat vector, or a mix in your own words. The pictures are in `docs/screenshots/art-bakeoff/` (start with `all_three.png`) and the trade-offs are in `docs/ART_STYLE.md`.
 
 ## Notes
 
