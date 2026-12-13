@@ -73,3 +73,27 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Bot:** not built yet (M0-6).
 - **Waiting on Brian:** M1-2, the style choice. Runs do not wait; M1-3 and M1-4 stay parked until it is written.
 - **Next:** Build run takes M0-5, the screenshot harness. Tomorrow's Design run takes M2-1 (specs for content as data, activities, themes, customers, help in a turn), or M1-3 if Brian has chosen.
+
+## 2026-12-12 — Build run
+
+- **Items:** M0-5, the screenshot and fixture harness, on `main` (73a9f93). M0-10, a bug the first pictures showed, on `main` (2e06421). Suite went from 190 to 260 assertions, green.
+- **Start state:** `main` green (190), both `run/*` branches already merged, no playtest notes, no style decision from Brian. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **What was made:** `bash tools/screenshot.sh NAME [WIDTHxHEIGHT] [OUT_DIR]` renders one of nine named states (`title`, `shop_order`, `shop_hint_strong`, `shop_drag`, `shop_mid_session`, `shop_three_items`, `shop_eight_items`, `shop_attract`, `closing`) to a PNG and quits; `--all` renders every one at 1920x1080 and 1280x800 (about 50 seconds); `--list` prints the names. The main scene is now `boot.tscn`, which opens the title unless a dev flag is given. Views animate from `ViewClock`, frozen for pictures. Two baseline pictures of the placeholder look are in `docs/screenshots/baseline/`.
+- **What changed for the child:** the title now shows its big green start button and closing its orange replay button. Before, both were painted and then covered by the background, so she saw only words. Any touch still starts the game, as before.
+- **Calls made and why** (the M0-5 ones are also in `docs/specs/M0-5.md`, "Corrections"):
+  - Fixed the hidden targets in this run as its own item, M0-10 `[O-free]`, instead of leaving it for a spec. It is a bug, the fix is one line per screen with a test that failed first, and it breaks "every instruction is shown as a picture" on the first screen she sees. It is not a change to how the shop looks: the buttons were always meant to be there.
+  - `DevArgs.parse` returns only the flags given; `fixture` and `frames` are defaulted only when `--screenshot` is present.
+  - Added `--fixtures` so the shell script reads fixture names from the game instead of keeping a second list.
+  - `held.slot: -1` means "the item that was asked for", because the order slot comes from the seed.
+  - `shop.gd` takes the fixture state before it enters the tree (`set_fixture_state`) and applies it at the end of `_ready`; a fixture that changes the order drops the stale spoken order.
+  - The `shop_drag` picture shows the drop zone lit green, because the item is held within reach of it. That is what play shows at that spot.
+  - Did not start M0-4 (the bubble): it is a full item and would not have been finished and looked at in what was left.
+- **Checked:** all 18 pictures looked at. At 1920x1080 nothing is clipped; six items in `shop_order`; the lifted flower in `shop_drag` is drawn above the shelf; five coins in `shop_mid_session`. At 1280x800 the only difference is the known empty band at the bottom (D10, M0-9). `shop_order` rendered twice is byte-identical. A normal launch under xvfb opens with no script errors and a test proves boot ends on the title; `--provider`, `--replay`, `--record` still run.
+- **Seen in the pictures, already covered by later items:** the order text at the top overlaps the placeholder background's caption (the text goes away with M0-4 and the caption with M1-4).
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6).
+- **Screenshot:** `title` and `shop_order` at 1920x1080, rendered fresh from `main` and sent to Brian.
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
+- **Progress:** 6 of 46 backlog items done.
+- **Next:** Design run takes M2-1 (specs for content as data, activities, themes, customers, help in a turn), or M1-3 if Brian has chosen a style. Next Build run takes M0-4, the order picture bubble.
+
