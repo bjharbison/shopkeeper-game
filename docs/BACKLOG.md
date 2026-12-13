@@ -27,7 +27,7 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 ## M2 — Content as data, more of everything
 
-- [x] M2-1 [F] Specs for M2-2 to M2-6. (2026-12-13, COMMIT_M21)
+- [x] M2-1 [F] Specs for M2-2 to M2-6. (2026-12-13, c656db2)
 - [ ] M2-2 [O] Items, customers and themes move to data files; `ShopModel` reads them; `tools/assets.csv` and `tools/voice_lines.csv` stay in step. No behavior change; tests prove it. Spec: `docs/specs/M2-2.md`.
 - [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one. Spec: `docs/specs/M2-3.md`. Needs M2-2, M0-4, M0-6, M0-8.
 - [ ] M2-4a [O] (M2-4 split on 2026-12-13, first half) Theme data for fruit stand, bakery, toy shop and pet shop, 10 items each (41 items in all); a drawn picture for every item, replacing the boxes with the item's name written on them; a different shop each session. Spec: `docs/specs/M2-4a.md`. Needs M2-2, M2-3.

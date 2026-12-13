@@ -97,3 +97,27 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Progress:** 6 of 46 backlog items done.
 - **Next:** Design run takes M2-1 (specs for content as data, activities, themes, customers, help in a turn), or M1-3 if Brian has chosen a style. Next Build run takes M0-4, the order picture bubble.
 
+
+## 2026-12-13 — Design run
+
+- **Item:** M2-1, specs for content as data, activities, themes, customers and help inside a turn. On `main` (c656db2 and the commit after it). Six specs: `docs/specs/M2-2.md`, `M2-3.md`, `M2-4a.md`, `M2-4b.md`, `M2-5.md`, `M2-6.md`. No game code changed; suite still 260 assertions, green.
+- **Start state:** `main` green (260), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **Specs ready for the Build run:** ten (`M0-4`, `M0-8`, `M0-9`, `M0-6` and the six new ones).
+- **Calls made and why:**
+  - **M2-4 split in two.** As written it was data for 33 items, 33 drawings, backgrounds and a new start screen in one evening. M2-4a is the data, the items and their pictures; M2-4b is the start screen and each shop's look.
+  - **Every item and customer gets a drawn picture now, not at M1-4.** Today's items are coloured boxes with the name written on them and the customers are pegs labelled "customer 1"; a child who cannot read tells them apart by colour only, and the backgrounds carry a caption. The specs have a dev tool draw simple vector pictures under the same slugs (checked today: an off-screen 512 px render saved as a transparent 256 px PNG works under xvfb). This is the "simple vector sprites until Brian picks" the backlog allows, not a style choice; M1-4 redraws them and Brian's files still replace any of them by name.
+  - **The 41 items, five themes and ten customers are fixed in the specs,** with article, plural, colour and shape, so the Build run transcribes instead of inventing. Colours use one palette of the ten LEARNING names and a test checks each picture's main colour against its name. Corner shop stays in the data unlisted, as the fallback and what seeded tests use.
+  - **Item-to-theme membership lives only in the theme's list,** and `size` is not an item field (a size order shows one thing at two scales). `docs/ARCHITECTURE.md` §2.3 and `docs/LEARNING.md` §2 changed to match.
+  - **`ShopModel` is wrapped by `ServeActivity`, not renamed,** and sources and destinations are int slots. Its tests keep proving the serving rules where they are.
+  - **The start screen is the title:** four picture buttons, one touch, the shop's name said aloud, no confirm step and no wrong choice. A second screen before play would be one more thing to get through alone.
+  - **Help in a turn:** one wrong try gives the soft glow, two the strong glow with the others dimmed, three leaves only the right thing pickable. Today's code jumps to the strong glow after one; LEARNING §3 always said two. Quiet repeats the order at 8 s and wiggles the hint at 16 s; the attract clock is held while a line is spoken so the attract pause stays the last step.
+  - **Marked M1-3 and M1-4 BLOCKED** (waiting on M1-2) so the Build run's "never jump to a later milestone" rule does not stall on them.
+  - **Had the six specs read by a separate agent that had not seen them written.** It found 15 real defects, all fixed. The three that mattered most: at help strength 3 a blocked neighbour's overlapping hit box would have cut the right item's target to 0.15 of the width; the chooser would have silently broken earlier title tests; and the "no behavior change" test compared the new code with itself.
+  - **Added `game/test/fixtures/serve_golden.json`:** shelf and order sequences from today's `main` for 60 seed and shelf-size pairs. M2-2, M2-3 and M2-5 are checked against it. It must never be regenerated.
+  - Did not start M3-1 (eight specs for the learning milestone). It needs a whole run and the Build run has ten specs queued.
+- **Found:** nothing new for the backlog beyond the split.
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6).
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`, pictures in `docs/screenshots/art-bakeoff/`). Runs do not wait.
+- **Progress:** 7 of 47 backlog items done (M2-4 became two).
+- **Next:** Build run takes M0-4, the order picture bubble. Tomorrow's Design run takes M3-1 (specs for the learning milestone), or M1-3 if Brian has chosen a style.
