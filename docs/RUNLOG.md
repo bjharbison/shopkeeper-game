@@ -121,3 +121,27 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`, pictures in `docs/screenshots/art-bakeoff/`). Runs do not wait.
 - **Progress:** 7 of 47 backlog items done (M2-4 became two).
 - **Next:** Build run takes M0-4, the order picture bubble. Tomorrow's Design run takes M3-1 (specs for the learning milestone), or M1-3 if Brian has chosen a style.
+
+## 2026-12-13 — Build run
+
+- **Item:** M0-4, the order picture bubble and tap-to-repeat. On `main` (2f8fef8). Suite went from 260 to 325 assertions, green.
+- **Start state:** `main` green (260), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **What changed for the child:** the written order at the top of the screen is gone. A white speech bubble over the customer shows a picture of the thing they want, so she can play with the sound off and nothing needs reading. If she forgets, she taps the customer (anywhere on the left strip, with nothing in her hand): they say it again, the bubble swells for a moment and they hop. Handing over the wrong thing gets the same kind answer as before, and the bubble swells to send her eye back to the picture.
+- **How it is built:** `ShopModel.current_prompt()` returns a `Prompt` (the line slug and its pictures); `shop.gd` gives the same `Prompt` to `audio.gd` and to `OrderBubble`, so what is said and what is shown cannot drift. `BubbleLayout` already places 1 to 5 pictures in dice patterns for M3-2. `Select` has a new `customer_tapped` signal with the same rule in drag and tap-tap modes.
+- **Calls made and why** (all in `docs/specs/M0-4.md`, "Corrections"):
+  - The bubble does not animate while the view clock is frozen, so a screenshot never catches the pop-in half way.
+  - The bubble's origin is the middle of its body, so it swells around its own center instead of sliding.
+  - The test for "the next order appears" plays the real delivery and waits for it, instead of calling the landed handler by hand, which would have landed the item twice.
+  - Took one item only, as the run is set up to; M0-8 (the input hub) is a refactor across three scenes and should start fresh.
+- **Checked:** the four bubble fixtures plus `shop_drag` and `shop_hint_strong` rendered and looked at, 1920x1080 and 1280x800. The bubble sits over the customer with the tail toward the head, stays inside the strip at the top of its pulse, shrinks cleanly on a 0.20 strip and is centered on a 0.45 one; a dragged item is drawn above it. No order text anywhere; the till number is the only text the game itself draws in the shop. `grep _order_label game/scripts/shop.gd` finds nothing. `docs/screenshots/baseline/shop_order_1920x1080.png` refreshed, and a second render from `main` is byte-identical to it.
+- **Seen in the pictures:**
+  - In the first rounds the wanted item on the shelf carries the yellow hint tint, so it is not quite the same color as its picture in the bubble. Not changed; noted in the spec for M2-6, which reworks the hint.
+  - The placeholder item pictures still have their names written on them and the background still carries its caption, in the bubble as on the shelf. Covered by M2-4a and M2-4b.
+  - At 1280x800 the grey band at the bottom is still there (M0-9).
+- **Not checked, cannot be in the cloud:** how the hop and the swell feel on a real screen, and whether she finds the tap on the customer by herself.
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6; it needs M0-8 first).
+- **Screenshot:** `shop_order` at 1920x1080, rendered fresh from `main` and sent to Brian.
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
+- **Progress:** 8 of 47 backlog items done.
+- **Next:** Design run takes M3-1 (specs for the learning milestone), or M1-3 if Brian has chosen a style. Next Build run takes M0-8, the input hub.
