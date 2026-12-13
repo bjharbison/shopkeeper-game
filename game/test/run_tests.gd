@@ -42,6 +42,11 @@ const FixturesCls := preload("res://scripts/dev/fixtures.gd")
 const ViewClockCls := preload("res://scripts/view_clock.gd")
 const BootCls := preload("res://scripts/boot.gd")
 
+# M0-4 order picture bubble.
+const PromptCls := preload("res://scripts/prompt.gd")
+const BubbleLayoutCls := preload("res://scripts/bubble_layout.gd")
+const OrderBubbleCls := preload("res://scripts/order_bubble.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -109,6 +114,16 @@ func _initialize() -> void:
 
 	print("\n== M0-10 start and replay targets ==")
 	await _test_targets_not_hidden_by_background()
+
+	print("\n== M0-4 bubble ==")
+	_test_prompt_data()
+	_test_model_current_prompt()
+	_test_bubble_layout()
+	_test_select_customer_tap_drag()
+	_test_select_customer_tap_tap_tap()
+	await _test_shop_bubble_and_tap_to_repeat()
+	await _test_shop_bubble_follows_the_next_order()
+	await _test_bubble_fixtures()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -257,7 +272,8 @@ func _drag(index: int, pos: Vector2) -> InputEventScreenDrag:
 #   { "grabbed": [slot...], "released": [{slot, delivered}...], "moves": int }
 func _run_gesture(zones, mode: String, samples: Array) -> Dictionary:
 	var sel = SelectCls.new(zones, mode)
-	var out := {"grabbed": [], "released": [], "moves": 0}
+	var out := {"grabbed": [], "released": [], "moves": 0, "customer_taps": 0}
+	sel.customer_tapped.connect(func(): out["customer_taps"] += 1)
 	sel.item_grabbed.connect(func(i): out["grabbed"].append(i))
 	sel.item_released.connect(func(i, d): out["released"].append({"slot": i, "delivered": d}))
 	sel.item_moved.connect(func(_p): out["moves"] += 1)
@@ -1059,7 +1075,8 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 # the pixels are looked at through tools/screenshot.sh.
 
 const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
-	"shop_three_items", "shop_eight_items", "shop_attract", "closing"]
+	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
+	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide"]
 
 
 func _test_dev_args() -> void:
@@ -1099,7 +1116,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the nine fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the twelve fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1272,3 +1289,255 @@ func _test_targets_not_hidden_by_background() -> void:
 		_drop_fixture(scene)
 	SessionState.last_till = 0
 	ViewClockCls.unfreeze()
+
+
+# ===================== M0-4: order picture bubble, tap to repeat ==============
+
+func _test_prompt_data() -> void:
+	print("\n[prompt: what is asked, as plain data]")
+	var p = PromptCls.single("order_apple", "item_apple", 3)
+	_check(p.line_slug == "order_apple" and p.speaker == 3, "single(): line slug and speaker set")
+	_check(p.pictures.size() == 1 and p.pictures[0]["sprite"] == "item_apple" and p.pictures[0]["count"] == 1,
+		"single(): one picture of the item, count 1")
+	_check(p.total_count() == 1 and not p.is_empty(), "single(): total_count is 1 and it is not empty")
+	var e = PromptCls.new()
+	_check(e.is_empty() and e.total_count() == 0 and e.speaker == 0, "a new Prompt is empty and nobody's")
+	e.pictures = [{"sprite": "item_apple", "count": 2}, {"sprite": "item_fish", "count": 3}]
+	_check(e.total_count() == 5, "total_count sums the counts")
+
+
+func _test_model_current_prompt() -> void:
+	print("\n[model: the current order as a Prompt]")
+	var cfg = GameConfigCls.new()
+	var model = ShopModelCls.new(cfg, SEED)
+	model.start()
+	var p = model.current_prompt(2)
+	_check(p.line_slug == "order_" + model.order_item(), "line slug is order_<item> (%s)" % p.line_slug)
+	_check(p.pictures.size() == 1 and p.pictures[0]["sprite"] == "item_" + model.order_item(), "the picture is the item's sprite")
+	_check(p.speaker == 2, "the speaker is the customer passed in")
+	_check(model.current_prompt().speaker == 0, "no customer given: nobody")
+	for i in cfg.rounds_per_session:
+		model.deliver(model.order_slot())
+	_check(model.is_closing() and model.current_prompt(2).is_empty(), "after the last round the prompt is empty")
+
+
+func _test_bubble_layout() -> void:
+	print("\n[bubble layout: where 1 to 5 pictures sit]")
+	for n in range(1, 6):
+		var pts: PackedVector2Array = BubbleLayoutCls.picture_centers(n)
+		var inside := true
+		var apart := true
+		var mirrored := true
+		for i in pts.size():
+			inside = inside and pts[i].x >= 0.0 and pts[i].x <= 1.0 and pts[i].y >= 0.0 and pts[i].y <= 1.0
+			for j in range(i + 1, pts.size()):
+				apart = apart and pts[i].distance_to(pts[j]) >= 0.3
+			var has_mirror := false
+			for q in pts:
+				has_mirror = has_mirror or q.is_equal_approx(Vector2(1.0 - pts[i].x, pts[i].y))
+			mirrored = mirrored and has_mirror
+		_check(pts.size() == n and inside and apart and mirrored,
+			"%d: %d points, inside the unit square, at least 0.3 apart, mirror-symmetric" % [n, pts.size()])
+	_check(BubbleLayoutCls.picture_centers(1)[0].is_equal_approx(Vector2(0.5, 0.5)), "one picture sits in the middle")
+	_check(BubbleLayoutCls.picture_centers(0).size() == 0 and BubbleLayoutCls.picture_centers(-2).size() == 0, "none for a count below one")
+	_check(BubbleLayoutCls.picture_centers(9).size() == 5, "more than five uses the five pattern")
+	var scales := [1.0, 0.62, 0.55, 0.48, 0.42]
+	var scales_ok := true
+	for n in range(1, 6):
+		scales_ok = scales_ok and is_equal_approx(BubbleLayoutCls.picture_scale(n), scales[n - 1])
+	_check(scales_ok and is_equal_approx(BubbleLayoutCls.picture_scale(9), 0.42), "picture_scale is 1.0, 0.62, 0.55, 0.48, 0.42")
+
+
+func _test_select_customer_tap_drag() -> void:
+	print("\n[select, drag: a tap on the customer asks to hear it again]")
+	var cfg = GameConfigCls.new()
+	var zones = ZonesCls.new(cfg.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
+	var c := _customer_point(zones)
+	var item: Vector2 = zones.slot_center(1)
+	var out := _run_gesture(zones, "drag", [[c.x, c.y, true], [c.x, c.y, false]])
+	_check(out["customer_taps"] == 1 and out["grabbed"].is_empty() and out["released"].is_empty(),
+		"press and release on the customer with nothing held: customer_tapped once, nothing grabbed")
+	out = _run_gesture(zones, "drag", _drag_round_samples(item, c))
+	_check(out["customer_taps"] == 0 and out["released"].size() == 1 and out["released"][0]["delivered"],
+		"press an item, release on the customer: delivered, no customer_tapped")
+	out = _run_gesture(zones, "drag", [[c.x, c.y, true], [item.x, item.y, true], [item.x, item.y, false]])
+	_check(out["customer_taps"] == 0 and out["grabbed"].is_empty() and out["released"].is_empty(),
+		"press on the customer, slide to the shelf, release: nothing")
+	out = _run_gesture(zones, "drag", [[0.7, 0.7, true], [c.x, c.y, true], [c.x, c.y, false]])
+	_check(out["customer_taps"] == 0, "press on empty space, release on the customer: nothing")
+	out = _run_gesture(zones, "drag", [[c.x, c.y, true], [c.x, c.y, false], [c.x, c.y + 0.1, true], [c.x, c.y + 0.1, false]])
+	_check(out["customer_taps"] == 2, "two taps: twice")
+
+
+func _test_select_customer_tap_tap_tap() -> void:
+	print("\n[select, tap_tap: a tap on the customer with empty hands asks again; with an item it delivers]")
+	var cfg = GameConfigCls.new()
+	var zones = ZonesCls.new(cfg.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
+	var c := _customer_point(zones)
+	var item: Vector2 = zones.slot_center(1)
+	var out := _run_gesture(zones, "tap_tap", [[c.x, c.y, true], [c.x, c.y, false]])
+	_check(out["customer_taps"] == 1 and out["grabbed"].is_empty() and out["released"].is_empty(),
+		"tap the customer with nothing held: customer_tapped")
+	out = _run_gesture(zones, "tap_tap", [[item.x, item.y, true], [item.x, item.y, false], [c.x, c.y, true], [c.x, c.y, false]])
+	_check(out["customer_taps"] == 0 and out["released"].size() == 1 and out["released"][0]["delivered"],
+		"tap an item, then the customer: delivered, no customer_tapped")
+	out = _run_gesture(zones, "tap_tap", [[c.x, c.y, true], [item.x, item.y, true], [item.x, item.y, false]])
+	_check(out["customer_taps"] == 0, "press on the customer, slide off, release: no customer_tapped")
+
+
+## A shop in the tree with a fake voice, an empty replay provider to feed taps
+## through, and the order freshly asked (one line in the log, still "in the air").
+func _bubble_shop() -> Dictionary:
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	var rp = ReplayProviderCls.new()
+	shop.set_provider_override(rp)
+	shop.set_model_seed(SEED)
+	get_root().add_child(shop)
+	await process_frame
+	var fake := FakeSpeech.new()
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	audio.set_speech_backend(fake)
+	shop._present_customer()
+	return {"shop": shop, "rp": rp, "fake": fake, "audio": audio}
+
+
+func _tap_lines(at: Vector2) -> PackedStringArray:
+	return PackedStringArray([
+		JSON.stringify({"t": 0.0, "x": at.x, "y": at.y, "down": true, "present": true}),
+		JSON.stringify({"t": 0.05, "x": at.x, "y": at.y, "down": false, "present": true}),
+	])
+
+
+func _labels_with(node: Node, needle: String) -> int:
+	var n := 0
+	if node is Label and (node as Label).text.contains(needle):
+		n += 1
+	for c in node.get_children():
+		n += _labels_with(c, needle)
+	return n
+
+
+func _test_shop_bubble_and_tap_to_repeat() -> void:
+	print("\n[shop: the order is a picture in a bubble; tapping the customer repeats it]")
+	var ctx: Dictionary = await _bubble_shop()
+	var shop = ctx["shop"]
+	var rp = ctx["rp"]
+	var fake: FakeSpeech = ctx["fake"]
+	var audio: ShopAudio = ctx["audio"]
+	var order: String = shop.model().order_item()
+	var bubble = shop.bubble()
+	_check(bubble != null and bubble.visible and bubble.shown_sprites() == ["item_" + order],
+		"the bubble shows the picture of what was asked for (item_%s)" % order)
+	_check(_labels_with(shop, "please") == 0, "no label says \"please\": the order is not written anywhere")
+	_check(bubble.z_index == 5, "the bubble is drawn above the customer and below a held item")
+	var strip_px: float = shop._config.drop_zone_size * 1920.0
+	_check(is_equal_approx(bubble.position.x, strip_px * 0.5), "the bubble is centered over the customer strip")
+	_check(strip_px >= shop._config.hit_box_size * 1920.0, "the tap target (the whole strip) is at least hit_box_size wide")
+
+	var c := _customer_point(shop._zones)
+	fake.finish()                       # the first asking is over
+	_check(audio.spoken_log().size() == 1, "one line so far: the order")
+	rp.load_lines(_tap_lines(c))
+	await process_frame
+	await process_frame
+	var log: Array = audio.spoken_log()
+	_check(log.size() == 2 and log[1]["slug"] == "order_" + order, "a tap on the customer: the order is spoken once more")
+	_check(shop.model().wrong_attempts() == 0 and shop.model().till == 0 and shop._held_slot == -1, "the tap changes nothing in the game")
+	rp.load_lines(_tap_lines(c))
+	await process_frame
+	rp.load_lines(_tap_lines(c))
+	await process_frame
+	await process_frame
+	_check(audio.spoken_log().size() == 2, "two quick taps while she is still speaking add nothing")
+
+	fake.finish()
+	shop._busy = true
+	rp.load_lines(_tap_lines(c))
+	await process_frame
+	await process_frame
+	shop._on_customer_tapped()
+	_check(audio.spoken_log().size() == 2, "a tap during the celebration does nothing")
+	shop._busy = false
+
+	shop._attract.notice_absent()
+	shop._on_customer_tapped()
+	_check(audio.spoken_log().size() == 2, "a tap during the attract pause does nothing")
+	rp.load_lines(_tap_lines(c))
+	await process_frame
+	await process_frame
+	_check(not shop._attract.is_attracting() and audio.spoken_log().size() == 2,
+		"the touch that wakes the game is not a customer tap")
+
+	# A wrong item: kind answer, same order, and the eye is sent back to the picture.
+	var wrong: int = (shop.model().order_slot() + 1) % shop.model().items_on_shelf
+	var pulses_before: int = bubble.pulse_count()
+	shop._on_item_released(wrong, true)
+	_check(bubble.pulse_count() == pulses_before + 1, "a wrong item pulses the bubble")
+	_check(bubble.shown_sprites() == ["item_" + order], "the bubble still shows the same order")
+	get_root().remove_child(shop)
+	shop.free()
+	await create_timer(0.25).timeout
+
+
+func _test_shop_bubble_follows_the_next_order() -> void:
+	print("\n[shop: after a right item the bubble goes, then shows the next order]")
+	var ctx: Dictionary = await _bubble_shop()
+	var shop = ctx["shop"]
+	var bubble = ctx["shop"].bubble()
+	var first: String = shop.model().order_item()
+	shop._on_item_released(shop.model().order_slot(), true)
+	_check(shop._busy and bubble.shown_sprites() == ["item_" + first], "while the item flies over, the bubble stays")
+	await create_timer(0.55).timeout    # the flight is 0.35 s; the next customer comes 0.5 s after it lands
+	_check(bubble.shown_sprites().is_empty() and not bubble.visible, "when it lands the bubble is cleared")
+	await create_timer(0.8).timeout
+	_check(not shop._busy and shop.model().round_index == 1, "the next customer has come")
+	_check(bubble.visible and bubble.shown_sprites() == ["item_" + shop.model().order_item()],
+		"the bubble shows the new order (item_%s)" % shop.model().order_item())
+	_check(shop._customer_no == 2 and shop._prompt.speaker == 2, "and it is the new customer's")
+	get_root().remove_child(shop)
+	shop.free()
+	await create_timer(0.25).timeout
+
+
+func _test_bubble_fixtures() -> void:
+	print("\n[fixtures: the bubble at its peak, on a narrow strip, on a wide strip]")
+	ViewClockCls.freeze(0.0)
+	var plain := _add_fixture("shop_order")
+	await process_frame
+	var b = plain.bubble()
+	_check(b.scale.is_equal_approx(Vector2.ONE), "shop_order: the bubble is at rest (frozen clock, no pop-in caught half way)")
+	_check(is_equal_approx(b.body_size().x, 440.0) and is_equal_approx(b.body_size().y, 300.0), "shop_order: body is 440 by 300")
+	_check(is_equal_approx(b.position.y - b.body_size().y * 0.5, 60.0), "shop_order: top edge at y = 60")
+	_drop_fixture(plain)
+
+	var pulse := _add_fixture("shop_bubble_pulse")
+	await process_frame
+	b = pulse.bubble()
+	_check(b.scale.is_equal_approx(Vector2(1.12, 1.12)), "shop_bubble_pulse: drawn at the 1.12 peak")
+	var half: Vector2 = b.body_size() * 0.5 * 1.12
+	var strip: float = pulse._config.drop_zone_size * 1920.0
+	_check(b.position.x - half.x >= 0.0 and b.position.x + half.x <= strip and b.position.y - half.y >= 0.0,
+		"shop_bubble_pulse: the body stays inside the strip and on screen")
+	_drop_fixture(pulse)
+
+	var narrow := _add_fixture("shop_bubble_narrow")
+	await process_frame
+	b = narrow.bubble()
+	_check(is_equal_approx(b.body_size().x, 0.20 * 1920.0 - 40.0), "shop_bubble_narrow: the body shrinks to the strip less 40 px (%d)" % int(b.body_size().x))
+	_check(b.shown_sprites().size() == 1, "shop_bubble_narrow: still one picture")
+	_check(b.picture_height() <= b.body_size().y - 80.0 + 0.01 and b.picture_height() <= b.body_size().x - 80.0 + 0.01,
+		"shop_bubble_narrow: the picture fits inside the body")
+	_drop_fixture(narrow)
+
+	var wide := _add_fixture("shop_bubble_wide")
+	await process_frame
+	b = wide.bubble()
+	_check(is_equal_approx(b.position.x, 0.45 * 1920.0 * 0.5) and is_equal_approx(b.body_size().x, 440.0),
+		"shop_bubble_wide: full size, centered over the customer")
+	_check(is_equal_approx(wide._customer.position.x, b.position.x), "shop_bubble_wide: the customer stands under it")
+	_drop_fixture(wide)
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout

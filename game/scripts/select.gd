@@ -23,6 +23,11 @@ extends RefCounted
 signal item_grabbed(slot_index: int)              ## lifted off the shelf
 signal item_moved(pos: Vector2)                   ## held item should follow (0..1)
 signal item_released(slot_index: int, delivered: bool)  ## let go; delivered = over customer
+## A tap on the customer with empty hands ("say it again"). Emitted on a release
+## edge when nothing is held, nothing was grabbed during this press, and both the
+## press and the release are inside the customer zone. Same rule in both modes;
+## in tap_tap a tap on the customer WITH an item held still delivers.
+signal customer_tapped()
 
 const _DRAG := "drag"
 const _TAP := "tap_tap"
@@ -33,6 +38,8 @@ var _mode: String = _DRAG
 var _held: int = -1
 var _was_down: bool = false
 var _tap_down_pos: Vector2 = Vector2.ZERO
+var _press_pos: Vector2 = Vector2.ZERO      ## where this press began
+var _press_touched_item: bool = false       ## an item was held or grabbed during this press
 
 
 func _init(zones: Zones, mode: String = "drag") -> void:
@@ -69,20 +76,27 @@ func feed(p: InputProvider.Pointer) -> void:
 
 func _feed_drag(pos: Vector2, down: bool) -> void:
 	if down and not _was_down:
+		_press_pos = pos
 		_try_grab(pos)                         # press edge → grab
+		_press_touched_item = _held >= 0
 	elif down and _was_down:
 		if _held >= 0:
 			item_moved.emit(pos)               # drag → follow
 	elif (not down) and _was_down:
 		if _held >= 0:
 			_release_at(pos)                   # release edge → deliver or return
+		elif not _press_touched_item:
+			_maybe_customer_tap(_press_pos, pos)
 
 
 func _feed_tap(pos: Vector2, down: bool) -> void:
 	if down and not _was_down:
 		_tap_down_pos = pos                    # remember where the tap started
 	elif (not down) and _was_down:
+		var had_item := _held >= 0
 		_handle_tap(_tap_down_pos)             # a completed tap
+		if not had_item and _held < 0:
+			_maybe_customer_tap(_tap_down_pos, pos)
 	elif down and _held >= 0:
 		item_moved.emit(pos)                   # held item trails the finger between taps
 
@@ -106,6 +120,11 @@ func _handle_tap(pos: Vector2) -> void:
 		var s := _held
 		_held = -1
 		item_released.emit(s, false)
+
+
+func _maybe_customer_tap(press: Vector2, release: Vector2) -> void:
+	if _zones.in_customer_zone(press) and _zones.in_customer_zone(release):
+		customer_tapped.emit()
 
 
 func _try_grab(pos: Vector2) -> void:

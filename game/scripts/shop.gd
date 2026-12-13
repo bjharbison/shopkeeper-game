@@ -27,6 +27,15 @@ const ITEM_DISPLAY_PX := 180.0
 const CUSTOMER_COUNT := 5
 const DEFAULT_RECORD_PATH := "user://tuning_session.jsonl"
 
+# The order bubble (docs/specs/M0-4.md), in design pixels.
+const BUBBLE_SIZE := Vector2(440, 300)
+const BUBBLE_TOP := 60.0
+const BUBBLE_FULL_STRIP := 480.0     ## on a narrower strip the body is the strip less the margin
+const BUBBLE_STRIP_MARGIN := 40.0
+const BUBBLE_Z := 5                  ## above the customer, below a held item (10)
+const CUSTOMER_HEAD_UP := 200.0      ## the tail points this far above the customer's middle
+const HOP_PX := 24.0
+
 # --- injected-before-_ready hooks (tests set these; live play leaves them null) ---
 var _provider_override: InputProvider = null
 var _config_override: GameConfig = null
@@ -49,7 +58,9 @@ var _audio: ShopAudio
 var _bg: Sprite2D
 var _drop_zone: ColorRect
 var _customer: Sprite2D
-var _order_label: Label
+var _bubble: OrderBubble
+var _prompt: Prompt = Prompt.new()   ## what the customer at the counter is asking for
+var _hop: Tween = null
 var _till_label: Label
 var _coins_root: Node2D
 var _confetti: CPUParticles2D
@@ -84,6 +95,7 @@ func audio() -> ShopAudio: return _audio
 ## Read-only looks for tests and dev tools.
 func model() -> ShopModel: return _model
 func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
+func bubble() -> OrderBubble: return _bubble
 
 
 func _ready() -> void:
@@ -98,6 +110,7 @@ func _ready() -> void:
 	_select.item_grabbed.connect(_on_item_grabbed)
 	_select.item_moved.connect(_on_item_moved)
 	_select.item_released.connect(_on_item_released)
+	_select.customer_tapped.connect(_on_customer_tapped)
 
 	_attract = Attract.new(_config.attract_idle_seconds)
 	_corner = CornerHold.new(_config.parent_exit_hold_seconds)
@@ -127,6 +140,7 @@ func _ready() -> void:
 ##   "held": { "slot": int, "at": [x, y] }   an item shown lifted at a 0..1
 ##                          position; slot -1 means the item that was asked for
 ##   "attract": bool        the attract pause is on
+##   "bubble_pulse": bool   the order bubble drawn at the top of its pulse
 func apply_fixture(state: Dictionary) -> void:
 	if state.has("order_slot"):
 		_model.new_customer(int(state["order_slot"]))
@@ -161,6 +175,8 @@ func apply_fixture(state: Dictionary) -> void:
 			_update_drop_highlight(pos)
 	if state.get("attract", false):
 		_attract.notice_absent()
+	if state.get("bubble_pulse", false):
+		_bubble.hold_at_peak()
 
 
 # ---------------------------------------------------------------- provider setup
@@ -331,13 +347,18 @@ func _build_view() -> void:
 		_shelf_sprites.append(spr)
 	_refresh_shelf()
 
-	_order_label = Label.new()
-	_order_label.add_theme_font_size_override("font_size", 72)
-	_order_label.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
-	_order_label.size = Vector2(DESIGN.x, 120)
-	_order_label.position = Vector2(0, 24)
-	_order_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(_order_label)
+	# The order, as a picture in a speech bubble over the customer. Not a touch
+	# target by itself: the whole strip is.
+	var strip_px := dz.size.x * DESIGN.x
+	var body := BUBBLE_SIZE
+	if strip_px < BUBBLE_FULL_STRIP:
+		body.x = maxf(120.0, strip_px - BUBBLE_STRIP_MARGIN)
+	_bubble = OrderBubble.new()
+	_bubble.position = Vector2(_customer_pos().x, BUBBLE_TOP + body.y * 0.5)
+	_bubble.z_index = BUBBLE_Z
+	_bubble.setup(body, _customer_pos() - Vector2(0, CUSTOMER_HEAD_UP) - _bubble.position)
+	_bubble.visible = false
+	add_child(_bubble)
 
 	_till_label = Label.new()
 	_till_label.add_theme_font_size_override("font_size", 56)
@@ -423,6 +444,7 @@ func _celebrate(slot: int) -> void:
 
 
 func _on_delivered_landed(slot: int) -> void:
+	_bubble.clear()        # that order is done; the next one pops in with its customer
 	_audio.play("coin")
 	_audio.play("till")
 	_spawn_coin()
@@ -446,7 +468,8 @@ func _reject(slot: int) -> void:
 	# again in the same words. The lines queue, so neither cuts the other off.
 	_audio.play("giggle")
 	_audio.play_oops(_model.shelf_item(slot), _customer_no)
-	_audio.play_order(_model.order_item(), _customer_no)
+	_audio.say(_prompt.line_slug, _customer_no)
+	_bubble.pulse()   # the eye goes back to the picture of what was asked for
 	_return_to_slot(slot, false)
 	_update_hints()   # wrong_attempts > 0 now → the right item glows brighter
 
@@ -469,10 +492,33 @@ func _present_customer() -> void:
 	if cust_tex != null:
 		_customer.texture = cust_tex
 		_customer.scale = _fit_scale(cust_tex, 360.0)
-	# Placeholder "voice": show the order as text. TODO(Phase 3): spoken line only.
-	_order_label.text = "“%s” please!" % _model.order_item()
-	_audio.play_order(_model.order_item(), _customer_no)
+	# The order is said and shown: one Prompt feeds the voice and the bubble.
+	_prompt = _model.current_prompt(_customer_no)
+	_bubble.show_prompt(_prompt)
+	if not _prompt.is_empty():
+		_audio.say(_prompt.line_slug, _customer_no)
 	_update_hints()
+
+
+## A tap on the customer with empty hands: she says it again, the bubble pulses,
+## she hops. Changes nothing in the game.
+func _on_customer_tapped() -> void:
+	if _busy or _attract.is_attracting() or _prompt.is_empty():
+		return
+	_audio.say_once(_prompt.line_slug, _customer_no)
+	_bubble.pulse()
+	_hop_customer()
+	_audio.play("pop")
+
+
+func _hop_customer() -> void:
+	if _hop != null and _hop.is_valid():
+		_hop.kill()
+	var home := _customer_pos()
+	_customer.position = home
+	_hop = create_tween()
+	_hop.tween_property(_customer, "position:y", home.y - HOP_PX, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hop.tween_property(_customer, "position:y", home.y, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _refresh_shelf() -> void:

@@ -1,0 +1,33 @@
+class_name BubbleLayout
+extends RefCounted
+
+## Where the pictures sit inside the order bubble. Pure geometry in bubble-local
+## units: the picture area is the unit square (0..1, 0..1). The patterns are the
+## ones a child knows from dice, so "three" always looks like the same three.
+
+const _SCALES := [1.0, 0.62, 0.55, 0.48, 0.42]
+const _MAX := 5
+
+
+## 1: center. 2: left and right. 3: one above two. 4: two by two. 5: dice five.
+## Below one: empty. Above five: the five pattern (M3-2 extends this).
+static func picture_centers(count: int) -> PackedVector2Array:
+	match clampi(count, 0, _MAX):
+		1:
+			return PackedVector2Array([Vector2(0.5, 0.5)])
+		2:
+			return PackedVector2Array([Vector2(0.25, 0.5), Vector2(0.75, 0.5)])
+		3:
+			return PackedVector2Array([Vector2(0.5, 0.25), Vector2(0.25, 0.75), Vector2(0.75, 0.75)])
+		4:
+			return PackedVector2Array([Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.25, 0.75), Vector2(0.75, 0.75)])
+		5:
+			return PackedVector2Array([Vector2(0.2, 0.2), Vector2(0.8, 0.2), Vector2(0.5, 0.5), Vector2(0.2, 0.8), Vector2(0.8, 0.8)])
+	return PackedVector2Array()
+
+
+## How big each picture is drawn, as a share of the one-picture size.
+static func picture_scale(count: int) -> float:
+	if count < 1:
+		return 0.0
+	return _SCALES[mini(count, _MAX) - 1]

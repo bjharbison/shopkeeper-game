@@ -28,6 +28,7 @@ it.
 | What she does / you notice | Turn this | Which way |
 | --- | --- | --- |
 | Keeps missing the item, grabs empty space | `hit_box_size` | **up** (e.g. 0.22 → 0.30) |
+| Forgets what was asked, or the sound is off | no knob | the bubble over the customer shows the picture; show her that tapping the customer makes them say it again |
 | Dragging is hard — lifts her finger partway and the item drops | `interaction_mode` | set to `"tap_tap"` (tap item, then tap customer) |
 | Gets the item but it won't "arrive" at the customer | `drop_zone_size` | **up** (0.33 → 0.45) |
 | Grabs the wrong item next to the one she wanted | `hit_box_size` | **down** a little, or `items_on_shelf` **down** |

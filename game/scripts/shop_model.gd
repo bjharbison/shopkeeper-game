@@ -102,6 +102,14 @@ func order_item() -> String:
 	return shelf[_order_slot] if _order_slot >= 0 and _order_slot < shelf.size() else ""
 
 
+## The current order as a Prompt: the line to speak and its picture twin. Empty
+## at closing time. customer_no is who is asking (the view knows; the rules don't).
+func current_prompt(customer_no: int = 0) -> Prompt:
+	if is_closing() or order_item().is_empty():
+		return Prompt.new()
+	return Prompt.single("order_" + order_item(), "item_" + order_item(), customer_no)
+
+
 func shelf_item(i: int) -> String:
 	return shelf[i] if i >= 0 and i < shelf.size() else ""
 

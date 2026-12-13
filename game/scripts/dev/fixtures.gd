@@ -24,6 +24,9 @@ const TABLE := {
 	"shop_eight_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 8}},
 	"shop_attract": {"scene": SHOP, "seed": SEED, "state": {"attract": true}},
 	"closing": {"scene": CLOSING, "till": 10},
+	"shop_bubble_pulse": {"scene": SHOP, "seed": SEED, "state": {"bubble_pulse": true}},
+	"shop_bubble_narrow": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.20}},
+	"shop_bubble_wide": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.45}},
 }
 
 

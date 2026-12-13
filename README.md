@@ -34,8 +34,11 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
   scripts/            # the game
     game_config.gd    # typed reader for config.cfg (one place, no magic numbers)
     zones.gd          # shelf slots / counter / customer zone as 0..1 rects
-    select.gd         # drag + tap-tap gesture state machine over Pointer
+    select.gd         # drag + tap-tap gesture state machine over Pointer; a tap on the customer = "say it again"
     shop_model.gd     # pure rules: shelf, order, till, rounds (tested headless)
+    prompt.gd         # Prompt: what is asked, as data (the line to speak + its pictures)
+    bubble_layout.gd  # BubbleLayout: where 1 to 5 pictures sit in the order bubble (pure)
+    order_bubble.gd   # OrderBubble: the speech bubble over the customer that shows the order as a picture
     shop.gd           # the playable shop: view + tweens + confetti + audio + attract + exit
     assets.gd         # AssetLibrary — loads every sprite/voice/SFX BY SLUG (the swap seam)
     attract.gd        # the idle "come and play" pause (pure, tested)
@@ -218,7 +221,7 @@ bash tools/screenshot.sh --all /tmp/s               # every fixture at 1920x1080
 
 Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
 `shop_mid_session`, `shop_three_items`, `shop_eight_items`, `shop_attract`,
-`closing`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`closing`, `shop_bubble_pulse`, `shop_bubble_narrow`, `shop_bubble_wide`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
