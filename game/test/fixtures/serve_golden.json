@@ -1,0 +1,1562 @@
+{
+	"3/1": {
+		"order": [
+			"teddy",
+			"cake",
+			"teddy",
+			"flower",
+			"teddy",
+			"teddy",
+			"cake",
+			"teddy",
+			"cake",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"cake,flower,teddy",
+			"cake,flower,teddy",
+			"cake,flower,teddy",
+			"teddy,cake,flower",
+			"teddy,cake,flower",
+			"teddy,cake,flower",
+			"cake,flower,teddy",
+			"cake,flower,teddy",
+			"cake,flower,teddy",
+			"flower,teddy,cake"
+		]
+	},
+	"3/10": {
+		"order": [
+			"hat",
+			"balloon",
+			"hat",
+			"fish",
+			"fish",
+			"fish",
+			"fish",
+			"fish",
+			"fish",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"fish,hat,balloon",
+			"fish,hat,balloon",
+			"fish,hat,balloon",
+			"hat,balloon,fish",
+			"hat,balloon,fish",
+			"hat,balloon,fish",
+			"balloon,hat,fish",
+			"balloon,hat,fish",
+			"balloon,hat,fish",
+			"fish,hat,balloon"
+		]
+	},
+	"3/11": {
+		"order": [
+			"flower",
+			"flower",
+			"bread",
+			"hat",
+			"hat",
+			"flower",
+			"hat",
+			"hat",
+			"flower",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"bread,hat,flower",
+			"bread,hat,flower",
+			"bread,hat,flower",
+			"flower,bread,hat",
+			"flower,bread,hat",
+			"flower,bread,hat",
+			"bread,flower,hat",
+			"bread,flower,hat",
+			"bread,flower,hat",
+			"flower,bread,hat"
+		]
+	},
+	"3/12": {
+		"order": [
+			"flower",
+			"flower",
+			"flower",
+			"balloon",
+			"balloon",
+			"teddy",
+			"flower",
+			"teddy",
+			"teddy",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"teddy,balloon,flower",
+			"teddy,balloon,flower",
+			"teddy,balloon,flower",
+			"flower,balloon,teddy",
+			"flower,balloon,teddy",
+			"flower,balloon,teddy",
+			"teddy,balloon,flower",
+			"teddy,balloon,flower",
+			"teddy,balloon,flower",
+			"teddy,balloon,flower"
+		]
+	},
+	"3/13": {
+		"order": [
+			"balloon",
+			"bread",
+			"bread",
+			"flower",
+			"balloon",
+			"bread",
+			"bread",
+			"flower",
+			"bread",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"bread,balloon,flower",
+			"bread,balloon,flower",
+			"bread,balloon,flower",
+			"balloon,bread,flower",
+			"balloon,bread,flower",
+			"balloon,bread,flower",
+			"bread,balloon,flower"
+		]
+	},
+	"3/14": {
+		"order": [
+			"flower",
+			"cake",
+			"cake",
+			"cake",
+			"bread",
+			"cake",
+			"bread",
+			"cake",
+			"bread",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"cake,bread,flower",
+			"cake,bread,flower",
+			"cake,bread,flower",
+			"cake,flower,bread",
+			"cake,flower,bread",
+			"cake,flower,bread",
+			"bread,cake,flower",
+			"bread,cake,flower",
+			"bread,cake,flower",
+			"cake,flower,bread"
+		]
+	},
+	"3/15": {
+		"order": [
+			"hat",
+			"balloon",
+			"hat",
+			"bread",
+			"bread",
+			"balloon",
+			"balloon",
+			"bread",
+			"hat",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"bread,hat,balloon",
+			"bread,hat,balloon",
+			"bread,hat,balloon",
+			"hat,bread,balloon",
+			"hat,bread,balloon",
+			"hat,bread,balloon",
+			"bread,hat,balloon",
+			"bread,hat,balloon",
+			"bread,hat,balloon",
+			"balloon,hat,bread"
+		]
+	},
+	"3/16": {
+		"order": [
+			"fish",
+			"hat",
+			"hat",
+			"balloon",
+			"fish",
+			"hat",
+			"balloon",
+			"balloon",
+			"fish",
+			"fish"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,hat",
+			"balloon,fish,hat",
+			"balloon,fish,hat",
+			"hat,balloon,fish",
+			"hat,balloon,fish",
+			"hat,balloon,fish",
+			"fish,hat,balloon",
+			"fish,hat,balloon",
+			"fish,hat,balloon",
+			"balloon,hat,fish"
+		]
+	},
+	"3/17": {
+		"order": [
+			"teddy",
+			"cake",
+			"hat",
+			"teddy",
+			"hat",
+			"cake",
+			"cake",
+			"hat",
+			"hat",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"hat,teddy,cake",
+			"hat,teddy,cake",
+			"hat,teddy,cake",
+			"hat,teddy,cake",
+			"hat,teddy,cake",
+			"hat,teddy,cake",
+			"teddy,cake,hat",
+			"teddy,cake,hat",
+			"teddy,cake,hat",
+			"cake,hat,teddy"
+		]
+	},
+	"3/18": {
+		"order": [
+			"fish",
+			"fish",
+			"teddy",
+			"fish",
+			"fish",
+			"fish",
+			"balloon",
+			"balloon",
+			"fish",
+			"fish"
+		],
+		"shelf_before_turn": [
+			"fish,balloon,teddy",
+			"fish,balloon,teddy",
+			"fish,balloon,teddy",
+			"fish,balloon,teddy",
+			"fish,balloon,teddy",
+			"fish,balloon,teddy",
+			"balloon,fish,teddy",
+			"balloon,fish,teddy",
+			"balloon,fish,teddy",
+			"fish,teddy,balloon"
+		]
+	},
+	"3/19": {
+		"order": [
+			"cake",
+			"balloon",
+			"apple",
+			"apple",
+			"cake",
+			"apple",
+			"cake",
+			"cake",
+			"balloon",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"apple,cake,balloon",
+			"apple,cake,balloon",
+			"apple,cake,balloon",
+			"balloon,apple,cake",
+			"balloon,apple,cake",
+			"balloon,apple,cake",
+			"apple,cake,balloon",
+			"apple,cake,balloon",
+			"apple,cake,balloon",
+			"cake,balloon,apple"
+		]
+	},
+	"3/2": {
+		"order": [
+			"fish",
+			"hat",
+			"hat",
+			"cake",
+			"fish",
+			"fish",
+			"hat",
+			"hat",
+			"hat",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"hat,fish,cake",
+			"hat,fish,cake",
+			"hat,fish,cake",
+			"cake,fish,hat",
+			"cake,fish,hat",
+			"cake,fish,hat",
+			"hat,cake,fish",
+			"hat,cake,fish",
+			"hat,cake,fish",
+			"cake,hat,fish"
+		]
+	},
+	"3/20": {
+		"order": [
+			"teddy",
+			"teddy",
+			"cake",
+			"teddy",
+			"bread",
+			"bread",
+			"cake",
+			"teddy",
+			"bread",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"bread,cake,teddy",
+			"bread,cake,teddy",
+			"bread,cake,teddy",
+			"cake,teddy,bread",
+			"cake,teddy,bread",
+			"cake,teddy,bread",
+			"cake,teddy,bread",
+			"cake,teddy,bread",
+			"cake,teddy,bread",
+			"cake,teddy,bread"
+		]
+	},
+	"3/3": {
+		"order": [
+			"bread",
+			"teddy",
+			"teddy",
+			"teddy",
+			"teddy",
+			"apple",
+			"apple",
+			"apple",
+			"apple",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"bread,teddy,apple",
+			"bread,teddy,apple",
+			"bread,teddy,apple",
+			"teddy,bread,apple",
+			"teddy,bread,apple",
+			"teddy,bread,apple",
+			"bread,teddy,apple",
+			"bread,teddy,apple",
+			"bread,teddy,apple",
+			"apple,bread,teddy"
+		]
+	},
+	"3/4": {
+		"order": [
+			"flower",
+			"bread",
+			"flower",
+			"flower",
+			"balloon",
+			"flower",
+			"flower",
+			"flower",
+			"balloon",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"flower,balloon,bread",
+			"balloon,bread,flower",
+			"balloon,bread,flower",
+			"balloon,bread,flower",
+			"bread,balloon,flower"
+		]
+	},
+	"3/5": {
+		"order": [
+			"teddy",
+			"teddy",
+			"hat",
+			"hat",
+			"flower",
+			"flower",
+			"teddy",
+			"hat",
+			"teddy",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"hat,flower,teddy",
+			"hat,flower,teddy",
+			"hat,flower,teddy",
+			"hat,teddy,flower",
+			"hat,teddy,flower",
+			"hat,teddy,flower",
+			"flower,hat,teddy",
+			"flower,hat,teddy",
+			"flower,hat,teddy",
+			"flower,hat,teddy"
+		]
+	},
+	"3/6": {
+		"order": [
+			"hat",
+			"hat",
+			"hat",
+			"hat",
+			"apple",
+			"balloon",
+			"hat",
+			"apple",
+			"hat",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"apple,balloon,hat",
+			"apple,balloon,hat",
+			"apple,balloon,hat",
+			"hat,apple,balloon",
+			"hat,apple,balloon",
+			"hat,apple,balloon",
+			"apple,hat,balloon",
+			"apple,hat,balloon",
+			"apple,hat,balloon",
+			"balloon,hat,apple"
+		]
+	},
+	"3/7": {
+		"order": [
+			"teddy",
+			"apple",
+			"fish",
+			"teddy",
+			"fish",
+			"apple",
+			"teddy",
+			"fish",
+			"teddy",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"fish,apple,teddy",
+			"fish,apple,teddy",
+			"fish,apple,teddy",
+			"fish,teddy,apple",
+			"fish,teddy,apple",
+			"fish,teddy,apple",
+			"teddy,fish,apple",
+			"teddy,fish,apple",
+			"teddy,fish,apple",
+			"apple,teddy,fish"
+		]
+	},
+	"3/8": {
+		"order": [
+			"flower",
+			"flower",
+			"balloon",
+			"balloon",
+			"hat",
+			"hat",
+			"balloon",
+			"hat",
+			"balloon",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"flower,hat,balloon",
+			"flower,hat,balloon",
+			"flower,hat,balloon",
+			"hat,balloon,flower",
+			"hat,balloon,flower",
+			"hat,balloon,flower",
+			"hat,flower,balloon",
+			"hat,flower,balloon",
+			"hat,flower,balloon",
+			"balloon,hat,flower"
+		]
+	},
+	"3/9": {
+		"order": [
+			"balloon",
+			"balloon",
+			"balloon",
+			"cake",
+			"cake",
+			"cake",
+			"fish",
+			"cake",
+			"cake",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,cake",
+			"balloon,fish,cake",
+			"balloon,fish,cake",
+			"fish,balloon,cake",
+			"fish,balloon,cake",
+			"fish,balloon,cake",
+			"fish,cake,balloon",
+			"fish,cake,balloon",
+			"fish,cake,balloon",
+			"balloon,fish,cake"
+		]
+	},
+	"6/1": {
+		"order": [
+			"hat",
+			"fish",
+			"hat",
+			"teddy",
+			"balloon",
+			"balloon",
+			"fish",
+			"balloon",
+			"cake",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"cake,flower,teddy,fish,balloon,hat",
+			"cake,flower,teddy,fish,balloon,hat",
+			"cake,flower,teddy,fish,balloon,hat",
+			"balloon,hat,cake,teddy,fish,flower",
+			"balloon,hat,cake,teddy,fish,flower",
+			"balloon,hat,cake,teddy,fish,flower",
+			"balloon,fish,flower,hat,teddy,cake",
+			"balloon,fish,flower,hat,teddy,cake",
+			"balloon,fish,flower,hat,teddy,cake",
+			"fish,hat,flower,teddy,cake,balloon"
+		]
+	},
+	"6/10": {
+		"order": [
+			"hat",
+			"balloon",
+			"apple",
+			"fish",
+			"apple",
+			"fish",
+			"hat",
+			"cake",
+			"fish",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"fish,hat,balloon,flower,apple,cake",
+			"fish,hat,balloon,flower,apple,cake",
+			"fish,hat,balloon,flower,apple,cake",
+			"flower,cake,balloon,hat,apple,fish",
+			"flower,cake,balloon,hat,apple,fish",
+			"flower,cake,balloon,hat,apple,fish",
+			"cake,flower,hat,apple,fish,balloon",
+			"cake,flower,hat,apple,fish,balloon",
+			"cake,flower,hat,apple,fish,balloon",
+			"flower,apple,balloon,cake,hat,fish"
+		]
+	},
+	"6/11": {
+		"order": [
+			"flower",
+			"cake",
+			"bread",
+			"balloon",
+			"bread",
+			"flower",
+			"cake",
+			"teddy",
+			"hat",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"bread,hat,flower,teddy,balloon,cake",
+			"bread,hat,flower,teddy,balloon,cake",
+			"bread,hat,flower,teddy,balloon,cake",
+			"bread,teddy,flower,cake,hat,balloon",
+			"bread,teddy,flower,cake,hat,balloon",
+			"bread,teddy,flower,cake,hat,balloon",
+			"cake,teddy,flower,bread,hat,balloon",
+			"cake,teddy,flower,bread,hat,balloon",
+			"cake,teddy,flower,bread,hat,balloon",
+			"teddy,flower,balloon,bread,cake,hat"
+		]
+	},
+	"6/12": {
+		"order": [
+			"flower",
+			"flower",
+			"flower",
+			"flower",
+			"flower",
+			"balloon",
+			"flower",
+			"teddy",
+			"apple",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"teddy,balloon,flower,apple,bread,hat",
+			"teddy,balloon,flower,apple,bread,hat",
+			"teddy,balloon,flower,apple,bread,hat",
+			"hat,bread,balloon,flower,teddy,apple",
+			"hat,bread,balloon,flower,teddy,apple",
+			"hat,bread,balloon,flower,teddy,apple",
+			"teddy,apple,balloon,flower,bread,hat",
+			"teddy,apple,balloon,flower,bread,hat",
+			"teddy,apple,balloon,flower,bread,hat",
+			"balloon,hat,flower,bread,teddy,apple"
+		]
+	},
+	"6/13": {
+		"order": [
+			"balloon",
+			"bread",
+			"bread",
+			"apple",
+			"balloon",
+			"bread",
+			"balloon",
+			"balloon",
+			"fish",
+			"flower"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread,apple,cake,fish",
+			"flower,balloon,bread,apple,cake,fish",
+			"flower,balloon,bread,apple,cake,fish",
+			"cake,bread,balloon,fish,flower,apple",
+			"cake,bread,balloon,fish,flower,apple",
+			"cake,bread,balloon,fish,flower,apple",
+			"flower,cake,fish,apple,bread,balloon",
+			"flower,cake,fish,apple,bread,balloon",
+			"flower,cake,fish,apple,bread,balloon",
+			"balloon,flower,fish,bread,apple,cake"
+		]
+	},
+	"6/14": {
+		"order": [
+			"apple",
+			"cake",
+			"cake",
+			"bread",
+			"balloon",
+			"balloon",
+			"flower",
+			"hat",
+			"balloon",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"cake,bread,flower,balloon,hat,apple",
+			"cake,bread,flower,balloon,hat,apple",
+			"cake,bread,flower,balloon,hat,apple",
+			"balloon,bread,apple,cake,flower,hat",
+			"balloon,bread,apple,cake,flower,hat",
+			"balloon,bread,apple,cake,flower,hat",
+			"cake,apple,balloon,flower,hat,bread",
+			"cake,apple,balloon,flower,hat,bread",
+			"cake,apple,balloon,flower,hat,bread",
+			"hat,apple,bread,cake,balloon,flower"
+		]
+	},
+	"6/15": {
+		"order": [
+			"hat",
+			"balloon",
+			"hat",
+			"hat",
+			"hat",
+			"apple",
+			"bread",
+			"teddy",
+			"apple",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"bread,hat,balloon,cake,teddy,apple",
+			"bread,hat,balloon,cake,teddy,apple",
+			"bread,hat,balloon,cake,teddy,apple",
+			"balloon,bread,hat,cake,teddy,apple",
+			"balloon,bread,hat,cake,teddy,apple",
+			"balloon,bread,hat,cake,teddy,apple",
+			"apple,cake,teddy,hat,bread,balloon",
+			"apple,cake,teddy,hat,bread,balloon",
+			"apple,cake,teddy,hat,bread,balloon",
+			"hat,bread,teddy,cake,balloon,apple"
+		]
+	},
+	"6/16": {
+		"order": [
+			"fish",
+			"bread",
+			"hat",
+			"balloon",
+			"hat",
+			"hat",
+			"hat",
+			"teddy",
+			"hat",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,hat,apple,teddy,bread",
+			"balloon,fish,hat,apple,teddy,bread",
+			"balloon,fish,hat,apple,teddy,bread",
+			"teddy,bread,hat,apple,balloon,fish",
+			"teddy,bread,hat,apple,balloon,fish",
+			"teddy,bread,hat,apple,balloon,fish",
+			"balloon,bread,apple,teddy,hat,fish",
+			"balloon,bread,apple,teddy,hat,fish",
+			"balloon,bread,apple,teddy,hat,fish",
+			"hat,teddy,bread,balloon,apple,fish"
+		]
+	},
+	"6/17": {
+		"order": [
+			"flower",
+			"bread",
+			"hat",
+			"flower",
+			"hat",
+			"cake",
+			"flower",
+			"flower",
+			"flower",
+			"flower"
+		],
+		"shelf_before_turn": [
+			"hat,teddy,cake,apple,flower,bread",
+			"hat,teddy,cake,apple,flower,bread",
+			"hat,teddy,cake,apple,flower,bread",
+			"flower,teddy,hat,apple,cake,bread",
+			"flower,teddy,hat,apple,cake,bread",
+			"flower,teddy,hat,apple,cake,bread",
+			"cake,apple,bread,flower,teddy,hat",
+			"cake,apple,bread,flower,teddy,hat",
+			"cake,apple,bread,flower,teddy,hat",
+			"apple,teddy,cake,bread,flower,hat"
+		]
+	},
+	"6/18": {
+		"order": [
+			"fish",
+			"bread",
+			"hat",
+			"hat",
+			"cake",
+			"bread",
+			"balloon",
+			"balloon",
+			"balloon",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"fish,balloon,teddy,bread,cake,hat",
+			"fish,balloon,teddy,bread,cake,hat",
+			"fish,balloon,teddy,bread,cake,hat",
+			"bread,balloon,cake,teddy,fish,hat",
+			"bread,balloon,cake,teddy,fish,hat",
+			"bread,balloon,cake,teddy,fish,hat",
+			"teddy,hat,balloon,cake,fish,bread",
+			"teddy,hat,balloon,cake,fish,bread",
+			"teddy,hat,balloon,cake,fish,bread",
+			"balloon,bread,fish,teddy,cake,hat"
+		]
+	},
+	"6/19": {
+		"order": [
+			"hat",
+			"balloon",
+			"apple",
+			"cake",
+			"balloon",
+			"fish",
+			"hat",
+			"bread",
+			"apple",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"apple,cake,balloon,fish,hat,bread",
+			"apple,cake,balloon,fish,hat,bread",
+			"apple,cake,balloon,fish,hat,bread",
+			"bread,apple,balloon,cake,fish,hat",
+			"bread,apple,balloon,cake,fish,hat",
+			"bread,apple,balloon,cake,fish,hat",
+			"cake,hat,bread,fish,balloon,apple",
+			"cake,hat,bread,fish,balloon,apple",
+			"cake,hat,bread,fish,balloon,apple",
+			"fish,hat,cake,apple,bread,balloon"
+		]
+	},
+	"6/2": {
+		"order": [
+			"bread",
+			"hat",
+			"hat",
+			"apple",
+			"fish",
+			"cake",
+			"hat",
+			"hat",
+			"apple",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"hat,fish,cake,flower,bread,apple",
+			"hat,fish,cake,flower,bread,apple",
+			"hat,fish,cake,flower,bread,apple",
+			"flower,apple,fish,cake,bread,hat",
+			"flower,apple,fish,cake,bread,hat",
+			"flower,apple,fish,cake,bread,hat",
+			"bread,fish,apple,flower,hat,cake",
+			"bread,fish,apple,flower,hat,cake",
+			"bread,fish,apple,flower,hat,cake",
+			"hat,fish,apple,flower,cake,bread"
+		]
+	},
+	"6/20": {
+		"order": [
+			"teddy",
+			"teddy",
+			"cake",
+			"balloon",
+			"balloon",
+			"apple",
+			"teddy",
+			"bread",
+			"teddy",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"bread,cake,teddy,balloon,flower,apple",
+			"bread,cake,teddy,balloon,flower,apple",
+			"bread,cake,teddy,balloon,flower,apple",
+			"bread,flower,teddy,apple,cake,balloon",
+			"bread,flower,teddy,apple,cake,balloon",
+			"bread,flower,teddy,apple,cake,balloon",
+			"balloon,apple,teddy,bread,cake,flower",
+			"balloon,apple,teddy,bread,cake,flower",
+			"balloon,apple,teddy,bread,cake,flower",
+			"apple,teddy,bread,balloon,cake,flower"
+		]
+	},
+	"6/3": {
+		"order": [
+			"bread",
+			"teddy",
+			"cake",
+			"balloon",
+			"bread",
+			"bread",
+			"fish",
+			"teddy",
+			"bread",
+			"teddy"
+		],
+		"shelf_before_turn": [
+			"bread,teddy,apple,fish,cake,balloon",
+			"bread,teddy,apple,fish,cake,balloon",
+			"bread,teddy,apple,fish,cake,balloon",
+			"apple,teddy,bread,fish,cake,balloon",
+			"apple,teddy,bread,fish,cake,balloon",
+			"apple,teddy,bread,fish,cake,balloon",
+			"fish,cake,balloon,apple,teddy,bread",
+			"fish,cake,balloon,apple,teddy,bread",
+			"fish,cake,balloon,apple,teddy,bread",
+			"teddy,bread,fish,balloon,cake,apple"
+		]
+	},
+	"6/4": {
+		"order": [
+			"flower",
+			"apple",
+			"teddy",
+			"balloon",
+			"teddy",
+			"bread",
+			"balloon",
+			"apple",
+			"flower",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread,teddy,hat,apple",
+			"flower,balloon,bread,teddy,hat,apple",
+			"flower,balloon,bread,teddy,hat,apple",
+			"flower,apple,teddy,balloon,hat,bread",
+			"flower,apple,teddy,balloon,hat,bread",
+			"flower,apple,teddy,balloon,hat,bread",
+			"hat,balloon,teddy,flower,apple,bread",
+			"hat,balloon,teddy,flower,apple,bread",
+			"hat,balloon,teddy,flower,apple,bread",
+			"apple,balloon,bread,teddy,hat,flower"
+		]
+	},
+	"6/5": {
+		"order": [
+			"fish",
+			"fish",
+			"apple",
+			"hat",
+			"hat",
+			"flower",
+			"cake",
+			"flower",
+			"flower",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"hat,flower,teddy,apple,cake,fish",
+			"hat,flower,teddy,apple,cake,fish",
+			"hat,flower,teddy,apple,cake,fish",
+			"cake,fish,apple,teddy,hat,flower",
+			"cake,fish,apple,teddy,hat,flower",
+			"cake,fish,apple,teddy,hat,flower",
+			"flower,teddy,cake,apple,hat,fish",
+			"flower,teddy,cake,apple,hat,fish",
+			"flower,teddy,cake,apple,hat,fish",
+			"apple,flower,cake,teddy,fish,hat"
+		]
+	},
+	"6/6": {
+		"order": [
+			"hat",
+			"teddy",
+			"teddy",
+			"bread",
+			"apple",
+			"teddy",
+			"apple",
+			"apple",
+			"hat",
+			"fish"
+		],
+		"shelf_before_turn": [
+			"apple,balloon,hat,fish,bread,teddy",
+			"apple,balloon,hat,fish,bread,teddy",
+			"apple,balloon,hat,fish,bread,teddy",
+			"hat,teddy,fish,balloon,apple,bread",
+			"hat,teddy,fish,balloon,apple,bread",
+			"hat,teddy,fish,balloon,apple,bread",
+			"balloon,apple,teddy,fish,bread,hat",
+			"balloon,apple,teddy,fish,bread,hat",
+			"balloon,apple,teddy,fish,bread,hat",
+			"apple,fish,bread,hat,balloon,teddy"
+		]
+	},
+	"6/7": {
+		"order": [
+			"flower",
+			"apple",
+			"hat",
+			"bread",
+			"teddy",
+			"flower",
+			"bread",
+			"apple",
+			"fish",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"fish,apple,teddy,hat,bread,flower",
+			"fish,apple,teddy,hat,bread,flower",
+			"fish,apple,teddy,hat,bread,flower",
+			"flower,hat,fish,apple,teddy,bread",
+			"flower,hat,fish,apple,teddy,bread",
+			"flower,hat,fish,apple,teddy,bread",
+			"bread,flower,teddy,apple,fish,hat",
+			"bread,flower,teddy,apple,fish,hat",
+			"bread,flower,teddy,apple,fish,hat",
+			"apple,hat,bread,fish,flower,teddy"
+		]
+	},
+	"6/8": {
+		"order": [
+			"flower",
+			"cake",
+			"balloon",
+			"teddy",
+			"cake",
+			"cake",
+			"cake",
+			"balloon",
+			"balloon",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"flower,hat,balloon,cake,bread,teddy",
+			"flower,hat,balloon,cake,bread,teddy",
+			"flower,hat,balloon,cake,bread,teddy",
+			"balloon,teddy,bread,hat,flower,cake",
+			"balloon,teddy,bread,hat,flower,cake",
+			"balloon,teddy,bread,hat,flower,cake",
+			"cake,bread,teddy,flower,balloon,hat",
+			"cake,bread,teddy,flower,balloon,hat",
+			"cake,bread,teddy,flower,balloon,hat",
+			"bread,flower,cake,hat,balloon,teddy"
+		]
+	},
+	"6/9": {
+		"order": [
+			"balloon",
+			"flower",
+			"balloon",
+			"balloon",
+			"fish",
+			"apple",
+			"bread",
+			"fish",
+			"cake",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,cake,flower,apple,bread",
+			"balloon,fish,cake,flower,apple,bread",
+			"balloon,fish,cake,flower,apple,bread",
+			"apple,flower,cake,fish,balloon,bread",
+			"apple,flower,cake,fish,balloon,bread",
+			"apple,flower,cake,fish,balloon,bread",
+			"cake,apple,bread,flower,fish,balloon",
+			"cake,apple,bread,flower,fish,balloon",
+			"cake,apple,bread,flower,fish,balloon",
+			"bread,flower,apple,balloon,cake,fish"
+		]
+	},
+	"8/1": {
+		"order": [
+			"flower",
+			"fish",
+			"fish",
+			"cake",
+			"apple",
+			"teddy",
+			"balloon",
+			"fish",
+			"flower",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"cake,flower,teddy,fish,balloon,hat,apple,bread",
+			"cake,flower,teddy,fish,balloon,hat,apple,bread",
+			"cake,flower,teddy,fish,balloon,hat,apple,bread",
+			"fish,hat,cake,balloon,bread,teddy,apple,flower",
+			"fish,hat,cake,balloon,bread,teddy,apple,flower",
+			"fish,hat,cake,balloon,bread,teddy,apple,flower",
+			"flower,balloon,apple,bread,fish,teddy,cake,hat",
+			"flower,balloon,apple,bread,fish,teddy,cake,hat",
+			"flower,balloon,apple,bread,fish,teddy,cake,hat",
+			"teddy,balloon,bread,hat,fish,cake,apple,flower"
+		]
+	},
+	"8/10": {
+		"order": [
+			"flower",
+			"apple",
+			"balloon",
+			"bread",
+			"cake",
+			"apple",
+			"balloon",
+			"cake",
+			"hat",
+			"flower"
+		],
+		"shelf_before_turn": [
+			"fish,hat,balloon,flower,apple,cake,teddy,bread",
+			"fish,hat,balloon,flower,apple,cake,teddy,bread",
+			"fish,hat,balloon,flower,apple,cake,teddy,bread",
+			"hat,bread,flower,apple,balloon,teddy,cake,fish",
+			"hat,bread,flower,apple,balloon,teddy,cake,fish",
+			"hat,bread,flower,apple,balloon,teddy,cake,fish",
+			"apple,hat,bread,teddy,cake,balloon,fish,flower",
+			"apple,hat,bread,teddy,cake,balloon,fish,flower",
+			"apple,hat,bread,teddy,cake,balloon,fish,flower",
+			"balloon,apple,flower,fish,hat,bread,teddy,cake"
+		]
+	},
+	"8/11": {
+		"order": [
+			"apple",
+			"hat",
+			"apple",
+			"hat",
+			"balloon",
+			"cake",
+			"cake",
+			"bread",
+			"cake",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"bread,hat,flower,teddy,balloon,cake,apple,fish",
+			"bread,hat,flower,teddy,balloon,cake,apple,fish",
+			"bread,hat,flower,teddy,balloon,cake,apple,fish",
+			"teddy,bread,apple,fish,hat,cake,flower,balloon",
+			"teddy,bread,apple,fish,hat,cake,flower,balloon",
+			"teddy,bread,apple,fish,hat,cake,flower,balloon",
+			"apple,teddy,fish,bread,balloon,flower,cake,hat",
+			"apple,teddy,fish,bread,balloon,flower,cake,hat",
+			"apple,teddy,fish,bread,balloon,flower,cake,hat",
+			"cake,hat,teddy,flower,bread,balloon,apple,fish"
+		]
+	},
+	"8/12": {
+		"order": [
+			"bread",
+			"flower",
+			"cake",
+			"fish",
+			"hat",
+			"teddy",
+			"hat",
+			"bread",
+			"apple",
+			"teddy"
+		],
+		"shelf_before_turn": [
+			"teddy,balloon,flower,apple,bread,hat,cake,fish",
+			"teddy,balloon,flower,apple,bread,hat,cake,fish",
+			"teddy,balloon,flower,apple,bread,hat,cake,fish",
+			"hat,cake,teddy,flower,fish,bread,balloon,apple",
+			"hat,cake,teddy,flower,fish,bread,balloon,apple",
+			"hat,cake,teddy,flower,fish,bread,balloon,apple",
+			"bread,teddy,cake,hat,balloon,fish,flower,apple",
+			"bread,teddy,cake,hat,balloon,fish,flower,apple",
+			"bread,teddy,cake,hat,balloon,fish,flower,apple",
+			"balloon,cake,flower,apple,fish,bread,teddy,hat"
+		]
+	},
+	"8/13": {
+		"order": [
+			"balloon",
+			"teddy",
+			"cake",
+			"fish",
+			"cake",
+			"fish",
+			"apple",
+			"bread",
+			"cake",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread,apple,cake,fish,teddy,hat",
+			"flower,balloon,bread,apple,cake,fish,teddy,hat",
+			"flower,balloon,bread,apple,cake,fish,teddy,hat",
+			"teddy,flower,bread,balloon,cake,fish,hat,apple",
+			"teddy,flower,bread,balloon,cake,fish,hat,apple",
+			"teddy,flower,bread,balloon,cake,fish,hat,apple",
+			"fish,flower,apple,balloon,cake,teddy,hat,bread",
+			"fish,flower,apple,balloon,cake,teddy,hat,bread",
+			"fish,flower,apple,balloon,cake,teddy,hat,bread",
+			"teddy,balloon,fish,cake,bread,apple,flower,hat"
+		]
+	},
+	"8/14": {
+		"order": [
+			"fish",
+			"cake",
+			"teddy",
+			"hat",
+			"bread",
+			"apple",
+			"bread",
+			"flower",
+			"apple",
+			"cake"
+		],
+		"shelf_before_turn": [
+			"cake,bread,flower,balloon,hat,apple,teddy,fish",
+			"cake,bread,flower,balloon,hat,apple,teddy,fish",
+			"cake,bread,flower,balloon,hat,apple,teddy,fish",
+			"flower,apple,hat,bread,fish,cake,balloon,teddy",
+			"flower,apple,hat,bread,fish,cake,balloon,teddy",
+			"flower,apple,hat,bread,fish,cake,balloon,teddy",
+			"flower,apple,fish,teddy,bread,balloon,hat,cake",
+			"flower,apple,fish,teddy,bread,balloon,hat,cake",
+			"flower,apple,fish,teddy,bread,balloon,hat,cake",
+			"hat,teddy,cake,apple,fish,flower,bread,balloon"
+		]
+	},
+	"8/15": {
+		"order": [
+			"cake",
+			"balloon",
+			"cake",
+			"flower",
+			"apple",
+			"teddy",
+			"teddy",
+			"flower",
+			"apple",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"bread,hat,balloon,cake,teddy,apple,fish,flower",
+			"bread,hat,balloon,cake,teddy,apple,fish,flower",
+			"bread,hat,balloon,cake,teddy,apple,fish,flower",
+			"apple,teddy,balloon,bread,cake,flower,fish,hat",
+			"apple,teddy,balloon,bread,cake,flower,fish,hat",
+			"apple,teddy,balloon,bread,cake,flower,fish,hat",
+			"teddy,flower,apple,hat,cake,fish,bread,balloon",
+			"teddy,flower,apple,hat,cake,fish,bread,balloon",
+			"teddy,flower,apple,hat,cake,fish,bread,balloon",
+			"flower,hat,fish,cake,balloon,bread,teddy,apple"
+		]
+	},
+	"8/16": {
+		"order": [
+			"cake",
+			"bread",
+			"hat",
+			"flower",
+			"teddy",
+			"balloon",
+			"apple",
+			"apple",
+			"apple",
+			"teddy"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,hat,apple,teddy,bread,flower,cake",
+			"balloon,fish,hat,apple,teddy,bread,flower,cake",
+			"balloon,fish,hat,apple,teddy,bread,flower,cake",
+			"hat,balloon,cake,teddy,flower,fish,bread,apple",
+			"hat,balloon,cake,teddy,flower,fish,bread,apple",
+			"hat,balloon,cake,teddy,flower,fish,bread,apple",
+			"apple,cake,teddy,flower,bread,fish,balloon,hat",
+			"apple,cake,teddy,flower,bread,fish,balloon,hat",
+			"apple,cake,teddy,flower,bread,fish,balloon,hat",
+			"hat,teddy,apple,fish,cake,bread,flower,balloon"
+		]
+	},
+	"8/17": {
+		"order": [
+			"hat",
+			"apple",
+			"flower",
+			"balloon",
+			"apple",
+			"apple",
+			"flower",
+			"bread",
+			"hat",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"hat,teddy,cake,apple,flower,bread,balloon,fish",
+			"hat,teddy,cake,apple,flower,bread,balloon,fish",
+			"hat,teddy,cake,apple,flower,bread,balloon,fish",
+			"apple,cake,hat,bread,flower,teddy,balloon,fish",
+			"apple,cake,hat,bread,flower,teddy,balloon,fish",
+			"apple,cake,hat,bread,flower,teddy,balloon,fish",
+			"hat,balloon,fish,cake,teddy,flower,bread,apple",
+			"hat,balloon,fish,cake,teddy,flower,bread,apple",
+			"hat,balloon,fish,cake,teddy,flower,bread,apple",
+			"flower,teddy,balloon,fish,cake,apple,bread,hat"
+		]
+	},
+	"8/18": {
+		"order": [
+			"fish",
+			"flower",
+			"flower",
+			"bread",
+			"cake",
+			"apple",
+			"teddy",
+			"flower",
+			"balloon",
+			"fish"
+		],
+		"shelf_before_turn": [
+			"fish,balloon,teddy,bread,cake,hat,apple,flower",
+			"fish,balloon,teddy,bread,cake,hat,apple,flower",
+			"fish,balloon,teddy,bread,cake,hat,apple,flower",
+			"apple,hat,teddy,balloon,bread,fish,cake,flower",
+			"apple,hat,teddy,balloon,bread,fish,cake,flower",
+			"apple,hat,teddy,balloon,bread,fish,cake,flower",
+			"flower,hat,teddy,fish,bread,apple,balloon,cake",
+			"flower,hat,teddy,fish,bread,apple,balloon,cake",
+			"flower,hat,teddy,fish,bread,apple,balloon,cake",
+			"teddy,balloon,fish,cake,flower,bread,apple,hat"
+		]
+	},
+	"8/19": {
+		"order": [
+			"balloon",
+			"teddy",
+			"hat",
+			"bread",
+			"cake",
+			"fish",
+			"teddy",
+			"balloon",
+			"bread",
+			"bread"
+		],
+		"shelf_before_turn": [
+			"apple,cake,balloon,fish,hat,bread,teddy,flower",
+			"apple,cake,balloon,fish,hat,bread,teddy,flower",
+			"apple,cake,balloon,fish,hat,bread,teddy,flower",
+			"bread,flower,fish,teddy,apple,cake,hat,balloon",
+			"bread,flower,fish,teddy,apple,cake,hat,balloon",
+			"bread,flower,fish,teddy,apple,cake,hat,balloon",
+			"flower,teddy,balloon,bread,fish,cake,apple,hat",
+			"flower,teddy,balloon,bread,fish,cake,apple,hat",
+			"flower,teddy,balloon,bread,fish,cake,apple,hat",
+			"teddy,balloon,apple,fish,flower,cake,hat,bread"
+		]
+	},
+	"8/2": {
+		"order": [
+			"cake",
+			"hat",
+			"balloon",
+			"teddy",
+			"cake",
+			"apple",
+			"apple",
+			"flower",
+			"fish",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"hat,fish,cake,flower,bread,apple,balloon,teddy",
+			"hat,fish,cake,flower,bread,apple,balloon,teddy",
+			"hat,fish,cake,flower,bread,apple,balloon,teddy",
+			"balloon,bread,fish,teddy,apple,hat,flower,cake",
+			"balloon,bread,fish,teddy,apple,hat,flower,cake",
+			"balloon,bread,fish,teddy,apple,hat,flower,cake",
+			"cake,balloon,hat,flower,bread,teddy,fish,apple",
+			"cake,balloon,hat,flower,bread,teddy,fish,apple",
+			"cake,balloon,hat,flower,bread,teddy,fish,apple",
+			"hat,teddy,cake,flower,fish,bread,balloon,apple"
+		]
+	},
+	"8/20": {
+		"order": [
+			"fish",
+			"fish",
+			"balloon",
+			"balloon",
+			"cake",
+			"flower",
+			"balloon",
+			"hat",
+			"apple",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"bread,cake,teddy,balloon,flower,apple,fish,hat",
+			"bread,cake,teddy,balloon,flower,apple,fish,hat",
+			"bread,cake,teddy,balloon,flower,apple,fish,hat",
+			"fish,apple,teddy,balloon,bread,hat,flower,cake",
+			"fish,apple,teddy,balloon,bread,hat,flower,cake",
+			"fish,apple,teddy,balloon,bread,hat,flower,cake",
+			"fish,balloon,flower,apple,hat,teddy,cake,bread",
+			"fish,balloon,flower,apple,hat,teddy,cake,bread",
+			"fish,balloon,flower,apple,hat,teddy,cake,bread",
+			"cake,apple,bread,teddy,balloon,flower,hat,fish"
+		]
+	},
+	"8/3": {
+		"order": [
+			"apple",
+			"balloon",
+			"bread",
+			"bread",
+			"bread",
+			"cake",
+			"fish",
+			"teddy",
+			"teddy",
+			"fish"
+		],
+		"shelf_before_turn": [
+			"bread,teddy,apple,fish,cake,balloon,hat,flower",
+			"bread,teddy,apple,fish,cake,balloon,hat,flower",
+			"bread,teddy,apple,fish,cake,balloon,hat,flower",
+			"hat,cake,apple,flower,bread,fish,teddy,balloon",
+			"hat,cake,apple,flower,bread,fish,teddy,balloon",
+			"hat,cake,apple,flower,bread,fish,teddy,balloon",
+			"fish,cake,teddy,hat,apple,flower,balloon,bread",
+			"fish,cake,teddy,hat,apple,flower,balloon,bread",
+			"fish,cake,teddy,hat,apple,flower,balloon,bread",
+			"cake,fish,hat,apple,flower,bread,teddy,balloon"
+		]
+	},
+	"8/4": {
+		"order": [
+			"bread",
+			"balloon",
+			"apple",
+			"flower",
+			"hat",
+			"hat",
+			"balloon",
+			"hat",
+			"flower",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"flower,balloon,bread,teddy,hat,apple,cake,fish",
+			"flower,balloon,bread,teddy,hat,apple,cake,fish",
+			"flower,balloon,bread,teddy,hat,apple,cake,fish",
+			"balloon,bread,fish,hat,apple,teddy,cake,flower",
+			"balloon,bread,fish,hat,apple,teddy,cake,flower",
+			"balloon,bread,fish,hat,apple,teddy,cake,flower",
+			"fish,bread,hat,cake,teddy,flower,balloon,apple",
+			"fish,bread,hat,cake,teddy,flower,balloon,apple",
+			"fish,bread,hat,cake,teddy,flower,balloon,apple",
+			"bread,teddy,fish,balloon,hat,apple,flower,cake"
+		]
+	},
+	"8/5": {
+		"order": [
+			"apple",
+			"bread",
+			"bread",
+			"hat",
+			"fish",
+			"teddy",
+			"bread",
+			"cake",
+			"teddy",
+			"teddy"
+		],
+		"shelf_before_turn": [
+			"hat,flower,teddy,apple,cake,fish,balloon,bread",
+			"hat,flower,teddy,apple,cake,fish,balloon,bread",
+			"hat,flower,teddy,apple,cake,fish,balloon,bread",
+			"teddy,bread,balloon,flower,apple,hat,cake,fish",
+			"teddy,bread,balloon,flower,apple,hat,cake,fish",
+			"teddy,bread,balloon,flower,apple,hat,cake,fish",
+			"bread,cake,flower,teddy,hat,apple,fish,balloon",
+			"bread,cake,flower,teddy,hat,apple,fish,balloon",
+			"bread,cake,flower,teddy,hat,apple,fish,balloon",
+			"bread,apple,balloon,teddy,cake,hat,fish,flower"
+		]
+	},
+	"8/6": {
+		"order": [
+			"apple",
+			"cake",
+			"teddy",
+			"apple",
+			"balloon",
+			"apple",
+			"apple",
+			"cake",
+			"balloon",
+			"apple"
+		],
+		"shelf_before_turn": [
+			"apple,balloon,hat,fish,bread,teddy,flower,cake",
+			"apple,balloon,hat,fish,bread,teddy,flower,cake",
+			"apple,balloon,hat,fish,bread,teddy,flower,cake",
+			"balloon,teddy,cake,apple,hat,fish,flower,bread",
+			"balloon,teddy,cake,apple,hat,fish,flower,bread",
+			"balloon,teddy,cake,apple,hat,fish,flower,bread",
+			"bread,fish,cake,hat,apple,balloon,teddy,flower",
+			"bread,fish,cake,hat,apple,balloon,teddy,flower",
+			"bread,fish,cake,hat,apple,balloon,teddy,flower",
+			"cake,hat,apple,bread,flower,balloon,fish,teddy"
+		]
+	},
+	"8/7": {
+		"order": [
+			"balloon",
+			"flower",
+			"flower",
+			"balloon",
+			"cake",
+			"bread",
+			"bread",
+			"bread",
+			"balloon",
+			"hat"
+		],
+		"shelf_before_turn": [
+			"fish,apple,teddy,hat,bread,flower,cake,balloon",
+			"fish,apple,teddy,hat,bread,flower,cake,balloon",
+			"fish,apple,teddy,hat,bread,flower,cake,balloon",
+			"bread,fish,teddy,flower,balloon,apple,hat,cake",
+			"bread,fish,teddy,flower,balloon,apple,hat,cake",
+			"bread,fish,teddy,flower,balloon,apple,hat,cake",
+			"teddy,balloon,fish,flower,apple,bread,hat,cake",
+			"teddy,balloon,fish,flower,apple,bread,hat,cake",
+			"teddy,balloon,fish,flower,apple,bread,hat,cake",
+			"flower,hat,bread,fish,cake,balloon,apple,teddy"
+		]
+	},
+	"8/8": {
+		"order": [
+			"fish",
+			"teddy",
+			"balloon",
+			"bread",
+			"fish",
+			"apple",
+			"hat",
+			"cake",
+			"flower",
+			"flower"
+		],
+		"shelf_before_turn": [
+			"flower,hat,balloon,cake,bread,teddy,fish,apple",
+			"flower,hat,balloon,cake,bread,teddy,fish,apple",
+			"flower,hat,balloon,cake,bread,teddy,fish,apple",
+			"flower,bread,cake,teddy,balloon,fish,hat,apple",
+			"flower,bread,cake,teddy,balloon,fish,hat,apple",
+			"flower,bread,cake,teddy,balloon,fish,hat,apple",
+			"fish,apple,balloon,hat,bread,teddy,cake,flower",
+			"fish,apple,balloon,hat,bread,teddy,cake,flower",
+			"fish,apple,balloon,hat,bread,teddy,cake,flower",
+			"teddy,hat,cake,apple,bread,balloon,flower,fish"
+		]
+	},
+	"8/9": {
+		"order": [
+			"hat",
+			"fish",
+			"balloon",
+			"hat",
+			"apple",
+			"balloon",
+			"bread",
+			"cake",
+			"flower",
+			"balloon"
+		],
+		"shelf_before_turn": [
+			"balloon,fish,cake,flower,apple,bread,hat,teddy",
+			"balloon,fish,cake,flower,apple,bread,hat,teddy",
+			"balloon,fish,cake,flower,apple,bread,hat,teddy",
+			"balloon,cake,hat,teddy,apple,bread,fish,flower",
+			"balloon,cake,hat,teddy,apple,bread,fish,flower",
+			"balloon,cake,hat,teddy,apple,bread,fish,flower",
+			"cake,teddy,apple,hat,fish,balloon,flower,bread",
+			"cake,teddy,apple,hat,fish,balloon,flower,bread",
+			"cake,teddy,apple,hat,fish,balloon,flower,bread",
+			"bread,fish,balloon,flower,teddy,hat,cake,apple"
+		]
+	}
+}
