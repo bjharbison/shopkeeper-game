@@ -22,17 +22,18 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 - [x] M1-1 [F] Art bake-off: build the same scene (counter, shelf of six items, one customer ordering with a bubble) as three fixtures: A cel-shaded 3D with ink outlines, B layered 2D / 2.5D, C flat vector. Add a few frames of motion for each (customer bounce, item pickup). Save to `docs/screenshots/art-bakeoff/`, write `docs/ART_STYLE.md` with honest trade-offs (look, effort per new item, tablet performance, fit with the slug-named PNG pipeline and Brian's ComfyUI art), and send all three to Brian with SendUserFile. (2026-12-12, 2b35187)
 - [ ] M1-2 [BRIAN] Pick a style (or a mix) and write it in `docs/PLAYTEST_NOTES.md` under "Decisions". The pictures and trade-offs are ready: `docs/ART_STYLE.md`. Until then new content uses simple vector sprites under the existing slugs.
-- [ ] M1-3 [F] After M1-2: style guide (palette, line, proportions, animation rules, asset sizes, the ComfyUI style words for `tools/comfy_batch.py`) and specs to apply it.
-- [ ] M1-4 [O] After M1-3: shop, shelf, customers, shopkeeper and the 8 current items in the chosen style.
+- [ ] M1-3 [F] BLOCKED until M1-2 is written (runs pass over it; it is not a reason to wait). After M1-2: style guide (palette, line, proportions, animation rules, asset sizes, the ComfyUI style words for `tools/comfy_batch.py`) and specs to apply it.
+- [ ] M1-4 [O] BLOCKED until M1-3. After M1-3: shop, shelf, customers, shopkeeper and the 8 current items in the chosen style.
 
 ## M2 — Content as data, more of everything
 
-- [ ] M2-1 [F] Specs for M2-2 to M2-6.
-- [ ] M2-2 [O] Items, customers and themes move to data files; `ShopModel` reads them; `tools/assets.csv` and `tools/voice_lines.csv` stay in step. No behavior change; tests prove it.
-- [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one.
-- [ ] M2-4 [O] Themes: fruit stand, bakery, toy shop, pet shop, each with its own shelf, background and about 10 items. A start screen a child can use alone: one big picture button per theme, spoken on touch.
-- [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions.
-- [ ] M2-6 [O] Help inside a turn, per `docs/LEARNING.md` §3: after a quiet spell the customer repeats the order, then the right item wiggles; after wrong tries the hint grows, the other items dim, and on the third only the right one is left. Never a visible timer.
+- [x] M2-1 [F] Specs for M2-2 to M2-6. (2026-12-13, COMMIT_M21)
+- [ ] M2-2 [O] Items, customers and themes move to data files; `ShopModel` reads them; `tools/assets.csv` and `tools/voice_lines.csv` stay in step. No behavior change; tests prove it. Spec: `docs/specs/M2-2.md`.
+- [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one. Spec: `docs/specs/M2-3.md`. Needs M2-2, M0-4, M0-6, M0-8.
+- [ ] M2-4a [O] (M2-4 split on 2026-12-13, first half) Theme data for fruit stand, bakery, toy shop and pet shop, 10 items each (41 items in all); a drawn picture for every item, replacing the boxes with the item's name written on them; a different shop each session. Spec: `docs/specs/M2-4a.md`. Needs M2-2, M2-3.
+- [ ] M2-4b [O] (second half) A start screen a child can use alone: one big picture button per shop, named aloud on touch; each shop's own wall, awning and shelf boards; no captioned placeholder backgrounds. Spec: `docs/specs/M2-4b.md`. Needs M2-4a, M0-8, M0-9.
+- [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions. Spec: `docs/specs/M2-5.md`. Needs M2-2, M2-3, M2-4a.
+- [ ] M2-6 [O] Help inside a turn, per `docs/LEARNING.md` §3: after a quiet spell the customer repeats the order, then the right item wiggles; after wrong tries the hint grows, the other items dim, and on the third only the right one is left. Never a visible timer. Spec: `docs/specs/M2-6.md`. Needs M2-3, M0-4, M0-6.
 - [ ] M2-7 [O-free] Checkpoint build for M2.
 
 ## M3 — Learning

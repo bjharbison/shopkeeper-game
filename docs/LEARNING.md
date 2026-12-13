@@ -48,7 +48,7 @@ Rules that make the ladder true:
 - **Shapes.** "circle", "square", "triangle", "star", "heart", "rectangle". Not "round", not "ball" for circle.
 - **Size.** The words are "big" and "small" every time.
 - **Coins.** Every coin is worth 1 and looks the same. No prices in numerals, no change.
-- **Attribute data.** `color`, `shape` and `size` live on the item in `data/items.json` and are filled only when unarguable. A test rejects an attribute order built from an item without the field.
+- **Attribute data.** `color` and `shape` live on the item in `data/items.json` and are filled only when unarguable; the colour names map to one fixed palette (`Palette`, `docs/specs/M2-4a.md`) and a test checks each picture's main colour against its name. A test rejects an attribute order built from an item without the field. Size is never an item field: a size order shows the same thing at two scales.
 
 ### Unlock order
 
@@ -111,6 +111,7 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
    - counting along: `One… two… three! Three <things>!`
    - activity invitations, spoken by the shopkeeper's helper voice: `Let's put these away.` / `Let's count the coins.` / `Let's fill the bags.`
    - open and close: `The shop is open!` / `The shop is closed. See you soon!`
+   - start screen, in the helper voice: `Let's open a shop!` and, when she touches one, its name: `The bakery!`
 3. `<what>` is built the same way everywhere: article or number word, then size, then color, then the thing: "an apple", "three apples", "the big red ball", "an apple and a pear". Mass nouns take "some": "some bread".
 4. The word that matters comes last before "please", where a listening child catches it.
 5. Words the game never says to her: no, wrong, bad, oops, try again, hurry, quick, time, lose, last chance. Praise is warm and specific and never compares ("Thank you! Three apples!", not "Good girl" and not "Perfect score").
@@ -145,6 +146,8 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the f
 | `[learning] streak_to_step_up` | 3 | clean turns in a row |
 | `[learning] misses_to_step_down` | 2 | missed turns within the last 4 |
 | `[session] idle_repeat_seconds` | 8 | quiet time before the request is repeated |
+| `[session] help_clear_after` | 3 | wrong tries in one turn before the other things step back (2..5) |
+| `[session] theme` | "choose" | she picks the shop; or a theme id, or "any" |
 
 ## 7. Checks for every item that touches learning
 

@@ -114,16 +114,19 @@ Plain JSON under `game/data/`, read once by `scripts/content.gd` (`Content`, Ref
 
 ```
 data/items.json      [{ "id": "apple", "name": "apple", "plural": "apples", "article": "an",
-                        "themes": ["corner_shop", "fruit_stand"],
-                        "color": "red", "shape": "round", "size": "small" }]
-data/customers.json  [{ "id": 1, "slug": "customer_1", "kind": "child", "tts_pitch": 1.15, "kokoro_voice": "af_heart" }]
-data/themes.json     [{ "id": "corner_shop", "background": "shop", "closing_background": "shop_sunset",
-                        "items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"] }]
+                        "color": "red", "shape": "", "subject": "a single shiny red apple" }]
+data/customers.json  [{ "id": 1, "slug": "customer_1", "name": "child", "tts_pitch": 1.25, "subject": "..." }]
+data/themes.json     [{ "id": "corner_shop", "name": "corner shop", "listed": true,
+                        "background": "shop", "closing_background": "shop_sunset",
+                        "items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
+                        "customers": [1, 2, 3, 4, 5] }]
 data/lines.json      { "order_apple": "Can I have an apple, please?", ... }   (generated)
 ```
 
 - Ids are the slugs: item `apple` is sprite `item_apple` and line `order_apple`. The contract in `docs/DESIGN.md` does not change; it gets more rows.
-- `color`, `shape`, `size` are filled only where they are unambiguous in the picture (see `docs/LEARNING.md`); an item without them is never used in an attribute order.
+- `color` and `shape` are filled only where they are unambiguous in the picture (see `docs/LEARNING.md`); an item without them is never used in an attribute order. Size is not an item field: a size order shows one thing at two scales.
+- Which shop an item belongs to is written once, in the theme's `items` list (its order feeds the seeded shuffle). `subject` is the ComfyUI subject; `tools/sync_manifests.sh` writes the manifest rows from it.
+- The exact fields, validation and fallback are in `docs/specs/M2-2.md`; the full item, theme and customer tables are in `docs/specs/M2-4a.md`, `M2-4b.md` and `M2-5.md`.
 - The theme `corner_shop` holds exactly today's eight items, so M2-2 changes no behavior and the existing seeded tests still pass.
 - `ShopModel.new(config, seed, content, theme_id)`; `content == null` falls back to the built-in eight so old tests keep running.
 - Which customer comes next moves from the view into the model (`ShopModel.customer_id()`).
@@ -131,6 +134,8 @@ data/lines.json      { "order_apple": "Can I have an apple, please?", ... }   (g
 - Export: data files must be named in each preset's `include_filter` (`data/*.json`). The checkpoint build smoke test loads `Content` from the exported build to catch a missing filter.
 
 ### 2.4 Activities: everything is "carry this to there" (M2-3)
+
+The signatures below are the 2026-12-11 sketch. `docs/specs/M2-3.md` is the exact version and differs in three ways: sources and destinations are int slots, `place` answers `"correct"` or `"again"` with the kind words coming from `again_lines` and `thanks_line`, and `ShopModel` is wrapped by `ServeActivity` instead of renamed. The Build run brings this section in line when it does M2-3.
 
 Serving, restocking by sorting, coins in the till and bagging are the same physical act: pick one thing up and put it somewhere. v1.0 keeps that single verb. One gesture machine, one tap-tap mode, one bot strategy, and later one pose-provider mapping cover every activity; the child never has to learn a second way to play.
 
