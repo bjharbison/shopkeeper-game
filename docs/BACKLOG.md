@@ -38,7 +38,7 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 ## M3 — Learning
 
-- [x] M3-1a [F] (M3-1 split on 2026-12-14, first half) Specs for the orders and the ladder: M3-2, M3-3, M3-7, M3-8. (2026-12-14, COMMIT)
+- [x] M3-1a [F] (M3-1 split on 2026-12-14, first half) Specs for the orders and the ladder: M3-2, M3-3, M3-7, M3-8. (2026-12-14, fb07766)
 - [ ] M3-1b [F] (second half) Specs for the activities and the session: M3-4, M3-5, M3-6, M3-9, on the `Turn` / `"more"` / `skills.json` pieces of `docs/specs/M3-2.md` and the `ACTIVITY_OF` names in `docs/specs/M3-8.md`.
 - [ ] M3-2 [O] Counting orders: "three bananas"; items counted aloud as they are handed over; the bubble shows the count as pictures. Spec: `docs/specs/M3-2.md`. Needs M2-3, M2-4a, M2-5, M2-6, M0-6.
 - [ ] M3-3 [O] Attribute orders: color, shape, big/small ("the big blue ball"). Spec: `docs/specs/M3-3.md`. Needs M3-2, M2-4a.

@@ -145,3 +145,27 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
 - **Progress:** 8 of 47 backlog items done.
 - **Next:** Design run takes M3-1 (specs for the learning milestone), or M1-3 if Brian has chosen a style. Next Build run takes M0-8, the input hub.
+
+## 2026-12-14 — Design run
+
+- **Item:** M3-1a, specs for the learning milestone's orders and its ladder: `docs/specs/M3-2.md` (counting), `M3-3.md` (colour, size, shape), `M3-7.md` (two-part requests), `M3-8.md` (adaptive difficulty and the first save data). On `main`. No game code changed; suite still 325 assertions, green.
+- **Start state:** `main` green (325), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered again; used the clone in the working directory, which has push access.
+- **Specs ready for the Build run:** thirteen (`M0-8`, `M0-9`, `M0-6`, `M2-2`, `M2-3`, `M2-4a`, `M2-4b`, `M2-5`, `M2-6` and the four new ones).
+- **Calls made and why:**
+  - **M3-1 split in two.** Eight specs in one morning would have been thin. Today: the four kinds of order and the ladder, which share one foundation. M3-1b: the three activities (restock, coins, bagging) and the session mix.
+  - **One foundation for every richer order, laid by M3-2:** a `Turn` (one customer's request as plain rules: a shelf, one or two "wants", the bubble's pictures), a third answer `"more"` (accepted, keep going) beside `"correct"` and `"again"`, and level recipes as data in `game/data/skills.json`. Plain "one named thing" turns stay on `ShopModel` untouched, so the golden record still proves them.
+  - **Every spoken line is a whole sentence with its own slug** ("Can I have three apples, please?" is `order_apple_x3`), not glued from pieces, so a Kokoro clip sounds natural and device speech says the same words. To keep the list sane each shop names what can be counted (4 things), what comes in colours, what is asked for big or small (4) and which pairs go together (5): 698 new rows in all, written by the manifest tool, not by hand.
+  - **Colour orders recolour only things that honestly come in colours** (balloon, ball, car, flower, cupcake icing, donut icing, bowl, yarn). A fruit is never recoloured; the fruit stand sells flowers in its colour turns. Never the red and the green version of one thing on the same shelf.
+  - **Shape orders use six plain wooden pieces, all one colour.** Only three items have an unarguable shape, in two shops, so "shapes on real things" (LEARNING L3) was dropped.
+  - **Size:** the same thing at two or three sizes; the words stay "big" and "small" even with three; the bubble shows every size with the wanted one in full colour. The middle one is never asked for and has no name.
+  - **She cannot give too many.** A counting turn ends on the last thing; a two-part turn puts exactly as many copies on the shelf as are asked for; either order is right.
+  - **Ladder:** streaks are saved between sessions (a skill met once or twice a session would otherwise never move); no step is decided on the two warm-up turns; the newest skill gets every other non-`find` turn. A model of the rules (not in the repo) gives: counting unlocks after session 2, colour 5, size 8, shape 11, two-part 14 for a child who never errs; a child who always needs help stays at the first level and nothing breaks. If that is too slow in real play, `start_unlocked` and the step knobs are there; a playtest note is what should change the defaults.
+  - **`find` L3 lost its "look-alike neighbors"** (it would need a hand-kept table of what looks like what). A two-part order may run to 10 words (the frame already asked for a 9-word sentence). `docs/LEARNING.md` changed to match all of this.
+  - **New knobs default to the old behavior in code and to the new in `config.cfg`** (`order_skills`, `adaptive`), so a missing key is the safe, simple game.
+  - **Had the four specs read by a separate agent that had not seen them written.** It found six defects that would have sent the Build run wrong, all fixed: the claim "earlier tests pass untouched" was false (the shop and the fixtures load `config.cfg`; they are now pinned to plain serving by name); the wanted thing in a colour or size order would have been drawn pale; the hint glow is a tint and would have turned a blue balloon green (richer turns now glow with a halo behind the picture); a fast child would have had a number dropped from the count by the speech queue; a streak rule left a test impossible; the 8-word test would have failed on two-part lines. Ten smaller ones fixed too.
+- **Found:** nothing new for the backlog beyond the split.
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6).
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`, pictures in `docs/screenshots/art-bakeoff/`). Runs do not wait.
+- **Progress:** 9 of 48 backlog items done (M3-1 became two).
+- **Next:** Build run takes M0-8, the input hub. Tomorrow's Design run takes M3-1b (specs for the activities and the session mix), or M1-3 if Brian has chosen a style.
