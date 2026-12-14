@@ -31,11 +31,11 @@ Each skill has levels. A level is a fixed recipe, so content and tests can name 
 
 | Skill id | L1 | L2 | L3 | Stretch (grown-up ceiling "high") |
 | --- | --- | --- | --- | --- |
-| `find` one named thing | shelf 3, hint glow on from the start | shelf 4, hint only after a miss | shelf 6, look-alike neighbors | shelf 8 |
+| `find` one named thing | shelf 3, hint glow on from the start | shelf 4, hint only after a miss | shelf 6 | shelf 8 |
 | `count` | 1-3, picked from a pile of the same thing | 1-5 | 1-5 with other things on the shelf | 6-10, bubble in rows of five |
 | `color` | pick by color among 3, same thing in different colors (red, blue, yellow) | adds green, orange, purple; shelf 4 | color and thing both vary ("the red hat") | adds pink, brown, black, white |
-| `shape` | circle, square, triangle among 3 | adds star, heart; shelf 4 | adds rectangle; shapes on real things (round cookie, square cracker) | — |
-| `size` | big / small, two of the same thing, one at least 1.6x the other | big / small with a third different thing present | biggest / smallest of three | — |
+| `shape` | circle, square, triangle among 3 | adds star, heart; shelf 4 | adds rectangle; shelf 6, square and rectangle side by side | — |
+| `size` | big / small, two of the same thing, one at least 1.6x the other | big / small with a third different thing present | the big or the small one of three sizes (never the middle one) | — |
 | `sort` (restock) | 2 shelves by kind, 4 things | 2 shelves by color or size, 5 things | 3 shelves, 6 things | — |
 | `match` (bagging) | identical picture on the bag | outline on the bag | group on the bag (all fruit in this one) | — |
 | `coins` | customer pays 1-3 coins; she moves each into the till while it is counted | 1-5 coins | she takes the right number of coins from a pile for a price shown as coin outlines (1-5) | 6-10 |
@@ -44,9 +44,9 @@ Each skill has levels. A level is a fixed recipe, so content and tests can name 
 Rules that make the ladder true:
 
 - **Numbers.** Spoken as words, pictured as that many copies of the thing (dice patterns up to 5, rows of five above). The picture count and the spoken count must come from the same field. Each thing handed over fills one outline in the bubble and is counted aloud; the last number is said again with the noun ("…three! Three apples!"). A customer who has all they asked for cannot be given more: the extra thing floats home and the customer says the thank-you. Nothing is taken back, so she cannot overshoot into a mistake.
-- **Colors.** Only the names in the table, spelled the same in data and speech. A color order is only built from things whose picture is plainly one of those colors (data field `color`). At L1 never make red vs green the only difference between two choices.
-- **Shapes.** "circle", "square", "triangle", "star", "heart", "rectangle". Not "round", not "ball" for circle.
-- **Size.** The words are "big" and "small" every time.
+- **Colors.** Only the names in the table, spelled the same in data and speech. A color order is only built from things whose picture is plainly one of those colors (data field `color`). Never put the red and the green version of the same thing on one shelf: red against green must not be the only difference between two choices. Things that come in colours carry a `colors` list (`docs/specs/M3-3.md`); a fruit is never recoloured.
+- **Shapes.** "circle", "square", "triangle", "star", "heart", "rectangle". Not "round", not "ball" for circle. Shape orders use six plain wooden pieces, all one colour, so colour never gives the answer.
+- **Size.** The words are "big" and "small" every time, also when three sizes are shown. The bubble shows every size side by side with the wanted one in full colour.
 - **Coins.** Every coin is worth 1 and looks the same. No prices in numerals, no change.
 - **Attribute data.** `color` and `shape` live on the item in `data/items.json` and are filled only when unarguable; the colour names map to one fixed palette (`Palette`, `docs/specs/M2-4a.md`) and a test checks each picture's main colour against its name. A test rejects an attribute order built from an item without the field. Size is never an item field: a size order shows the same thing at two scales.
 
@@ -55,6 +55,8 @@ Rules that make the ladder true:
 A new child starts with `find` L1 only. A skill unlocks when the one before it in this list has been at L2 or above for one whole session:
 
 `find` → `count` → `color` → `sort` → `coins` → `size` → `shape` → `match` → `two_part`
+
+The skill before must hold L2 (or the top level the ceiling allows, when that is lower) from the start of a session to its end, and be played in it. A skill the build cannot play yet is passed over. A newly unlocked skill is asked for once in its first session; after that the newest skill gets every other turn that is not `find` and the older ones share the rest (`docs/specs/M3-8.md`).
 
 Activities arrive with their skill: restocking with `sort`, the till with `coins`, bagging with `match`. The grown-up corner has a difficulty ceiling (`low` = L1 only, `middle` = up to L3 without the stretch column, `high` = everything; default `middle`) and a "start everything unlocked" switch for a child who is clearly past the start.
 
@@ -65,7 +67,7 @@ Counted per skill, in turns. A **clean turn** is finished on the first try with 
 - Up one level after **3 clean turns in a row** on that skill, never above the ceiling, and never twice in one session for the same skill.
 - Down one level after **2 missed turns within the last 4** on that skill. The step is silent: the next turn is simply easier. Never below L1.
 - A level change takes effect on the next turn, never mid-turn.
-- Levels are saved between sessions. A session starts one notch easier than it ended for the first two turns (warm-up), then returns.
+- Levels are saved between sessions, and so are the streak and the last four turns of each skill, so a skill she meets once or twice a session still moves. A session starts one notch easier than it ended for the first two turns (warm-up), then returns.
 
 Inside a single turn, help grows and nothing is ever lost:
 
@@ -103,12 +105,13 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
 
 **Rules**
 
-1. One idea per line, at most 8 words, in the customer's voice ("Can I have…"), never the teacher's ("Find the…", "Which one is…").
+1. One idea per line, at most 8 words (a two-part order may run to 10), in the customer's voice ("Can I have…"), never the teacher's ("Find the…", "Which one is…").
 2. The same frame every time, so she learns the frame once and listens for the part that changes:
    - order: `Can I have <what>, please?`
    - after a wrong thing: `Hee hee, that's <what she gave>!` then the order again, unchanged
    - thanks: `Thank you!` and, once M4-5 lands, the thing named back: `Thank you! <What>!`
-   - counting along: `One… two… three! Three <things>!`
+   - counting along: `One… two… three! Three <things>!` (the customer counts; a counting order says the number even for one: "Can I have one apple, please?")
+   - after a wrong thing in a colour or size order, the thing is named with what makes it different: `Hee hee, that's the blue balloon!` / `Hee hee, that's the small teddy!`
    - activity invitations, spoken by the shopkeeper's helper voice: `Let's put these away.` / `Let's count the coins.` / `Let's fill the bags.`
    - open and close: `The shop is open!` / `The shop is closed. See you soon!`
    - start screen, in the helper voice: `Let's open a shop!` and, when she touches one, its name: `The bakery!`
@@ -147,6 +150,9 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the f
 | `[learning] misses_to_step_down` | 2 | missed turns within the last 4 |
 | `[session] idle_repeat_seconds` | 8 | quiet time before the request is repeated |
 | `[session] help_clear_after` | 3 | wrong tries in one turn before the other things step back (2..5) |
+| `[learning] order_skills` | "find,count,color,size,shape,two_part" | which kinds of order may be asked (grows as M3-2, M3-3, M3-7 land) |
+| `[learning] adaptive` | "on" | "off" = the fixed difficulty of `items_on_shelf` and `hint_rounds` |
+| `[learning] fixed_level` | 0 | 1..4 = every skill at that level, ladder off (for trying things out) |
 | `[session] theme` | "choose" | she picks the shop; or a theme id, or "any" |
 
 ## 7. Checks for every item that touches learning
