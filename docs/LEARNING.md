@@ -62,12 +62,12 @@ Activities arrive with their skill: restocking with `sort`, the till with `coins
 
 ## 3. Stepping up and down
 
-Counted per skill, in turns. A **clean turn** is finished on the first try with no strong hint. A **missed turn** needed two or more wrong tries.
+Counted per skill, in turns. A **clean turn** is finished on the first try with no strong hint (so: no wrong try, and the quiet-time wiggle never showed). A **missed turn** needed two or more wrong tries.
 
 - Up one level after **3 clean turns in a row** on that skill, never above the ceiling, and never twice in one session for the same skill.
 - Down one level after **2 missed turns within the last 4** on that skill. The step is silent: the next turn is simply easier. Never below L1.
 - A level change takes effect on the next turn, never mid-turn.
-- Levels are saved between sessions, and so are the streak and the last four turns of each skill, so a skill she meets once or twice a session still moves. A session starts one notch easier than it ended for the first two turns (warm-up), then returns.
+- Levels are saved between sessions, and so are the streak and the last four turns of each skill, so a skill she meets once or twice a session still moves. A session starts one notch easier than it ended for the first two turns (warm-up), then returns; those two turns are remembered but no step up or down is decided on them.
 
 Inside a single turn, help grows and nothing is ever lost:
 
