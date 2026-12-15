@@ -36,8 +36,9 @@ Each skill has levels. A level is a fixed recipe, so content and tests can name 
 | `color` | pick by color among 3, same thing in different colors (red, blue, yellow) | adds green, orange, purple; shelf 4 | color and thing both vary ("the red hat") | adds pink, brown, black, white |
 | `shape` | circle, square, triangle among 3 | adds star, heart; shelf 4 | adds rectangle; shelf 6, square and rectangle side by side | — |
 | `size` | big / small, two of the same thing, one at least 1.6x the other | big / small with a third different thing present | the big or the small one of three sizes (never the middle one) | — |
-| `sort` (restock) | 2 shelves by kind, 4 things | 2 shelves by color or size, 5 things | 3 shelves, 6 things | — |
-| `match` (bagging) | identical picture on the bag | outline on the bag | group on the bag (all fruit in this one) | — |
+| `sort` (restock) | 2 shelves by kind, 4 things | 2 shelves by color or size, 5 things | 3 shelves by kind or color, 6 things | — |
+| `match` (bagging) | identical picture on the bag; 2 bags, 4 things | outline on the bag; 3 bags, 5 things | group on the bag (all fruit in this one); 3 bags, 6 things | — |
+| `fit` (shape box) | circle, square, triangle holes; 3 pieces | 3 holes from five shapes (adds star, heart); 4 pieces | adds rectangle; the square and the rectangle hole side by side; 6 pieces | — |
 | `coins` | customer pays 1-3 coins; she moves each into the till while it is counted | 1-5 coins | she takes the right number of coins from a pile for a price shown as coin outlines (1-5) | 6-10 |
 | `two_part` | two different things, any order ("an apple and a pear") | one counted, one single ("two apples and a pear") | — | — |
 
@@ -52,13 +53,13 @@ Rules that make the ladder true:
 
 ### Unlock order
 
-A new child starts with `find` L1 only. A skill unlocks when the one before it in this list has been at L2 or above for one whole session:
+A new child starts with `find` L1 as her only kind of order. A kind of order unlocks when the one before it in this list has been at L2 or above for one whole session:
 
-`find` → `count` → `color` → `sort` → `coins` → `size` → `shape` → `match` → `two_part`
+`find` → `count` → `color` → `size` → `shape` → `two_part`
 
 The skill before must hold L2 (or the top level the ceiling allows, when that is lower) from the start of a session to its end, and be played in it. A skill the build cannot play yet is passed over. A newly unlocked skill is asked for once in its first session; after that the newest skill gets every other turn that is not `find` and the older ones share the rest (`docs/specs/M3-8.md`).
 
-Activities arrive with their skill: restocking with `sort`, the till with `coins`, bagging with `match`. The grown-up corner has a difficulty ceiling (`low` = L1 only, `middle` = up to L3 without the stretch column, `high` = everything; default `middle`) and a "start everything unlocked" switch for a child who is clearly past the start.
+The activities (restocking for `sort`, the till for `coins`, bagging for `match`, the shape box for `fit`) are not links in that chain (changed 2026-12-15, `docs/specs/M3-9.md`). Their first levels are all in the "Solid at 4" column of §1, and a session needs its change of task from the first day. They are met one at a time: one new activity per session, starting with the first session, in the order restock, coins, bagging, shape box, and never in a session that also brings a new kind of order. Their levels step up and down like any skill's; every thing put away or bagged, every piece posted and every customer's payment is one turn. A placement on a shelf, a bag or a hole is helped the same way as a hand-over, with the glow, the wiggle and the stepping back on the places instead of the things. The grown-up corner has a difficulty ceiling (`low` = L1 only, `middle` = up to L3 without the stretch column, `high` = everything; default `middle`) and a "start everything unlocked" switch for a child who is clearly past the start.
 
 ## 3. Stepping up and down
 
@@ -87,15 +88,15 @@ A session is a short shop day with a beginning and an end, about five minutes.
 | Part | What | About |
 | --- | --- | --- |
 | Open | the shop opens (shutter up), the shopkeeper waves, first customer walks in | 10 s |
-| Block 1 | 3-4 customers served (`find`, then the newest unlocked order skill) | 60-75 s |
-| Activity | one mini-activity from the unlocked ones | 45-60 s |
-| Block 2 | 3-4 customers | 60-75 s |
-| Activity | a different mini-activity if two are unlocked, else 2 more customers | 45-60 s |
-| Last customer | an easy one, so the day ends on a clean turn | 15 s |
+| Block 1 | 4 customers served (`find`, then the newest unlocked order skill) | 60 s |
+| Activity | one mini-activity: the new one if this session brings one, else the one she has not played for longest | 50 s |
+| Block 2 | 4 customers | 60 s |
+| Activity | a different mini-activity (the same again while she has met only one) | 50 s |
+| Last customers | 1 to 3, ending on a plain `find` order, so the day ends on a turn she can do | 15-45 s |
 | Close | coins counted into the jar, the sticker for today, shutter down, "see you tomorrow" | 20 s |
 
-- The plan is made of turns, not seconds. The session-length setting (3, 5 or 8 minutes; default 5) picks how many turns, using 15 s per serving turn and 50 s per activity until the game has her own average from earlier sessions.
-- A session never ends in the middle of a turn, and a slow child gets the same number of turns as a quick one. If she is far over time (more than 1.5x the setting), the plan drops its remaining middle part and goes to the last customer.
+- The plan is made of turns, not seconds. The session-length setting (3, 5 or 8 minutes; default 5) picks how many turns, using 15 s per serving turn and 50 s per activity until the game has her own average from earlier sessions (from her second session on). The exact rule, and what it gives for quick and slow children, is in `docs/specs/M3-9.md`: 3 minutes is one activity, 8 minutes about four; a serving block is never longer than 4.
+- A session never ends in the middle of a turn, and a slow child gets the same number of turns as a quick one. If she is far over time (more than 1.5x the setting, counting only time when the game is not in its attract pause), the plan drops everything that is left and goes to one last customer.
 - No more than 4 turns of the same kind in a row. A new skill appears at most once per session, in block 1, when she is freshest.
 - The closing screen offers one big "again" target and nothing else. Stopping is always fine: there is no streak, no daily reward, nothing that is lost by not playing.
 
@@ -112,7 +113,8 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
    - thanks: `Thank you!` and, once M4-5 lands, the thing named back: `Thank you! <What>!`
    - counting along: `One… two… three! Three <things>!` (the customer counts; a counting order says the number even for one: "Can I have one apple, please?")
    - after a wrong thing in a colour or size order, the thing is named with what makes it different: `Hee hee, that's the blue balloon!` / `Hee hee, that's the small teddy!`
-   - activity invitations, spoken by the shopkeeper's helper voice: `Let's put these away.` / `Let's count the coins.` / `Let's fill the bags.`
+   - activity invitations, spoken by the shopkeeper's helper voice: `Let's put these away.` / `Let's count the coins.` / `Let's fill the bags.` / `Let's fit the shapes.`; and when a job with no customer is finished: `All put away!` / `They all fit!`
+   - paying: `Here are my coins!`, or with a pile `Can I pay three coins, please?`; counted like any counting order: `One… two… three! Three coins!`
    - open and close: `The shop is open!` / `The shop is closed. See you soon!`
    - start screen, in the helper voice: `Let's open a shop!` and, when she touches one, its name: `The bakery!`
 3. `<what>` is built the same way everywhere: article or number word, then size, then color, then the thing: "an apple", "three apples", "the big red ball", "an apple and a pear". Mass nouns take "some": "some bread".
@@ -142,7 +144,10 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the f
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `[session] session_minutes` | 5 | 3, 5 or 8; replaces `rounds_per_session` as the main length control once M3-9 lands (the old key stays as an override for tests and tuning) |
+| `[session] session_minutes` | 5 | 3, 5 or 8; replaces `rounds_per_session` as the main length control once M3-9 lands (0 = the old key decides, for tests and tuning) |
+| `[session] activities` | "restock,coins,bagging,shapes" | which activities may be played, in the order they are first met (grows as M3-4, M3-5, M3-6, M3-12 land) |
+| `[session] serve_seconds`, `activity_seconds` | 15, 50 | what the plan counts for one customer and one activity before it has measured her |
+| `[session] adapt_pace` | "on" | "off" = always plan with those two numbers |
 | `[learning] difficulty_ceiling` | "middle" | "low" (L1 only), "middle" (to L3, no stretch), "high" (with stretch) |
 | `[learning] start_unlocked` | "off" | "on" skips the unlock order |
 | `[voice] voice_speed` | 0.9 | device speech rate |
@@ -161,4 +166,5 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the f
 - The easiest level of a new skill can be finished by a child who only watches the hint.
 - Three wrong tries always end with only the right thing left to pick.
 - No line breaks rule 5. No turn waits for reading.
-- A full session at the default length, played by the bot at a child's pace (one action every 3-4 seconds), ends between 4 and 6.5 minutes.
+- From her second session on (once the game has her pace), a full session at the default length, played by the bot at a child's pace (it listens to each line, then acts after 3-4 seconds), ends between 4 and 6.5 minutes. The first session is planned blind and may be shorter.
+- In an activity the tags on the places (shelves, bags, holes) are pictures, each place is at least `hit_box_size` wide, and covering the tags must make the job impossible to work out: the tags, not the layout, carry the rule.

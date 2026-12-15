@@ -168,7 +168,8 @@ func is_closing() -> bool
 - `ShopModel` becomes `ServeActivity` behind this interface; its tests move with it unchanged in meaning.
 - `Zones` grows from "shelf slots and one customer strip" to named source slots and named destination rects per activity layout. `Select` changes one signal: `item_released(source: int, dest: int)` with `dest == -1` for "nowhere". Today's behavior is the layout with one destination.
 - Destinations obey `hit_box_size` and edge margins exactly like sources.
-- The session plan is data (`data/sessions.json` later, a constant list in M2-3), so M3-9 can fit plans to minutes without code.
+- The session plan is a list of entries (a constant list in M2-3). M3-9 computes it from the minutes setting and her measured pace (`SessionPlanner`, `docs/specs/M3-9.md`); there is no `data/sessions.json`.
+- The other activities (specs of 2026-12-15): `docs/specs/M3-4.md` lays their frame on this interface: `ActivityLayout` (where an activity's things and places are), `slot_centers()`, `host()`, `manners()` (quieter turns), `coins()`, a hint that can sit on a place (`"on": "dest"`), and `BinsActivity`, one set of rules for "one thing at a time into the right place" that restock (M3-4), bagging (M3-6) and the shape box (M3-12) share. Coins in the till (M3-5) is a counting `Turn` with the till as its one place.
 - A turn never ends on a timer. Idle help (M2-6) is a rule object like `Attract`: quiet → repeat the prompt → wiggle the hint.
 
 ### 2.5 A view that can be swapped (M1-1 proves it, M1-4 applies it)
