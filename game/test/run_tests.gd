@@ -47,6 +47,9 @@ const PromptCls := preload("res://scripts/prompt.gd")
 const BubbleLayoutCls := preload("res://scripts/bubble_layout.gd")
 const OrderBubbleCls := preload("res://scripts/order_bubble.gd")
 
+# M0-8 input hub.
+const InputHubCls := preload("res://input/input_hub.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -124,6 +127,18 @@ func _initialize() -> void:
 	await _test_shop_bubble_and_tap_to_repeat()
 	await _test_shop_bubble_follows_the_next_order()
 	await _test_bubble_fixtures()
+
+	print("\n== M0-8 input hub ==")
+	_test_hub_drain_and_last()
+	_test_hub_pressed_edge()
+	await _test_hub_ensure_and_shutdown()
+	await _test_title_starts_through_hub()
+	await _test_title_exit_corner_does_not_start()
+	await _test_closing_replays_through_hub()
+	await _test_title_ignores_carried_press()
+	await _test_shop_ignores_carried_press()
+	_test_no_input_events_above_input()
+	await _test_recording_spans_scenes()   # last: it changes the real scene
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -595,6 +610,7 @@ func _test_scenes_instantiate() -> void:
 			"%s built its view on _ready (%d children)" % [entry["path"], inst.get_child_count()])
 		get_root().remove_child(inst)
 		inst.free()
+	InputHubCls.shutdown()
 
 
 # ============================ M0-3: customers talk ============================
@@ -1135,6 +1151,7 @@ func _drop_fixture(node: Node) -> void:
 	if node != null:
 		get_root().remove_child(node)
 		node.free()
+	InputHubCls.shutdown()
 
 
 func _test_fixtures_instantiate() -> void:
@@ -1540,4 +1557,246 @@ func _test_bubble_fixtures() -> void:
 	_check(is_equal_approx(wide._customer.position.x, b.position.x), "shop_bubble_wide: the customer stands under it")
 	_drop_fixture(wide)
 	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
+
+
+# ============================ M0-8: one input hub ============================
+
+## A provider that hands over one sample per frame, like a real finger does.
+## drain() loops poll() until null, so each drain gets exactly one sample.
+class StepProvider extends InputProvider:
+	var samples: Array = []
+	var _i := 0
+	var _gave := false
+
+	func start() -> void:
+		_i = 0
+		_gave = false
+
+	func poll() -> InputProvider.Pointer:
+		if _gave or _i >= samples.size():
+			_gave = false
+			return null
+		_gave = true
+		_i += 1
+		return samples[_i - 1]
+
+
+func _pt(x: float, y: float, down: bool, t: float = 0.0) -> InputProvider.Pointer:
+	return InputProviderCls.Pointer.new(t, x, y, down, true)
+
+
+func _replay_of(points: Array) -> ReplayProvider:
+	var lines := PackedStringArray()
+	for p in points:
+		lines.append(JSON.stringify(InputProviderCls.pointer_to_dict(p)))
+	var rp := ReplayProviderCls.new()
+	rp.load_lines(lines)
+	return rp
+
+
+func _test_hub_drain_and_last() -> void:
+	print("\n[hub: drain returns every sample in order, then nothing]")
+	var rp := ReplayProviderCls.new()
+	rp.load_file(FIXTURE_3PT)
+	var hub = InputHubCls.install(self, rp)
+	var got: Array = hub.drain()
+	_check(got.size() == 3, "the first drain holds all three replayed samples (got %d)" % got.size())
+	if got.size() == 3:
+		_check(is_equal_approx(got[0].x, 0.1) and is_equal_approx(got[1].x, 0.5) and is_equal_approx(got[2].x, 0.9), "oldest first")
+	_check(hub.drain().is_empty(), "a second drain is empty")
+	_check(is_equal_approx(hub.last().x, 0.9) and is_equal_approx(hub.last().y, 0.8) and hub.last().down, "last() is the final sample")
+	InputHubCls.shutdown()
+	var fresh = InputHubCls.install(self, ReplayProviderCls.new())
+	var d = fresh.last()
+	_check(d != null and d.x == 0.0 and d.y == 0.0 and not d.down and d.present, "before any sample last() is (0,0), up, present")
+	InputHubCls.shutdown()
+
+
+func _test_hub_pressed_edge() -> void:
+	print("\n[hub: pressed_this_frame is an up-to-down edge in the last drain]")
+	var sp := StepProvider.new()
+	sp.samples = [_pt(0.5, 0.5, false), _pt(0.5, 0.5, true), _pt(0.5, 0.5, true), _pt(0.6, 0.5, true)]
+	var hub = InputHubCls.install(self, sp)
+	hub.drain()
+	_check(not hub.pressed_this_frame(), "an up sample is not a press")
+	hub.drain()
+	_check(hub.pressed_this_frame(), "up then down is a press")
+	hub.drain()
+	_check(not hub.pressed_this_frame(), "a down continuing a hold is not a press")
+	hub.drain()
+	_check(not hub.pressed_this_frame(), "moving while held is not a press")
+	hub.drain()
+	_check(not hub.pressed_this_frame(), "an empty drain is not a press")
+	var rp := _replay_of([_pt(0.2, 0.2, false), _pt(0.2, 0.2, true)])
+	hub = InputHubCls.install(self, rp)
+	hub.drain()
+	_check(hub.pressed_this_frame(), "an edge inside one drain of several samples counts")
+	InputHubCls.shutdown()
+
+
+func _test_hub_ensure_and_shutdown() -> void:
+	print("\n[hub: one node under the root, made again after shutdown]")
+	InputHubCls.shutdown()
+	var a = InputHubCls.ensure(self)
+	var b = InputHubCls.ensure(self)
+	_check(a == b, "ensure twice in one frame gives the same hub")
+	await process_frame   # the hub joins the root at the end of the frame
+	_check(InputHubCls.ensure(self) == a, "ensure on a later frame still gives the same hub")
+	_check(a.get_parent() == get_root() and a.name == "InputHub", "the hub is a child of the root named InputHub")
+	_check(a.provider() is TouchProvider, "with no flags the hub listens to touch")
+	var c = InputHubCls.install(self, ReplayProviderCls.new())
+	_check(c == a and c.provider() is ReplayProvider, "install replaces the provider on the same hub")
+	InputHubCls.shutdown()
+	_check(not is_instance_valid(a), "shutdown frees the hub")
+	var d = InputHubCls.ensure(self)
+	await process_frame
+	_check(is_instance_valid(d) and d.get_parent() == get_root(), "after shutdown ensure makes a new hub under the root")
+	InputHubCls.shutdown()
+	InputHubCls.ensure(self)
+	InputHubCls.shutdown()   # shut down before it joined the tree: its deferred join is dropped
+	await process_frame
+	_check(get_root().get_node_or_null("InputHub") == null, "a hub shut down before it joined leaves nothing behind")
+
+
+func _hub_scene(path: String, provider: InputProvider) -> Node:
+	var node = load(path).instantiate()
+	node._no_scene_change = true
+	if provider != null:
+		node.set_provider_override(provider)
+	get_root().add_child(node)
+	return node
+
+
+func _drop_scene(node: Node) -> void:
+	if node != null and is_instance_valid(node):
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.free()
+	InputHubCls.shutdown()
+
+
+func _test_title_starts_through_hub() -> void:
+	print("\n[title: a fresh press starts the shop, read through the hub]")
+	var title := _hub_scene("res://scenes/title.tscn", _replay_of([_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]))
+	await process_frame
+	await process_frame
+	_check(title.requested_scene == "res://scenes/shop.tscn", "after two frames the title asked for the shop (got '%s')" % title.requested_scene)
+	_drop_scene(title)
+
+
+func _test_title_exit_corner_does_not_start() -> void:
+	print("\n[title: a press held in the grown-up corner does not start]")
+	var title := _hub_scene("res://scenes/title.tscn", _replay_of([_pt(0.95, 0.04, false), _pt(0.95, 0.04, true), _pt(0.95, 0.04, true)]))
+	for i in 4:
+		await process_frame
+	_check(title.requested_scene == "", "a press in the exit corner leaves the title where it is")
+	_drop_scene(title)
+
+
+func _test_closing_replays_through_hub() -> void:
+	print("\n[closing: a fresh press goes back to the title]")
+	var closing := _hub_scene("res://scenes/closing.tscn", _replay_of([_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]))
+	await process_frame
+	await process_frame
+	_check(closing.requested_scene == "res://scenes/title.tscn", "after two frames closing asked for the title (got '%s')" % closing.requested_scene)
+	_drop_scene(closing)
+
+
+func _test_title_ignores_carried_press() -> void:
+	print("\n[title: a finger still down from the last scene does not start the game]")
+	var sp := StepProvider.new()
+	sp.samples = [_pt(0.5, 0.6, true), _pt(0.5, 0.6, true), _pt(0.5, 0.6, true), _pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]
+	InputHubCls.install(self, sp)   # the live hub, as if it came from the closing screen
+	var title := _hub_scene("res://scenes/title.tscn", null)
+	var started_after := -1   # how many samples had been handed over when the title started
+	for i in 10:
+		await process_frame
+		if title.requested_scene != "" and started_after < 0:
+			started_after = sp._i
+	_check(started_after != 1 and started_after != 2 and started_after != 3, "the carried press, its hold and the lift do not start the game")
+	_check(started_after == sp.samples.size() and title.requested_scene == "res://scenes/shop.tscn",
+		"a new press after the lift starts the game (started after sample %d of %d)" % [started_after, sp.samples.size()])
+	_drop_scene(title)
+
+
+func _test_shop_ignores_carried_press() -> void:
+	print("\n[shop: the start tap still down from the title grabs nothing]")
+	var sp := StepProvider.new()
+	sp.samples = [_pt(0.5, 0.64, false), _pt(0.5, 0.64, true)]
+	var hub = InputHubCls.install(self, sp)
+	hub.drain()
+	hub.drain()   # the hub now holds a finger that is down
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_model_seed(SEED)
+	get_root().add_child(shop)
+	await process_frame
+	# The finger slides over an item while still down: nothing is picked up.
+	var item_pos: Vector2 = shop._zones.slot_center(shop.model().order_slot())
+	sp.samples = [_pt(item_pos.x, item_pos.y, true), _pt(item_pos.x, item_pos.y, true)]
+	sp.start()
+	await process_frame
+	await process_frame
+	_check(shop._select.held_slot() == -1, "a press that began on the title does not pick anything up")
+	sp.samples = [_pt(item_pos.x, item_pos.y, false), _pt(item_pos.x, item_pos.y, true)]
+	sp.start()
+	await process_frame
+	await process_frame
+	_check(shop._select.held_slot() == shop.model().order_slot(), "after a lift a new press picks the item up")
+	_drop_scene(shop)
+	await create_timer(0.25).timeout
+
+
+func _test_no_input_events_above_input() -> void:
+	print("\n[source: no InputEvent handling above game/input/]")
+	var files: Array = []
+	_collect_gd("res://scripts", files)
+	_collect_gd("res://scenes", files)
+	var bad: Array = []
+	for path in files:
+		if path == "res://scenes/main.gd":
+			continue   # the Phase 1 demo
+		var text := FileAccess.get_file_as_string(path)
+		if text.contains("InputEvent") or text.contains("_unhandled_input") or text.contains("func _input"):
+			bad.append(path)
+	_check(files.size() > 10, "read %d scripts under scripts/ and scenes/" % files.size())
+	_check(bad.is_empty(), "no script outside game/input/ handles InputEvent (found: %s)" % ", ".join(bad))
+
+
+func _collect_gd(dir_path: String, out: Array) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.ends_with(".gd"):
+			out.append(dir_path.path_join(f))
+	for sub in d.get_directories():
+		_collect_gd(dir_path.path_join(sub), out)
+
+
+func _test_recording_spans_scenes() -> void:
+	print("\n[hub: one recording covers the title and the shop]")
+	var path := "user://test_hub_span.jsonl"
+	var sp := StepProvider.new()
+	sp.samples = [_pt(0.5, 0.6, false, 0.0), _pt(0.5, 0.6, true, 0.1),
+		_pt(0.5, 0.6, true, 0.2), _pt(0.5, 0.6, false, 0.3), _pt(0.4, 0.5, false, 0.4)]
+	InputHubCls.install(self, RecorderCls.new(sp, path))
+	var title = load("res://scenes/title.tscn").instantiate()   # real scene change this time
+	get_root().add_child(title)
+	current_scene = title
+	var asked := [""]   # filled as the title leaves the tree (a lambda cannot assign a local)
+	title.tree_exiting.connect(func() -> void: asked[0] = title.requested_scene)
+	for i in 4:
+		await process_frame
+	_check(asked[0] == "res://scenes/shop.tscn", "the title started the shop (got '%s')" % asked[0])
+	for i in 4:
+		await process_frame
+	var scene := current_scene
+	var on_shop: bool = scene != null and scene.get_script() != null and (scene.get_script() as Script).resource_path == "res://scripts/shop.gd"
+	_check(on_shop, "the real scene is now the shop")
+	InputHubCls.shutdown()
+	var rp := ReplayProviderCls.new()
+	var n := rp.load_file(path)
+	_check(n == sp.samples.size(), "the recording holds every replayed sample from both scenes (%d of %d)" % [n, sp.samples.size()])
+	unload_current_scene()
 	await create_timer(0.25).timeout

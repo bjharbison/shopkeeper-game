@@ -31,6 +31,7 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     touch_provider.gd # finger / mouse -> normalized Pointer (first finger wins)
     replay_provider.gd# deterministic playback of a recorded JSONL file
     recorder.gd       # wraps any provider, writes Pointers to user:// as JSONL
+    input_hub.gd      # InputHub: the only InputEvent reader; owns the provider for the whole session
   scripts/            # the game
     game_config.gd    # typed reader for config.cfg (one place, no magic numbers)
     zones.gd          # shelf slots / counter / customer zone as 0..1 rects
@@ -270,8 +271,13 @@ Phase 3). The suite covers:
 
 ## Swap input providers
 
-The game reads its provider from the `shopkeeper/input/provider` project setting
-(`touch` by default). Override on the command line (after a `--` separator):
+One `InputHub` node (`game/input/input_hub.gd`, a child of the tree root) owns
+the provider for the whole session: title, shop and closing all read it, so a
+replay or a recording runs from the title to closing time. It is the only code
+that receives `InputEvent`; a key press does nothing (mouse still works through
+touch emulation). The hub reads its provider from the `shopkeeper/input/provider`
+project setting (`touch` by default). Override on the command line (after a `--`
+separator):
 
 ```sh
 godot --path game                                             # touch / mouse (default)

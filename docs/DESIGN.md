@@ -44,6 +44,13 @@ future attract loop). Three providers, swapped by a project setting or a
 `Recorder` wraps any provider and writes each `Pointer` as one JSONL line to
 local `user://` storage.
 
+`InputHub` (`game/input/input_hub.gd`) is the one node that receives
+`InputEvent` and holds the active provider. It is a child of the tree root, so
+it outlives scene changes: title, shop and closing each call `drain()` once a
+frame and read `last()` and `pressed_this_frame()`. A replay, a recording or the
+bot therefore covers a whole session. Title and closing act only on a fresh
+press; a finger still down from the previous screen does nothing until it lifts.
+
 ## Technology
 
 Engine is Godot 4 with GDScript for the game. Python is reserved for the asset

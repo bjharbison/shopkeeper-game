@@ -15,17 +15,15 @@ extends Node2D
 ## Assets are fetched BY SLUG through AssetLibrary, so Phase 3's real art/voice
 ## is a drop-in (see docs/DESIGN.md "Asset naming contract").
 ##
-## Provider selection mirrors Phase 1: CLI `--provider=touch|replay` (+ `--replay=`),
-## plus `--record[=res://..|user://..]` to capture a tuning session. Default is
-## touch. Tests inject a provider/config/seed directly before the node enters the
-## tree.
+## Input comes from the InputHub (game/input/input_hub.gd), which owns the
+## provider and its CLI flags and outlives scene changes. Tests inject a
+## provider/config/seed directly before the node enters the tree.
 
 const DESIGN := Vector2(1920, 1080)
 const CLOSING_SCENE := "res://scenes/closing.tscn"
 const ITEM_TEX_SIZE := 256.0
 const ITEM_DISPLAY_PX := 180.0
 const CUSTOMER_COUNT := 5
-const DEFAULT_RECORD_PATH := "user://tuning_session.jsonl"
 
 # The order bubble (docs/specs/M0-4.md), in design pixels.
 const BUBBLE_SIZE := Vector2(440, 300)
@@ -46,10 +44,9 @@ var _config: GameConfig
 var _zones: Zones
 var _model: ShopModel
 var _select: Select
-var _provider: InputProvider
-var _provider_kind := "touch"
-var _replay_path := ""
-var _record_path := ""
+var _hub: InputHub
+## A finger still down from the previous scene is ignored until it lifts.
+var _ignore_until_up := false
 
 var _attract: Attract
 var _corner: CornerHold
@@ -122,10 +119,14 @@ func _ready() -> void:
 	_build_view()
 	_present_customer()
 
-	_provider = _provider_override if _provider_override != null else _make_provider()
-	if _provider != null:
-		_provider.start()
-	get_viewport().size_changed.connect(_on_viewport_resized)
+	if _provider_override != null:
+		_hub = InputHub.install(get_tree(), _provider_override)
+	else:
+		# The live hub carries over from the title: drop what it gathered there,
+		# and a finger still down from the start tap must lift before it plays.
+		_hub = InputHub.ensure(get_tree())
+		_hub.drain()
+		_ignore_until_up = _hub.last().down
 	if not _fixture_state.is_empty():
 		apply_fixture(_fixture_state)
 
@@ -179,65 +180,6 @@ func apply_fixture(state: Dictionary) -> void:
 		_bubble.hold_at_peak()
 
 
-# ---------------------------------------------------------------- provider setup
-func _make_provider() -> InputProvider:
-	_provider_kind = str(ProjectSettings.get_setting("shopkeeper/input/provider", "touch"))
-	var want_record := false
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--provider="):
-			_provider_kind = arg.get_slice("=", 1)
-		elif arg.begins_with("--replay="):
-			_replay_path = arg.get_slice("=", 1)
-		elif arg == "--record":
-			want_record = true
-		elif arg.begins_with("--record="):
-			want_record = true
-			_record_path = arg.get_slice("=", 1)
-
-	var base: InputProvider
-	if _provider_kind == "replay" and not _replay_path.is_empty():
-		base = ReplayProvider.new(_replay_path, true)
-	else:
-		base = TouchProvider.new(Vector2(get_viewport().size))
-
-	# Opt-in recording: wrap the chosen provider in a Recorder (writes JSONL to
-	# user:// for later --provider=replay tuning). Never on by default (privacy).
-	if want_record:
-		if _record_path.is_empty():
-			_record_path = DEFAULT_RECORD_PATH
-		print("Shopkeeper: recording this session to %s" % _record_path)
-		return Recorder.new(base, _record_path)
-	return base
-
-
-func _input(event: InputEvent) -> void:
-	# The touch provider may be wrapped in a Recorder; reach through to it.
-	var tp := _touch_provider()
-	if tp != null:
-		tp.feed_event(event)
-
-
-func _touch_provider() -> TouchProvider:
-	if _provider is TouchProvider:
-		return _provider as TouchProvider
-	if _provider is Recorder and (_provider as Recorder).inner() is TouchProvider:
-		return (_provider as Recorder).inner() as TouchProvider
-	return null
-
-
-func _on_viewport_resized() -> void:
-	var tp := _touch_provider()
-	if tp != null:
-		tp.set_viewport_size(Vector2(get_viewport().size))
-
-
-func _exit_tree() -> void:
-	# Flush a Recorder's file (and let any provider release resources) when the
-	# scene changes or the game quits.
-	if _provider != null:
-		_provider.stop()
-
-
 # ---------------------------------------------------------------- per-frame pump
 func _process(delta: float) -> void:
 	_pump_provider(delta)
@@ -246,25 +188,24 @@ func _process(delta: float) -> void:
 
 
 func _pump_provider(delta: float) -> void:
-	if _provider != null:
-		var p: InputProvider.Pointer = _provider.poll()
-		var latest: InputProvider.Pointer = null
-		while p != null:
-			latest = p
-			if not p.present:
-				_attract.notice_absent()           # camera: room empty → attract now
-			else:
-				var resumed := _attract.notice_activity()
-				# Feed the gesture machine only during live play: not while the
-				# success celebration runs, not while attracting, and not on the
-				# single sample that just woke us from attract.
-				if not _busy and not _attract.is_attracting() and not resumed:
-					_select.feed(p)
-			p = _provider.poll()
-		if latest != null:
-			_last_x = latest.x
-			_last_y = latest.y
-			_last_down = latest.down
+	for p: InputProvider.Pointer in _hub.drain():
+		if _ignore_until_up:
+			if p.down:
+				continue
+			_ignore_until_up = false
+		if not p.present:
+			_attract.notice_absent()           # camera: room empty → attract now
+		else:
+			var resumed := _attract.notice_activity()
+			# Feed the gesture machine only during live play: not while the
+			# success celebration runs, not while attracting, and not on the
+			# single sample that just woke us from attract.
+			if not _busy and not _attract.is_attracting() and not resumed:
+				_select.feed(p)
+	var last := _hub.last()
+	_last_x = last.x
+	_last_y = last.y
+	_last_down = last.down
 
 	# Parent-exit gesture: a sustained hold in the dead top-right corner. Checked
 	# every frame off the last known pointer so a still finger still accumulates.

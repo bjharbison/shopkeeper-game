@@ -68,7 +68,7 @@ These are the debts the next items pay. None is visible to a child yet.
 
 | # | What | Rule | Paid by |
 | --- | --- | --- | --- |
-| D1 | `title.gd` and `closing.gd` read `InputEvent` directly; `shop.gd._input` forwards raw events and parses the provider CLI args | boundary 3 | M0-8 (InputHub) |
+| D1 | `title.gd` and `closing.gd` read `InputEvent` directly; `shop.gd._input` forwards raw events and parses the provider CLI args | boundary 3 | fixed 2026-12-14, M0-8 (`InputHub`) |
 | D2 | The order is a text label (`"fish" please!`); customers speak since M0-3 | boundary 2 | M0-4 |
 | D3 | `ITEM_POOL` is a constant in `shop_model.gd`; `CUSTOMER_COUNT` and the choice of customer live in the view | boundary 6, design §3.4 | M2-2 |
 | D4 | The closing screen is three sentences of text with no spoken line or picture | boundary 2 | M2-4 / M3-10 (closing gets a spoken line and stickers) |

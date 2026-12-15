@@ -20,10 +20,11 @@ const TARGET_RADIUS := 190.0
 var _started := false
 var _corner: CornerHold
 
-# Latest pointer, for the sustained corner-hold exit.
-var _last_x := 0.0
-var _last_y := 0.0
-var _last_down := false
+var _hub: InputHub
+var _provider_override: InputProvider = null
+## Tests: the scene that would have been opened, and a flag to skip the real change.
+var requested_scene := ""
+var _no_scene_change := false
 
 
 func _ready() -> void:
@@ -47,11 +48,29 @@ func _ready() -> void:
 	var cfg := GameConfig.new().load_from("res://config.cfg")
 	_corner = CornerHold.new(cfg.parent_exit_hold_seconds)
 
+	# All input arrives through the hub (CLAUDE.md boundary 3). A test override
+	# installs a fresh provider; otherwise the live hub carries over from the
+	# previous scene, and whatever it gathered there is dropped so a press that
+	# began on that scene cannot act here.
+	if _provider_override != null:
+		_hub = InputHub.install(get_tree(), _provider_override)
+	else:
+		_hub = InputHub.ensure(get_tree())
+		_hub.drain()
+
 
 func _process(delta: float) -> void:
 	queue_redraw()   # keep the target pulsing
-	if _corner != null and _corner.update(_last_x, _last_y, _last_down, delta):
+	_hub.drain()
+	var p := _hub.last()
+	if _corner != null and _corner.update(p.x, p.y, p.down, delta):
 		get_tree().quit()
+		return
+	# Only a fresh up→down edge acts, and a press in the parent-exit corner must
+	# not also start the game: let the hold resolve.
+	if _hub.pressed_this_frame() and not _started and not _in_exit_corner(p.x, p.y):
+		_started = true
+		_go(SHOP_SCENE)
 
 
 func _draw() -> void:
@@ -72,39 +91,15 @@ func _draw() -> void:
 	draw_colored_polygon(tri, Color(1, 1, 1, 0.98))
 
 
-func _input(event: InputEvent) -> void:
-	_track_pointer(event)
+## Tests: use this provider instead of the live one (call before add_child).
+func set_provider_override(p: InputProvider) -> void:
+	_provider_override = p
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var go := false
-	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		go = true
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
-		go = true
-	elif event is InputEventKey and (event as InputEventKey).pressed:
-		go = true
-	# A press in the parent-exit corner must NOT also start the game — let the hold
-	# resolve. (A quick tap there still falls through to start, which is fine.)
-	if go and not _started and not _in_exit_corner(_last_x, _last_y):
-		_started = true
-		get_tree().change_scene_to_file(SHOP_SCENE)
-
-
-func _track_pointer(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		var te := event as InputEventScreenTouch
-		_set_last(te.position, te.pressed)
-	elif event is InputEventScreenDrag:
-		_set_last((event as InputEventScreenDrag).position, true)
-
-
-func _set_last(pos: Vector2, down: bool) -> void:
-	var vp := Vector2(get_viewport().size)
-	if vp.x > 0 and vp.y > 0:
-		_last_x = clampf(pos.x / vp.x, 0.0, 1.0)
-		_last_y = clampf(pos.y / vp.y, 0.0, 1.0)
-	_last_down = down
+func _go(scene: String) -> void:
+	requested_scene = scene
+	if not _no_scene_change:
+		get_tree().change_scene_to_file(scene)
 
 
 func _in_exit_corner(x: float, y: float) -> bool:
