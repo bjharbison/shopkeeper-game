@@ -169,3 +169,23 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`, pictures in `docs/screenshots/art-bakeoff/`). Runs do not wait.
 - **Progress:** 9 of 48 backlog items done (M3-1 became two).
 - **Next:** Build run takes M0-8, the input hub. Tomorrow's Design run takes M3-1b (specs for the activities and the session mix), or M1-3 if Brian has chosen a style.
+
+## 2026-12-14 — Build run
+
+- **Item:** M0-8, one input hub. On `main` (c290d69). Suite went from 325 to 356 assertions, green.
+- **Start state:** `main` green (325), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **What changed for the child:** nothing she can see. One thing she can feel: the finger that taps start on the title no longer counts as a grab in the shop until it lifts (before, each screen had its own touch reader, so it was invisible; with one shared reader it would have picked up whatever was under it). A key press no longer starts the game; a tap or a click still does.
+- **How it is built:** `game/input/input_hub.gd` (`InputHub`) is now the only code that receives `InputEvent`. It owns the provider and the `--provider` / `--replay` / `--record` flags, sits under the tree root and outlives scene changes. Title, shop and closing call `drain()` once a frame; title and closing start on `pressed_this_frame()`, a fresh up-to-down edge. A recording now runs from the title to closing time (checked live: a replay through `--record` was written in full and flushed on quit). A source test fails if any script outside `game/input/` (except the Phase 1 demo `scenes/main.gd`) mentions `InputEvent`.
+- **Calls made and why** (all in `docs/specs/M0-8.md`, "Corrections"):
+  - The "drain once on `_ready`" rule applies only on the live path. With a test override the provider is fresh, and draining a whole replay before the first frame would have made the spec's own tests 4 and 6 impossible.
+  - The shop ignores a finger carried over from the title until it lifts (see above). Tested.
+  - The hub joins the root at the end of the frame: `ensure` is called from a scene's `_ready`, when the root can still be busy adding children and a direct `add_child` fails.
+  - Debt D1 in `docs/ARCHITECTURE.md` marked fixed. README and `docs/DESIGN.md` name the hub.
+- **Checked:** `title`, `shop_order` and `closing` at 1920x1080 are byte-identical before and after the item. Launch under xvfb with `--provider=replay --replay=res://test/fixtures/replay_3pt.jsonl`: no errors beyond the cloud's missing speech and sound devices.
+- **Not checked, cannot be in the cloud:** a real finger on a real tablet across a scene change.
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6, now unblocked except for M0-9 not being required by it: it needs M0-4, M0-5, M0-8, all done).
+- **Screenshot:** `title` at 1920x1080, fresh from `main` (unchanged by this item, as the spec asks).
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
+- **Progress:** 10 of 48 backlog items done.
+- **Next:** Tomorrow's Design run takes M3-1b (specs for the activities and the session mix), or M1-3 if Brian has chosen a style. Next Build run takes M0-9 (screen fit), then M0-6 (the bot).
