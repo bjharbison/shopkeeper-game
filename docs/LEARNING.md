@@ -37,7 +37,7 @@ Each skill has levels. A level is a fixed recipe, so content and tests can name 
 | `shape` | circle, square, triangle among 3 | adds star, heart; shelf 4 | adds rectangle; shelf 6, square and rectangle side by side | — |
 | `size` | big / small, two of the same thing, one at least 1.6x the other | big / small with a third different thing present | the big or the small one of three sizes (never the middle one) | — |
 | `sort` (restock) | 2 shelves by kind, 4 things | 2 shelves by color or size, 5 things | 3 shelves by kind or color, 6 things | — |
-| `match` (bagging) | identical picture on the bag; 2 bags, 4 things | outline on the bag; 3 bags, 5 things | group on the bag (all fruit in this one); 3 bags, 6 things | — |
+| `match` (bagging) | identical picture on the bag; 2 bags, 4 things | outline on the bag; 3 bags, 5 things | group on the bag (all fruit in this one); 2 bags, 6 things | — |
 | `fit` (shape box) | circle, square, triangle holes; 3 pieces | 3 holes from five shapes (adds star, heart); 4 pieces | adds rectangle; the square and the rectangle hole side by side; 6 pieces | — |
 | `coins` | customer pays 1-3 coins; she moves each into the till while it is counted | 1-5 coins | she takes the right number of coins from a pile for a price shown as coin outlines (1-5) | 6-10 |
 | `two_part` | two different things, any order ("an apple and a pear") | one counted, one single ("two apples and a pear") | — | — |
@@ -114,7 +114,7 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
    - counting along: `One… two… three! Three <things>!` (the customer counts; a counting order says the number even for one: "Can I have one apple, please?")
    - after a wrong thing in a colour or size order, the thing is named with what makes it different: `Hee hee, that's the blue balloon!` / `Hee hee, that's the small teddy!`
    - activity invitations, spoken by the shopkeeper's helper voice: `Let's put these away.` / `Let's count the coins.` / `Let's fill the bags.` / `Let's fit the shapes.`; and when a job with no customer is finished: `All put away!` / `They all fit!`
-   - paying: `Here are my coins!`, or with a pile `Can I pay three coins, please?`; counted like any counting order: `One… two… three! Three coins!`
+   - paying: `Here you are!`, or with a pile `Can I pay three coins, please?`; counted like any counting order: `One… two… three! Three coins!`
    - open and close: `The shop is open!` / `The shop is closed. See you soon!`
    - start screen, in the helper voice: `Let's open a shop!` and, when she touches one, its name: `The bakery!`
 3. `<what>` is built the same way everywhere: article or number word, then size, then color, then the thing: "an apple", "three apples", "the big red ball", "an apple and a pear". Mass nouns take "some": "some bread".

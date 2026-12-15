@@ -39,15 +39,16 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 ## M3 — Learning
 
 - [x] M3-1a [F] (M3-1 split on 2026-12-14, first half) Specs for the orders and the ladder: M3-2, M3-3, M3-7, M3-8. (2026-12-14, fb07766)
-- [ ] M3-1b [F] (second half) Specs for the activities and the session: M3-4, M3-5, M3-6, M3-9, on the `Turn` / `"more"` / `skills.json` pieces of `docs/specs/M3-2.md` and the `ACTIVITY_OF` names in `docs/specs/M3-8.md`.
+- [x] M3-1b [F] (second half) Specs for the activities and the session: M3-4, M3-5, M3-6, M3-9, on the `Turn` / `"more"` / `skills.json` pieces of `docs/specs/M3-2.md` and the `ACTIVITY_OF` names in `docs/specs/M3-8.md`. Also M3-12, found on the way. (2026-12-15, d0fc1c2)
 - [ ] M3-2 [O] Counting orders: "three bananas"; items counted aloud as they are handed over; the bubble shows the count as pictures. Spec: `docs/specs/M3-2.md`. Needs M2-3, M2-4a, M2-5, M2-6, M0-6.
 - [ ] M3-3 [O] Attribute orders: color, shape, big/small ("the big blue ball"). Spec: `docs/specs/M3-3.md`. Needs M3-2, M2-4a.
-- [ ] M3-4 [O] Activity: restock by sorting (put each thing on its matching shelf).
-- [ ] M3-5 [O] Activity: coins in the till (the customer pays 1-5 coins worth 1; count them in).
-- [ ] M3-6 [O] Activity: bagging (match shapes or sizes to the right bag or box).
+- [ ] M3-4 [O] Activity: restock by sorting (put each thing on its matching shelf). Also lays the frame the other activities use. Spec: `docs/specs/M3-4.md`. Needs M2-3, M2-4a, M2-5, M2-6, M3-2, M3-3, M0-6.
+- [ ] M3-5 [O] Activity: coins in the till (the customer pays 1-5 coins worth 1; count them in). Spec: `docs/specs/M3-5.md`. Needs M3-4, M3-2.
+- [ ] M3-6 [O] Activity: bagging (put each thing in the bag that shows its picture, its outline or its kind). Spec: `docs/specs/M3-6.md`. Needs M3-4.
+- [ ] M3-12 [O] Activity: the shape box (post each wooden piece through the hole of its shape). Added 2026-12-15 as a gap against design section 3.4, which asks for four activities besides serving; the backlog had three. Spec: `docs/specs/M3-12.md`. Needs M3-4, M3-6, M3-3.
 - [ ] M3-7 [O] Two-part requests ("an apple and a pear"). Spec: `docs/specs/M3-7.md`. Needs M3-2, M3-3.
 - [ ] M3-8 [O] Gentle adaptive difficulty: steps up after a streak, down after two misses, ceiling set by the grown-up; replaces the fixed `hint_rounds` schedule while keeping the knob as an override. Spec: `docs/specs/M3-8.md`. Needs M3-2, M2-6, M0-6; does not wait for M3-3 to M3-7.
-- [ ] M3-9 [O] Session mix: serving and activities interleaved to fit about five minutes; session length knob in minutes.
+- [ ] M3-9 [O] Session mix: serving and activities interleaved to fit about five minutes; session length knob in minutes; one new activity per session; the plan follows her own pace. Spec: `docs/specs/M3-9.md`. Needs M3-4, M3-8, M0-6; uses whichever of M3-5, M3-6, M3-12 have landed.
 - [ ] M3-10 [O] Keepsakes: a sticker for each finished session on a sticker shelf. Nothing can be lost.
 - [ ] M3-11 [O-free] Checkpoint build for M3.
 
