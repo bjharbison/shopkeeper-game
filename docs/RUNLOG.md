@@ -184,7 +184,7 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Checked:** `title`, `shop_order` and `closing` at 1920x1080 are byte-identical before and after the item. Launch under xvfb with `--provider=replay --replay=res://test/fixtures/replay_3pt.jsonl`: no errors beyond the cloud's missing speech and sound devices.
 - **Not checked, cannot be in the cloud:** a real finger on a real tablet across a scene change.
 - **Failed:** nothing.
-- **Bot:** not built yet (M0-6, now unblocked except for M0-9 not being required by it: it needs M0-4, M0-5, M0-8, all done).
+- **Bot:** not built yet (M0-6). Everything it needs (M0-4, M0-5, M0-8) is now on `main`.
 - **Screenshot:** `title` at 1920x1080, fresh from `main` (unchanged by this item, as the spec asks).
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
 - **Progress:** 10 of 48 backlog items done.
