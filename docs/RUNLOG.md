@@ -214,3 +214,22 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`, pictures in `docs/screenshots/art-bakeoff/`). Runs do not wait.
 - **Progress:** 11 of 49 backlog items done (M3-12 added).
 - **Next:** Build run takes M0-9 (screen fit), then M0-6 (the bot). Tomorrow's Design run takes M4-1 (specs for animation, sound, the grown-up corner, speech polish), or M1-3 if Brian has chosen a style.
+
+## 2026-12-15 — Build run
+
+- **Item:** M0-9, the stage fits any screen shape. On `main` (59b428c). Suite went from 356 to 442 assertions, green.
+- **Start state:** `main` green (356), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **What changed for the child:** on a 16:10 or 4:3 tablet the shop is centered, the background runs to every edge (no grey band), and a finger lands on exactly what is drawn. Before, touches were off by much more than the spec thought (see below), so on a 16:10 tablet she would often have grabbed nothing.
+- **How it is built:** `ScreenFit` (pure) says where the 1920x1080 stage sits; `TouchProvider.set_stage` measures touches across it and clamps to its edges, so the grown-up corner still works from the physical corner; `InputHub` keeps the stage current; title, shop and closing move to the stage position in `fit_to(visible)` on `_ready` and on resize; `StageBackdrop` (view only) draws the fill and background; the attract dim covers the whole screen. `tools/screenshot.sh --all` adds 1024x768.
+- **Calls made and why** (in `docs/specs/M0-9.md`, "Corrections"):
+  - **Touches arrive in canvas units, not window pixels.** Checked live: under the project's stretch a touch at window (640, 400) on a 1280x800 window reaches the game as (960, 600). The hub therefore hands the provider the stage in canvas units. A live probe at 1280x800 and 1024x768 afterwards: a touch on each of the six drawn slots picked that slot.
+  - **The background is not scaled to cover.** I tried that first, and on 4:3 the painted shelf boards ended up above the items. The picture now stays lined up with the stage and its outer row or column is stretched into the extra bands.
+- **Checked:** `title`, `shop_order`, `shop_eight_items`, `shop_attract`, `closing` at 1920x1080, 1280x800 and 1024x768, plus `shop_order` at 2400x1080. No band, edges covered, items on their boards, bubble and items inside the stage. 1920x1080 looks the same as before.
+- **Seen in the pictures:** on 4:3 the customer strip's tint stops at the stage's bottom edge, and there is a plain counter band below it. It is harmless and stays as it is (re-flowing the layout is out of scope). The placeholder background's caption is still there (M2-4b).
+- **Not checked, cannot be in the cloud:** a real finger on a real 16:10 tablet.
+- **Failed:** nothing.
+- **Bot:** not built yet (M0-6 is next).
+- **Screenshot:** `shop_order` at 1280x800, fresh from `main`.
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
+- **Progress:** 12 of 49 backlog items done.
+- **Next:** Tomorrow's Design run takes M4-1 (specs for the feel milestone), or M1-3 if Brian has chosen a style. Next Build run takes M0-6, the bot.
