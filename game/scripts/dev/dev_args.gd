@@ -8,7 +8,13 @@ extends RefCounted
 ##   --fixture=NAME      which named state; default "shop_order"
 ##   --frames=N          frames to let the scene settle before the picture, 1..120, default 4
 ##   --fixtures          print the fixture names and quit (used by tools/screenshot.sh --all)
-##   --bot, --bot-seed=N, --bot-pace=F   read here, wired up in M0-6
+##   --bot               play one session with the bot player and quit (docs/specs/M0-6.md)
+##   --bot-seed=N        brain and model seed, default 1
+##   --bot-pace=S        game-seconds between bot actions, default 1.0
+##   --bot-mistakes=R    share of kind mistakes, clamped 0..0.5, default 0.2
+##   --bot-speed=X       Engine.time_scale for the run, clamped 1..20, default 8
+##   --bot-max-seconds=S game-time limit, default 600
+##   --mode=drag|tap_tap overrides interaction_mode for this run
 ##
 ## Provider flags (--provider, --replay, --record) are parsed where the provider
 ## is made and are ignored here, as is anything unknown.
@@ -43,6 +49,16 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["bot_seed"] = int(a.substr(11))
 		elif a.begins_with("--bot-pace="):
 			o["bot_pace"] = float(a.substr(11))
+		elif a.begins_with("--bot-mistakes="):
+			o["bot_mistakes"] = clampf(float(a.substr(15)), 0.0, 0.5)
+		elif a.begins_with("--bot-speed="):
+			o["bot_speed"] = clampf(float(a.substr(12)), 1.0, 20.0)
+		elif a.begins_with("--bot-max-seconds="):
+			o["bot_max_seconds"] = maxf(1.0, float(a.substr(18)))
+		elif a.begins_with("--mode="):
+			var m := a.substr(7)
+			if m == "drag" or m == "tap_tap":
+				o["mode"] = m
 	if o.has("screenshot"):
 		o["fixture"] = fixture
 		o["frames"] = frames

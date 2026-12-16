@@ -53,6 +53,11 @@ const InputHubCls := preload("res://input/input_hub.gd")
 # M0-9 screen fit.
 const ScreenFitCls := preload("res://scripts/screen_fit.gd")
 
+# M0-6 bot player (loaded by path so a missing file fails the tests, not the parse).
+const BOT_PROVIDER_PATH := "res://input/bot_provider.gd"
+const BOT_BRAIN_PATH := "res://scripts/dev/bot_brain.gd"
+const BOT_RUN_PATH := "res://scripts/dev/bot_run.gd"
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -152,6 +157,19 @@ func _initialize() -> void:
 	_test_fit_drawn_slot_is_touched_slot()
 	_test_fit_scenes_call_it()
 	await _test_fit_scenes_cover_the_screen()
+
+	print("\n== M0-6 bot ==")
+	if _bot_scripts_exist():
+		_test_bot_provider_samples()
+		_test_bot_brain_screens()
+		_test_bot_brain_shop_right_pick()
+		_test_bot_brain_mistakes()
+		_test_bot_brain_deterministic()
+		_test_bot_brain_plays_the_rules()
+		await _test_bot_observe_shop()
+		_test_bot_dev_args()
+		_test_bot_result_line()
+		_test_bot_does_not_read_the_model()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -1276,7 +1294,7 @@ func _test_boot_routes() -> void:
 	_check(BootCls.route({}) == "title", "no dev args: title")
 	_check(BootCls.route({"screenshot": "/tmp/a.png", "fixture": "title", "frames": 4}) == "screenshot", "--screenshot: screenshot mode")
 	_check(BootCls.route({"fixtures": true}) == "fixtures", "--fixtures: list the names")
-	_check(BootCls.route({"bot": true}) == "title", "--bot alone still opens the title until M0-6")
+	_check(BootCls.route({"bot": true}) == "bot", "--bot: the bot plays a session (M0-6)")
 	var boot: Node = load("res://scenes/boot.tscn").instantiate()
 	get_root().add_child(boot)
 	await process_frame
@@ -1981,3 +1999,281 @@ func _test_fit_scenes_cover_the_screen() -> void:
 		_drop_fixture(scene)
 	SessionState.last_till = 0
 	ViewClockCls.unfreeze()
+
+
+# ============================== M0-6: bot player ==============================
+
+func _bot_scripts_exist() -> bool:
+	var ok := true
+	for path in [BOT_PROVIDER_PATH, BOT_BRAIN_PATH, BOT_RUN_PATH]:
+		var there := ResourceLoader.exists(path)
+		_check(there, "%s exists" % path)
+		ok = ok and there
+	return ok
+
+
+func _bot_provider() -> InputProvider:
+	return load(BOT_PROVIDER_PATH).new()
+
+
+func _bot_brain(seed_val: int, rate: float) -> RefCounted:
+	return load(BOT_BRAIN_PATH).new(seed_val, rate)
+
+
+## Poll until the queue is empty, skipping the empty frame slots.
+func _bot_drain_all(bp) -> Array:
+	var out: Array = []
+	var guard := 0
+	while not bp.is_idle() and guard < 1000:
+		guard += 1
+		var p = bp.poll()
+		if p != null:
+			out.append(p)
+	return out
+
+
+func _test_bot_provider_samples() -> void:
+	print("\n[bot provider: taps and drags as pointer samples]")
+	var bp = _bot_provider()
+	bp.start()
+	_check(bp is InputProvider, "BotProvider is an InputProvider")
+	_check(bp.is_idle(), "a new bot provider is idle")
+	bp.tap(Vector2(0.3, 0.4))
+	_check(not bp.is_idle(), "a queued tap is not idle")
+	var t: Array = _bot_drain_all(bp)
+	_check(t.size() == 2 and t[0].down and not t[1].down, "a tap is two samples: down, up")
+	_check(t.size() == 2 and is_equal_approx(t[0].x, 0.3) and is_equal_approx(t[1].y, 0.4), "both at the tapped point")
+	bp.drag(Vector2(0.6, 0.3), Vector2(0.15, 0.55), 6)
+	var d: Array = _bot_drain_all(bp)
+	_check(d.size() == 8, "drag with 6 steps is 8 samples (got %d)" % d.size())
+	if d.size() == 8:
+		_check(d[0].down and is_equal_approx(d[0].x, 0.6) and is_equal_approx(d[0].y, 0.3), "first sample: down at from")
+		_check(not d[7].down and is_equal_approx(d[7].x, 0.15) and is_equal_approx(d[7].y, 0.55), "last sample: up at to")
+		var inside := true
+		var rising := true
+		for i in d.size():
+			var p = d[i]
+			inside = inside and p.x >= 0.0 and p.x <= 1.0 and p.y >= 0.0 and p.y <= 1.0
+			if i > 0:
+				rising = rising and p.t > d[i - 1].t
+		_check(inside, "every drag sample is inside 0..1")
+		_check(rising, "t counts up sample by sample")
+	_check(bp.is_idle(), "idle after draining")
+	# One sample per frame slot: a hub drain sees one sample, then nothing.
+	bp.tap(Vector2(0.5, 0.5))
+	var first = bp.poll()
+	if first == null:
+		first = bp.poll()   # the slot after the last drained sample is empty
+	_check(first != null and bp.poll() == null, "at most one sample per frame slot")
+
+
+func _shop_obs(prompt: Array, held: int = -1, mode: String = "drag") -> Dictionary:
+	var sources: Array = []
+	var sprites := ["item_apple", "item_bread", "item_teddy", "item_hat"]
+	for i in sprites.size():
+		sources.append({"slot": i, "sprite": sprites[i], "at": Vector2(0.45 + 0.15 * i, 0.3)})
+	return {"screen": "shop", "busy": false, "attracting": false, "mode": mode, "held": held,
+		"prompt": prompt, "sources": sources, "dest_at": Vector2(0.165, 0.55),
+		"till": 0, "rounds_total": 10, "wrong_total": 0}
+
+
+func _test_bot_brain_screens() -> void:
+	print("\n[bot brain: title, closing, busy]")
+	var b = _bot_brain(1, 0.2)
+	var a: Dictionary = b.next_action({"screen": "title", "start_at": Vector2(0.5, 0.64)})
+	_check(a.get("kind") == "tap" and a.get("at") == Vector2(0.5, 0.64), "title: tap the start target")
+	_check(b.next_action({"screen": "closing", "again_at": Vector2(0.5, 0.8)}).get("kind") == "done", "closing: done")
+	var busy := _shop_obs(["item_teddy"])
+	busy["busy"] = true
+	_check(b.next_action(busy).get("kind") == "wait", "busy shop: wait")
+	var att := _shop_obs(["item_teddy"])
+	att["attracting"] = true
+	var aa: Dictionary = b.next_action(att)
+	_check(aa.get("kind") == "tap" and aa.get("at") == att["dest_at"], "attracting: tap the customer to wake the shop")
+	_check(b.next_action(_shop_obs(["item_cake"])).get("kind") == "wait", "nothing on the shelf matches: wait")
+
+
+func _test_bot_brain_shop_right_pick() -> void:
+	print("\n[bot brain: no mistakes, picks the pictured thing]")
+	var b = _bot_brain(1, 0.0)
+	var obs := _shop_obs(["item_teddy"])
+	var a: Dictionary = b.next_action(obs)
+	_check(a.get("kind") == "drag" and a.get("from") == obs["sources"][2]["at"] and a.get("to") == obs["dest_at"], "drag: from the teddy to the customer")
+	var t1: Dictionary = b.next_action(_shop_obs(["item_hat"], -1, "tap_tap"))
+	_check(t1.get("kind") == "tap" and t1.get("at") == _shop_obs([])["sources"][3]["at"], "tap_tap, empty hands: tap the hat")
+	var t2: Dictionary = b.next_action(_shop_obs(["item_hat"], 3, "tap_tap"))
+	_check(t2.get("kind") == "tap" and t2.get("at") == Vector2(0.165, 0.55), "tap_tap, holding: tap the customer")
+
+
+func _picked_sprite(obs: Dictionary, a: Dictionary) -> String:
+	var at: Vector2 = a.get("from", a.get("at", Vector2(-1, -1)))
+	for s in obs["sources"]:
+		if (s["at"] as Vector2) == at:
+			return s["sprite"]
+	return ""
+
+
+func _test_bot_brain_mistakes() -> void:
+	print("\n[bot brain: a share of kind mistakes, never two in a row on one order]")
+	var b = _bot_brain(42, 0.5)
+	var sprites := ["item_apple", "item_bread", "item_teddy", "item_hat"]
+	var wrong := 0
+	for i in 200:
+		var obs := _shop_obs([sprites[i % 4]])
+		var a: Dictionary = b.next_action(obs)
+		if _picked_sprite(obs, a) != sprites[i % 4]:
+			wrong += 1
+	_check(wrong >= 60 and wrong <= 140, "rate 0.5 over 200 fresh orders: %d wrong picks (60..140)" % wrong)
+	var b2 = _bot_brain(7, 0.5)
+	var never_twice := true
+	var saw_wrong := false
+	for i in 200:
+		var obs := _shop_obs([sprites[i % 4]])
+		var a: Dictionary = b2.next_action(obs)
+		if _picked_sprite(obs, a) != sprites[i % 4]:
+			saw_wrong = true
+			var again: Dictionary = b2.next_action(obs)
+			never_twice = never_twice and _picked_sprite(obs, again) == sprites[i % 4]
+	_check(saw_wrong and never_twice, "after a wrong pick the same order gets the right one")
+
+
+func _test_bot_brain_deterministic() -> void:
+	print("\n[bot brain: same seed, same actions]")
+	var a = _bot_brain(5, 0.3)
+	var b = _bot_brain(5, 0.3)
+	var same := true
+	var sprites := ["item_apple", "item_bread", "item_teddy", "item_hat"]
+	for i in 50:
+		var obs := _shop_obs([sprites[(i * 3) % 4]])
+		same = same and str(a.next_action(obs)) == str(b.next_action(obs))
+	_check(same, "50 observations, identical actions")
+
+
+## The brain against the rules with no scene: ShopModel + Zones + Select fed by a
+## BotProvider. Observations are built here from what is on the shelf.
+func _bot_play_rules(seed_val: int, mode: String) -> Dictionary:
+	var cfg := GameConfigCls.new()
+	cfg.interaction_mode = mode
+	var model := ShopModelCls.new(cfg, seed_val)
+	model.start()
+	var zones := ZonesCls.new(model.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
+	var sel := SelectCls.new(zones, mode)
+	sel.item_released.connect(func(slot: int, delivered: bool) -> void:
+		if delivered:
+			model.deliver(slot))
+	var bp = _bot_provider()
+	bp.start()
+	var brain = _bot_brain(seed_val, 0.2)
+	var dz := zones.customer_zone()
+	var actions := 0
+	while not model.is_closing() and actions < 200:
+		var sources: Array = []
+		for i in model.items_on_shelf:
+			sources.append({"slot": i, "sprite": "item_" + model.shelf_item(i), "at": zones.slot_center(i)})
+		var prompt: Array = []
+		for pic in model.current_prompt(1).pictures:
+			prompt.append(pic["sprite"])
+		var obs := {"screen": "shop", "busy": false, "attracting": false, "mode": mode,
+			"held": sel.held_slot(), "prompt": prompt, "sources": sources,
+			"dest_at": Vector2(dz.position.x + dz.size.x * 0.5, 0.55), "till": model.till,
+			"rounds_total": model.rounds_total, "wrong_total": model.wrong_total}
+		var a: Dictionary = brain.next_action(obs)
+		actions += 1
+		match a.get("kind"):
+			"tap": bp.tap(a["at"])
+			"drag": bp.drag(a["from"], a["to"])
+			_: break
+		for p in _bot_drain_all(bp):
+			sel.feed(p)
+	return {"closing": model.is_closing(), "actions": actions, "till": model.till, "rounds_total": model.rounds_total, "wrong_total": model.wrong_total}
+
+
+func _test_bot_brain_plays_the_rules() -> void:
+	print("\n[bot brain: plays whole sessions against the rules]")
+	var all_ok := true
+	var any_wrong := false
+	for mode in ["drag", "tap_tap"]:
+		for s in range(1, 6):
+			var r := _bot_play_rules(s, mode)
+			var ok: bool = r["closing"] and r["actions"] < 60 and r["till"] == r["rounds_total"]
+			if not ok:
+				print("    seed %d %s: %s" % [s, mode, r])
+			all_ok = all_ok and ok
+			any_wrong = any_wrong or int(r["wrong_total"]) > 0
+	_check(all_ok, "seeds 1..5, drag and tap_tap: closing in fewer than 60 actions, till == rounds_total")
+	_check(any_wrong, "the model counts wrong deliveries in wrong_total")
+
+
+func _test_bot_observe_shop() -> void:
+	print("\n[shop: what the bot can see]")
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_provider_override(ReplayProviderCls.new())
+	shop.set_model_seed(SEED)
+	get_root().add_child(shop)
+	await process_frame
+	_check(shop.has_method("bot_observe"), "shop has bot_observe()")
+	if shop.has_method("bot_observe"):
+		var o: Dictionary = shop.bot_observe()
+		var m: ShopModel = shop.model()
+		var z := ZonesCls.new(m.items_on_shelf, 0.22, 0.33)
+		_check(o.get("screen") == "shop" and o.get("mode") == "drag" and o.get("held") == -1 and o.get("busy") == false, "screen, mode, held, busy")
+		var sources: Array = o.get("sources", [])
+		_check(sources.size() == m.items_on_shelf, "one source per shelf slot")
+		var inside := true
+		for s in sources:
+			inside = inside and z.slot_rect(int(s["slot"])).has_point(s["at"])
+		_check(inside, "every source sits inside its slot's hit box")
+		_check(o.get("prompt") == shop.bubble().shown_sprites(), "prompt is what the bubble shows")
+		_check(z.customer_zone().has_point(o.get("dest_at", Vector2(-1, -1))), "dest_at is inside the customer zone")
+		_check(o.get("till") == 0 and o.get("rounds_total") == 10 and o.get("wrong_total") == 0, "till, rounds_total, wrong_total")
+	var title = load("res://scenes/title.tscn").instantiate()
+	title.set_provider_override(ReplayProviderCls.new())
+	title._no_scene_change = true
+	get_root().add_child(title)
+	await process_frame
+	var to: Dictionary = title.bot_observe() if title.has_method("bot_observe") else {}
+	_check(to.get("screen") == "title" and Rect2(0, 0, 1, 1).has_point(to.get("start_at", Vector2(-1, -1))), "title: start_at inside the stage")
+	var closing = load("res://scenes/closing.tscn").instantiate()
+	closing.set_provider_override(ReplayProviderCls.new())
+	closing._no_scene_change = true
+	get_root().add_child(closing)
+	await process_frame
+	var co: Dictionary = closing.bot_observe() if closing.has_method("bot_observe") else {}
+	_check(co.get("screen") == "closing" and Rect2(0, 0, 1, 1).has_point(co.get("again_at", Vector2(-1, -1))), "closing: again_at inside the stage")
+	for n in [shop, title, closing]:
+		_drop_scene(n)
+	await process_frame
+
+
+func _test_bot_dev_args() -> void:
+	print("\n[dev args: bot flags]")
+	var a: Dictionary = DevArgsCls.parse(PackedStringArray(["--bot", "--bot-seed=7", "--bot-pace=3.5"]))
+	_check(a.get("bot") == true and a.get("bot_seed") == 7 and is_equal_approx(a.get("bot_pace", 0.0), 3.5), "--bot, --bot-seed=7, --bot-pace=3.5")
+	_check(is_equal_approx(DevArgsCls.parse(PackedStringArray(["--bot-mistakes=0.9"])).get("bot_mistakes", -1.0), 0.5), "--bot-mistakes=0.9 clamps to 0.5")
+	_check(is_equal_approx(DevArgsCls.parse(PackedStringArray(["--bot-mistakes=-1"])).get("bot_mistakes", -1.0), 0.0), "--bot-mistakes=-1 clamps to 0")
+	_check(is_equal_approx(DevArgsCls.parse(PackedStringArray(["--bot-speed=50"])).get("bot_speed", -1.0), 20.0), "--bot-speed=50 clamps to 20")
+	_check(is_equal_approx(DevArgsCls.parse(PackedStringArray(["--bot-max-seconds=90"])).get("bot_max_seconds", -1.0), 90.0), "--bot-max-seconds=90")
+	_check(DevArgsCls.parse(PackedStringArray(["--mode=tap_tap"])).get("mode") == "tap_tap", "--mode=tap_tap")
+	_check(not DevArgsCls.parse(PackedStringArray(["--mode=fly"])).has("mode"), "an unknown --mode is ignored")
+
+
+func _test_bot_result_line() -> void:
+	print("\n[bot run: the one result line]")
+	var run_cls = load(BOT_RUN_PATH)
+	var ok_line: String = run_cls.result_line({"ok": true, "theme": "corner_shop", "seed": 1, "mode": "drag",
+		"rounds": 10, "rounds_total": 10, "wrong": 2, "actions": 14, "game_seconds": 41.3, "max_idle": 3.2})
+	_check(ok_line == "BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=2 actions=14 game_seconds=41.3 max_idle=3.2", "ok line: %s" % ok_line)
+	var fail_line: String = run_cls.result_line({"ok": false, "reason": "stall", "theme": "corner_shop", "seed": 1, "mode": "drag",
+		"rounds": 4, "rounds_total": 10, "wrong": 1, "actions": 9, "game_seconds": 75.0, "max_idle": 60.0})
+	_check(fail_line == "BOT fail reason=stall theme=corner_shop seed=1 mode=drag rounds=4/10 wrong=1 actions=9 game_seconds=75.0 max_idle=60.0", "fail line: %s" % fail_line)
+
+
+func _test_bot_does_not_read_the_model() -> void:
+	print("\n[bot: decides from what is shown, never from the rules]")
+	var clean := true
+	for path in [BOT_PROVIDER_PATH, BOT_BRAIN_PATH, BOT_RUN_PATH]:
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null and f.get_as_text().find("_model") >= 0:
+			clean = false
+			print("    %s mentions _model" % path)
+	_check(clean, "no bot script touches the shop's model")

@@ -120,3 +120,8 @@ func _go(scene: String) -> void:
 
 func _in_exit_corner(x: float, y: float) -> bool:
 	return _corner != null and x >= _corner.corner_x_min and y <= _corner.corner_y_max
+
+
+## What the bot player can see here (docs/specs/M0-6.md): where the start target is, 0..1.
+func bot_observe() -> Dictionary:
+	return {"screen": "title", "start_at": TARGET_CENTER / DESIGN}

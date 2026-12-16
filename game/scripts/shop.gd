@@ -97,7 +97,12 @@ func bubble() -> OrderBubble: return _bubble
 
 
 func _ready() -> void:
+	var dev := DevArgs.current()
 	_config = _config_override if _config_override != null else GameConfig.new().load_from("res://config.cfg")
+	if _config_override == null and dev.has("mode"):
+		_config.set_overrides({"interaction_mode": dev["mode"]})
+	if _model_seed == 0 and dev.get("bot", false):
+		_model_seed = int(dev.get("bot_seed", 1))   # a bot session is repeatable
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
 	_model = ShopModel.new(_config, _model_seed)
 	_model.start()
@@ -198,6 +203,29 @@ func apply_fixture(state: Dictionary) -> void:
 		_attract.notice_absent()
 	if state.get("bubble_pulse", false):
 		_bubble.hold_at_peak()
+
+
+# ---------------------------------------------------------------- bot player
+## What a child could see, for the bot player (docs/specs/M0-6.md). Positions
+## are 0..1 stage coordinates. "prompt" is what the bubble shows and "sources"
+## are the pictures on the shelf; which one is right is left to the bot.
+func bot_observe() -> Dictionary:
+	var sources: Array = []
+	for i in _shelf_sprites.size():
+		sources.append({"slot": i, "sprite": "item_" + _model.shelf_item(i), "at": _zones.slot_center(i)})
+	return {
+		"screen": "shop",
+		"busy": _busy,
+		"attracting": _attract.is_attracting(),
+		"mode": _select.mode(),
+		"held": _select.held_slot(),
+		"prompt": _bubble.shown_sprites(),
+		"sources": sources,
+		"dest_at": _customer_pos() / DESIGN,
+		"till": _model.till,
+		"rounds_total": _model.rounds_total,
+		"wrong_total": _model.wrong_total,
+	}
 
 
 # ---------------------------------------------------------------- per-frame pump

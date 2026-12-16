@@ -52,6 +52,8 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     dev/dev_args.gd   # DevArgs: the only parser of dev flags (--screenshot, --fixture, --bot ...)
     dev/fixtures.gd   # Fixtures: named game states (title, shop_order, shop_drag, closing ...)
     dev/screenshot.gd # ScreenshotRun: renders one fixture to a PNG and quits
+    dev/bot_brain.gd  # BotBrain: picks the bot's next tap or drag from what is on screen (pure)
+    dev/bot_run.gd    # BotRun: plays one whole session headless and prints one result line
     dev/bakeoff/      # dev-only: the art-style comparison (three looks of one scene)
     title.gd / closing.gd / session_state.gd
   scenes/
@@ -72,6 +74,8 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
+  bot.sh              # the bot plays one whole session headless; prints "BOT ok ..." or "BOT fail ..."
+  run_tests.sh        # the whole suite: unit tests, then two bot sessions
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
@@ -234,6 +238,32 @@ godot --path game --resolution 1920x1080 -- --screenshot=/abs/out.png --fixture=
 It prints one line, `SCREENSHOT ok <path> <w>x<h> <fixture>` or
 `SCREENSHOT fail ...`. `docs/screenshots/baseline/` holds the "before" pictures
 of the placeholder look.
+
+## Let the bot play a session
+
+A bot plays one whole session headless, title to closing, through the same
+input door a finger uses (`game/input/bot_provider.gd`), and decides only from
+what is on screen: the pictures in the order bubble and on the shelf. It makes
+a share of kind mistakes so the hint path gets used too.
+
+```sh
+export GODOT_BIN=/path/to/godot
+bash tools/bot.sh                                    # seed 1, drag
+bash tools/bot.sh --bot-seed=2 --mode=tap_tap        # another seed, tap-then-tap
+bash tools/bot.sh --bot-pace=3.5 --bot-mistakes=0.3  # roughly a child's pace
+```
+
+It prints one line and exits 0 only when the session finished:
+
+```
+BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.2 max_idle=1.1
+```
+
+`game_seconds` is game time (the bot runs the clock 8x faster); `max_idle` is
+the longest wait after an action before something happened. Other flags:
+`--bot-mistakes=0..0.5`, `--bot-speed=1..20`, `--bot-max-seconds=S`.
+A session that does not end prints `BOT fail reason=stall|timeout|hang ...`.
+`tools/run_tests.sh` runs two bot sessions after the unit tests.
 
 ## Run the tests headless
 

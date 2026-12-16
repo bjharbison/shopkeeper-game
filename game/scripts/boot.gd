@@ -6,7 +6,7 @@ extends Node
 ##   (no dev flags)        → the title
 ##   --screenshot=PATH     → ScreenshotRun renders a fixture to a PNG and quits
 ##   --fixtures            → print the fixture names and quit
-##   --bot                 → the title for now; the bot is wired here in M0-6
+##   --bot                 → BotRun plays one session and quits (docs/specs/M0-6.md)
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 
@@ -17,6 +17,8 @@ static func route(args: Dictionary) -> String:
 		return "screenshot"
 	if args.get("fixtures", false):
 		return "fixtures"
+	if args.get("bot", false):
+		return "bot"
 	return "title"
 
 
@@ -28,5 +30,7 @@ func _ready() -> void:
 		"fixtures":
 			print("FIXTURES %s" % " ".join(Fixtures.names()))
 			get_tree().quit(0)
+		"bot":
+			get_tree().root.add_child.call_deferred(BotRun.new().setup(args))
 		_:
 			get_tree().change_scene_to_file.call_deferred(TITLE_SCENE)
