@@ -15,8 +15,8 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 - [x] M0-4 [O] Order picture bubble over the customer showing what was asked for; tapping the customer repeats the order (spoken and bubble pulse). Spec: `docs/specs/M0-4.md`. Needs M0-3 and M0-5. (2026-12-13, 2f8fef8)
 - [x] M0-8 [O] Bug: title and closing read `InputEvent` directly and `shop.gd` forwards raw events (hard boundary 3). One `InputHub` under `game/input/` owns events and provider flags and outlives scene changes, so a replay, a recording or the bot covers a whole session. Spec: `docs/specs/M0-8.md`. (2026-12-14, c290d69)
 - [x] M0-9 [O] Bug: on a 16:10 tablet the stage leaves an empty band at the bottom and touches land up to 10% away from what is drawn (rendered at 1280x800 on 2026-12-11). Center the 16:9 stage, cover the screen with the background, normalize touches to the stage. Spec: `docs/specs/M0-9.md`. Needs M0-5 and M0-8. (2026-12-15, 59b428c)
-- [ ] M0-6 [O] Bot player: plays a whole session headless through synthetic pointers and prints one result line; `-- --bot`. Spec: `docs/specs/M0-6.md`. Needs M0-4, M0-5 and M0-8.
-- [ ] M0-7 [O-free] Add `docs/RUN_RULES.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/LEARNING.md`, `docs/specs/` and the backlog to the README layout section; README test command points at `tools/run_tests.sh`.
+- [x] M0-6 [O] Bot player: plays a whole session headless through synthetic pointers and prints one result line; `-- --bot`. Spec: `docs/specs/M0-6.md`. Needs M0-4, M0-5 and M0-8. (2026-12-16, dc7affb)
+- [x] M0-7 [O-free] Add `docs/RUN_RULES.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/LEARNING.md`, `docs/specs/` and the backlog to the README layout section; README test command points at `tools/run_tests.sh`. (2026-12-16, 68641bf)
 
 ## M1 — Art style choice
 

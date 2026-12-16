@@ -233,3 +233,19 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
 - **Progress:** 12 of 49 backlog items done.
 - **Next:** Tomorrow's Design run takes M4-1 (specs for the feel milestone), or M1-3 if Brian has chosen a style. Next Build run takes M0-6, the bot.
+
+## 2026-12-16 — Build run
+
+- **Items:** M0-6, the bot player, on `main` (dc7affb). Then M0-7, the README layout and test command, on `main` (68641bf). Suite went from 442 to 489 assertions, green, and `tools/run_tests.sh` now ends with two bot sessions. M0 is done.
+- **Start state:** `main` green (442), every `run/*` branch merged, no playtest notes, no style decision from Brian. `add_repo` was not offered; used the clone in the working directory, which has push access. **Today's Design run left no trace** (no commit, no branch, no log entry); nothing to finish or fix for it.
+- **What the bot does:** `tools/bot.sh` plays title → ten customers → closing through a `BotProvider` in the `InputHub` (the same door a finger uses), deciding only from each scene's `bot_observe()`: the bubble's pictures and the shelf's pictures. 20% kind mistakes by default, never two in a row on one order. One result line; exit 0 only for `BOT ok`.
+- **Acceptance:** seeds 1, 2, 3 in `drag` and `tap_tap`: all `BOT ok rounds=10/10`, 2 to 4 s of real time each, `max_idle` at most 3.1. `grep _model` over the bot scripts finds nothing. Stall and timeout paths checked by hand (`--bot-pace=70` → `reason=stall`, `--bot-max-seconds=5` → `reason=timeout`, both exit 1).
+- **First length measurement at a child's pace** (`--bot-pace=3.5 --bot-mistakes=0.3`): drag 53.3 game-seconds, tap_tap 102.7 (max_idle 10.6). Serving alone is one to two minutes; LEARNING §4's five minutes needs the activities (M3).
+- **Calls made and why** (also in `docs/specs/M0-6.md`, "Notes from the build"): `rounds=` is the till; `max_idle` counts from the end of the first unanswered action; a wrong pick in `tap_tap` is decided at pick-up. Fixed one of my own new tests (it forgot the empty frame slot after a drain). Replaced the old boot test "`--bot` still opens the title until M0-6" with "`--bot` routes to the bot", as the spec intends. The CI workflow change pushed fine.
+- **No M0 checkpoint build:** the backlog gives checkpoint items to M2, M3, M4 and M6 only, so I read M0 as having none. The first is M2-7.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.4 max_idle=1.0` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.2 max_idle=3.1` (one theme exists).
+- **Screenshot:** `shop_order` at 1920x1080 from `main`; unchanged, as expected (no visual change today).
+- **Failed:** nothing.
+- **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
+- **Progress:** 14 of 49 backlog items done.
+- **Next:** Build run takes M2-2 (content as data; M1 is blocked on Brian). Tomorrow's Design run takes M4-1 (specs for the feel milestone), or M1-3 if Brian has chosen a style.
