@@ -81,10 +81,20 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   rembg_all.py        # strip backgrounds + trim the rendered sprites
   make_placeholders.py# regenerate the placeholder art + beeps (Phase 2 stand-in)
   pyproject.toml      # uv; dependencies for tools/ ONLY
+CLAUDE.md             # hard boundaries for anyone (or any run) working in this repo
 docs/
+  ARCHITECTURE.md     # how the code fits together today, and the changes v1.0 needs
+  LEARNING.md         # what a 4-5 year old can do, the skills ladder, wording rules for spoken lines
   ART_STYLE.md        # the three art styles compared; Brian picks one (pictures in screenshots/art-bakeoff/)
-  DESIGN.md           # v1 design spec + asset naming contract
+  DESIGN.md           # what is built today + asset naming contract
   PLAYTEST.md         # knob-by-knob tuning guide for the Spectre play-test
+  PLAYTEST_NOTES.md   # what happened when a child played; Brian's decisions
+  BACKLOG.md          # the work queue to v1.0
+  RUN_RULES.md        # how the scheduled Design and Build runs work
+  RUNLOG.md           # one entry per scheduled run
+  specs/              # one spec per backlog item (<item-id>.md)
+  superpowers/specs/  # the approved v1 plan (2026-12-10-v1-design.md)
+  screenshots/        # baseline pictures and the art bake-off
 ```
 
 ## Run on the Spectre (quickstart)
@@ -267,16 +277,17 @@ A session that does not end prints `BOT fail reason=stall|timeout|hang ...`.
 
 ## Run the tests headless
 
-No GUI needed. From the repo root, with the Godot binary on your path as
-`godot`:
+No GUI needed. From the repo root:
 
 ```sh
-godot --headless --path game --import                        # first time / CI: import assets
-godot --headless --path game --script res://test/run_tests.gd
+GODOT_BIN=/path/to/godot bash tools/run_tests.sh
 ```
 
-Exit code is `0` when all assertions pass, `1` otherwise (**99 assertions** as of
-Phase 3). The suite covers:
+It imports the project, runs the headless unit suite
+(`game/test/run_tests.gd`), then lets the bot play two whole sessions (see
+above). Exit code is `0` only when every assertion passes and both bot lines
+are `BOT ok` (**489 assertions** as of M0-6). The suite began with these
+(later sections, one per backlog item, follow the same pattern):
 
 - **Phase 1 seam:** deterministic 3-point replay, recorder round-trip, the
   first-finger-wins rule, coordinate clamping to 0..1.
