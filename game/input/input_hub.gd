@@ -32,7 +32,7 @@ static func ensure(tree: SceneTree) -> InputHub:
 	if _instance != null and is_instance_valid(_instance):
 		return _instance
 	var hub := _create(tree)
-	hub._set_provider(_provider_from_flags(Vector2(tree.root.size)))
+	hub._set_provider(_provider_from_flags(ScreenFit.stage_in_canvas(tree.root.get_visible_rect().size)))
 	return hub
 
 
@@ -74,7 +74,7 @@ func _attach(root: Node) -> void:
 		root.add_child(self)
 
 
-static func _provider_from_flags(viewport_size: Vector2) -> InputProvider:
+static func _provider_from_flags(stage: Rect2) -> InputProvider:
 	var kind := str(ProjectSettings.get_setting("shopkeeper/input/provider", "touch"))
 	var replay_path := ""
 	var record_path := ""
@@ -94,7 +94,9 @@ static func _provider_from_flags(viewport_size: Vector2) -> InputProvider:
 	if kind == "replay" and not replay_path.is_empty():
 		base = ReplayProvider.new(replay_path, true)
 	else:
-		base = TouchProvider.new(viewport_size)
+		var tp := TouchProvider.new()
+		tp.set_stage(stage)
+		base = tp
 
 	if want_record:
 		if record_path.is_empty():
@@ -176,7 +178,11 @@ func _touch_provider() -> TouchProvider:
 	return null
 
 
+## Tell the touch provider where the stage is. InputEvent positions reach _input
+## in canvas units (the canvas_items / expand stretch is already applied: a
+## 1280x800 window reports touches across 1920x1200), so the stage is given in
+## canvas units too, not window pixels (docs/specs/M0-9.md, "Corrections").
 func _on_viewport_resized() -> void:
 	var tp := _touch_provider()
 	if tp != null and is_inside_tree():
-		tp.set_viewport_size(Vector2(get_viewport().size))
+		tp.set_stage(ScreenFit.stage_in_canvas(get_viewport().get_visible_rect().size))

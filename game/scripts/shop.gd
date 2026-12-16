@@ -53,6 +53,7 @@ var _corner: CornerHold
 
 var _audio: ShopAudio
 var _bg: Sprite2D
+var _fill: ColorRect
 var _drop_zone: ColorRect
 var _customer: Sprite2D
 var _bubble: OrderBubble
@@ -127,8 +128,27 @@ func _ready() -> void:
 		_hub = InputHub.ensure(get_tree())
 		_hub.drain()
 		_ignore_until_up = _hub.last().down
+	get_viewport().size_changed.connect(_on_screen_resized)
+	_on_screen_resized()
 	if not _fixture_state.is_empty():
 		apply_fixture(_fixture_state)
+
+
+## Center the 16:9 stage in whatever the screen shows and stretch the
+## background over all of it (docs/specs/M0-9.md). Tests call it directly.
+func fit_to(visible: Vector2) -> void:
+	var stage := ScreenFit.stage_in_canvas(visible)
+	position = stage.position
+	StageBackdrop.fit(_fill, _bg, visible, stage.position)
+	if _attract_dim != null:
+		# The attract dim covers the whole screen too.
+		_attract_dim.position = -stage.position
+		_attract_dim.size = visible
+
+
+func _on_screen_resized() -> void:
+	if is_inside_tree():
+		fit_to(get_viewport().get_visible_rect().size)
 
 
 # ---------------------------------------------------------------- dev fixtures
@@ -240,12 +260,10 @@ func _update_attract(delta: float) -> void:
 
 # ---------------------------------------------------------------- view building
 func _build_view() -> void:
-	_bg = Sprite2D.new()
-	_bg.centered = false
-	var bg_tex := AssetLibrary.background("shop")
-	if bg_tex != null:
-		_bg.texture = bg_tex
-	add_child(_bg)
+	# The backdrop covers the whole screen, not just the stage (M0-9).
+	var backdrop := StageBackdrop.build(self, AssetLibrary.background("shop"), false)
+	_fill = backdrop[0]
+	_bg = backdrop[1]
 
 	# Customer drop zone: the whole left strip, softly tinted; brightens on approach.
 	var dz := _zones.customer_zone()

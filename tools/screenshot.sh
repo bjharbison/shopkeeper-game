@@ -6,7 +6,7 @@
 #   NAME          a fixture: title, shop_order, shop_drag, closing, ... (--list prints them)
 #   WIDTHxHEIGHT  picture size, default 1920x1080 (1280x800 is a 16:10 tablet)
 #   OUT_DIR       default docs/screenshots/; the file is OUT_DIR/NAME_WIDTHxHEIGHT.png
-#   --all         every fixture at 1920x1080 and at 1280x800
+#   --all         every fixture at 1920x1080, 1280x800 (16:10) and 1024x768 (4:3)
 # Needs xvfb-run (a real renderer; --headless cannot draw). Exit 0 = every picture written.
 set -uo pipefail
 GODOT="${GODOT_BIN:-godot}"
@@ -42,7 +42,7 @@ case "${1:-}" in
     out="${2:-$ROOT/docs/screenshots}"
     fail=0
     for name in $(names); do
-      for size in 1920x1080 1280x800; do
+      for size in 1920x1080 1280x800 1024x768; do
         shot "$name" "$size" "$out" || fail=1
       done
     done

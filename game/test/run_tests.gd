@@ -50,6 +50,9 @@ const OrderBubbleCls := preload("res://scripts/order_bubble.gd")
 # M0-8 input hub.
 const InputHubCls := preload("res://input/input_hub.gd")
 
+# M0-9 screen fit.
+const ScreenFitCls := preload("res://scripts/screen_fit.gd")
+
 const FIXTURE_3PT := "res://test/fixtures/replay_3pt.jsonl"
 const SEED := 20261025
 
@@ -138,7 +141,17 @@ func _initialize() -> void:
 	await _test_title_ignores_carried_press()
 	await _test_shop_ignores_carried_press()
 	_test_no_input_events_above_input()
-	await _test_recording_spans_scenes()   # last: it changes the real scene
+	await _test_recording_spans_scenes()   # changes the real scene
+
+	print("\n== M0-9 screen fit ==")
+	_test_fit_stage_in_window()
+	_test_fit_stage_in_canvas()
+	_test_fit_cover_scale()
+	_test_fit_touch_stage()
+	_test_fit_touch_old_behavior()
+	_test_fit_drawn_slot_is_touched_slot()
+	_test_fit_scenes_call_it()
+	await _test_fit_scenes_cover_the_screen()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -1800,3 +1813,171 @@ func _test_recording_spans_scenes() -> void:
 	_check(n == sp.samples.size(), "the recording holds every replayed sample from both scenes (%d of %d)" % [n, sp.samples.size()])
 	unload_current_scene()
 	await create_timer(0.25).timeout
+
+
+# ============================ M0-9: screen fit ================================
+
+func _rect_eq(a: Rect2, b: Rect2) -> bool:
+	return a.position.distance_to(b.position) < 0.01 and a.size.distance_to(b.size) < 0.01
+
+
+func _test_fit_stage_in_window() -> void:
+	print("\n[screen fit: the stage in window pixels is fitted and centered]")
+	var cases := [
+		[Vector2(1920, 1080), Rect2(0, 0, 1920, 1080)],
+		[Vector2(1280, 800), Rect2(0, 40, 1280, 720)],
+		[Vector2(1024, 768), Rect2(0, 96, 1024, 576)],
+		[Vector2(2400, 1080), Rect2(240, 0, 1920, 1080)],
+	]
+	for c in cases:
+		var got := ScreenFitCls.stage_in_window(c[0])
+		_check(_rect_eq(got, c[1]), "window %s -> %s (got %s)" % [c[0], c[1], got])
+
+
+func _test_fit_stage_in_canvas() -> void:
+	print("\n[screen fit: the stage in canvas units is centered, never negative]")
+	var cases := [
+		[Vector2(1920, 1200), Vector2(0, 60)],
+		[Vector2(2400, 1080), Vector2(240, 0)],
+		[Vector2(1920, 1080), Vector2(0, 0)],
+		[Vector2(1000, 500), Vector2(0, 0)],
+	]
+	for c in cases:
+		var got := ScreenFitCls.stage_in_canvas(c[0])
+		_check(got.position.distance_to(c[1]) < 0.01 and got.size == ScreenFitCls.DESIGN,
+			"visible %s -> stage at %s (got %s)" % [c[0], c[1], got])
+	var v := ScreenFitCls.visible_for_window(Vector2(1280, 800))
+	_check(v.distance_to(Vector2(1920, 1200)) < 0.01, "a 1280x800 window shows 1920x1200 canvas units (got %s)" % v)
+	v = ScreenFitCls.visible_for_window(Vector2(1024, 768))
+	_check(v.distance_to(Vector2(1920, 1440)) < 0.01, "a 1024x768 window shows 1920x1440 canvas units (got %s)" % v)
+
+
+func _test_fit_cover_scale() -> void:
+	print("\n[screen fit: the background scale covers the screen]")
+	var s := ScreenFitCls.cover_scale(Vector2(1920, 1080), Vector2(1920, 1200))
+	_check(absf(s - 1.1111) < 0.001, "1920x1080 picture on 1920x1200 -> 1.1111 (got %f)" % s)
+	s = ScreenFitCls.cover_scale(Vector2(1920, 1080), Vector2(2400, 1080))
+	_check(absf(s - 1.25) < 0.001, "1920x1080 picture on 2400x1080 -> 1.25 (got %f)" % s)
+	_check(ScreenFitCls.cover_scale(Vector2.ZERO, Vector2(1920, 1200)) == 1.0, "a zero-size picture -> 1.0")
+
+
+func _test_fit_touch_stage() -> void:
+	print("\n[screen fit: a touch is measured across the stage]")
+	var tp := TouchProviderCls.new()
+	tp.set_stage(Rect2(0, 40, 1280, 720))
+	tp.start()
+	var cases := [
+		[Vector2(640, 400), Vector2(0.5, 0.5), "the stage middle -> (0.5, 0.5)"],
+		[Vector2(640, 40), Vector2(0.5, 0.0), "the stage top edge -> y 0"],
+		[Vector2(640, 20), Vector2(0.5, 0.0), "above the stage clamps to y 0"],
+		[Vector2(640, 790), Vector2(0.5, 1.0), "below the stage clamps to y 1"],
+	]
+	for c in cases:
+		tp.feed_event(_touch(0, c[0], true))
+		var p: Variant = tp.poll()
+		_check(p != null and Vector2(p.x, p.y).distance_to(c[1]) < 0.001, "%s (got %s)" % [c[2], Vector2(p.x, p.y) if p != null else null])
+		tp.feed_event(_touch(0, c[0], false))
+		tp.poll()
+	tp.set_stage(Rect2(0, 0, 0, 100))
+	tp.feed_event(_touch(0, Vector2(640, 400), true))
+	var q: Variant = tp.poll()
+	_check(q != null and Vector2(q.x, q.y).distance_to(Vector2(0.5, 0.5)) < 0.001, "a zero-size stage is ignored")
+	tp.feed_event(_touch(0, Vector2(640, 400), false))
+	tp.poll()
+	# The grown-up corner: a hold on the physical corner of a 16:10 screen
+	# clamps into the stage's top-right wedge.
+	var corner := CornerHoldCls.new(1.0)
+	tp.feed_event(_touch(0, Vector2(1279, 1), true))
+	var cp: Variant = tp.poll()
+	_check(cp != null and cp.x >= corner.corner_x_min and cp.y <= corner.corner_y_max,
+		"a hold on the screen's top-right corner lands in the grown-up corner")
+
+
+func _test_fit_touch_old_behavior() -> void:
+	print("\n[screen fit: set_viewport_size still works]")
+	var tp := TouchProviderCls.new()
+	tp.set_viewport_size(Vector2(1920, 1080))
+	tp.start()
+	tp.feed_event(_touch(0, Vector2(960, 540), true))
+	var p: Variant = tp.poll()
+	_check(p != null and Vector2(p.x, p.y).distance_to(Vector2(0.5, 0.5)) < 0.001, "a touch at (960, 540) -> (0.5, 0.5)")
+
+
+## The point of the item: where a slot is drawn is where a finger picks it up,
+## whatever the screen shape. Checked in window pixels and in canvas units,
+## because Godot hands InputEvent positions to the hub in canvas units.
+func _test_fit_drawn_slot_is_touched_slot() -> void:
+	print("\n[screen fit: a finger on a drawn item picks that item, on every screen shape]")
+	var zones = ZonesCls.new(6, 0.22, 0.33)
+	for w in [Vector2(1920, 1080), Vector2(1280, 800), Vector2(1024, 768), Vector2(2400, 1080)]:
+		var win_stage := ScreenFitCls.stage_in_window(w)
+		var visible := ScreenFitCls.visible_for_window(w)
+		var can_stage := ScreenFitCls.stage_in_canvas(visible)
+		var ok_win := 0
+		var ok_can := 0
+		for i in 6:
+			var c: Vector2 = zones.slot_center(i)
+			var tp := TouchProviderCls.new()
+			tp.set_stage(win_stage)
+			tp.start()
+			tp.feed_event(_touch(0, win_stage.position + c * win_stage.size, true))
+			var p: Variant = tp.poll()
+			if p != null and zones.item_at(Vector2(p.x, p.y)) == i:
+				ok_win += 1
+			var tc := TouchProviderCls.new()
+			tc.set_stage(can_stage)
+			tc.start()
+			tc.feed_event(_touch(0, can_stage.position + c * ScreenFitCls.DESIGN, true))
+			var q: Variant = tc.poll()
+			if q != null and zones.item_at(Vector2(q.x, q.y)) == i:
+				ok_can += 1
+		_check(ok_win == 6, "%s window pixels: 6 of 6 slots picked where drawn (got %d)" % [w, ok_win])
+		_check(ok_can == 6, "%s canvas units: 6 of 6 slots picked where drawn (got %d)" % [w, ok_can])
+
+
+func _test_fit_scenes_call_it() -> void:
+	print("\n[screen fit: the scenes and the hub use it]")
+	for path in ["res://scripts/shop.gd", "res://scripts/title.gd", "res://scripts/closing.gd"]:
+		var text := FileAccess.get_file_as_string(path)
+		_check(text.contains("ScreenFit.stage_in_canvas"), "%s places itself with ScreenFit.stage_in_canvas" % path)
+		_check(text.contains("size_changed"), "%s follows size changes" % path)
+	var hub := FileAccess.get_file_as_string("res://input/input_hub.gd")
+	_check(hub.contains("ScreenFit.stage_in_canvas") and hub.contains("set_stage"), "the hub gives the touch provider the stage")
+
+
+## Headless the window cannot be made 16:10, so each scene's fit_to() is called
+## with a 16:10 and a 4:3 visible size and the result is measured.
+func _test_fit_scenes_cover_the_screen() -> void:
+	print("\n[screen fit: each scene centers its stage and covers the screen]")
+	ViewClockCls.freeze(0.0)
+	for n in ["title", "shop_order", "shop_attract", "closing"]:
+		var scene := _add_fixture(n)
+		await process_frame
+		for visible in [Vector2(1920, 1200), Vector2(1920, 1440), Vector2(2400, 1080)]:
+			scene.fit_to(visible)
+			var stage := ScreenFitCls.stage_in_canvas(visible)
+			_check(scene.position.distance_to(stage.position) < 0.01, "%s at %s: the stage sits at %s" % [n, visible, stage.position])
+			var screen := Rect2(Vector2.ZERO, visible)
+			var fill: ColorRect = scene.get_node_or_null("BackdropFill")
+			var fill_ok := fill != null and _rect_eq(Rect2(scene.position + fill.position, fill.size), screen)
+			_check(fill_ok, "%s at %s: the flat fill covers the screen" % [n, visible])
+			var bg: Sprite2D = scene.get_node_or_null("Backdrop")
+			var bg_ok := bg != null and bg.texture != null
+			var aligned := false
+			if bg_ok:
+				var r := Rect2(scene.position + bg.position, bg.texture.get_size() * bg.scale)
+				aligned = _rect_eq(r, Rect2(stage.position, ScreenFitCls.DESIGN))
+				for e in bg.get_children():
+					var spr := e as Sprite2D
+					if spr != null and spr.visible:
+						var sz := spr.region_rect.size * spr.scale * bg.scale
+						r = r.merge(Rect2(scene.position + bg.position + spr.position * bg.scale, sz))
+				bg_ok = r.encloses(screen.grow(-0.5))
+			_check(aligned, "%s at %s: the background picture lines up with the stage" % [n, visible])
+			_check(bg_ok, "%s at %s: the background picture and its edges reach every edge" % [n, visible])
+			if n == "shop_attract":
+				var dim: ColorRect = scene._attract_dim
+				_check(_rect_eq(Rect2(scene.position + dim.position, dim.size), screen), "shop_attract at %s: the dim covers the screen" % visible)
+		_drop_fixture(scene)
+	SessionState.last_till = 0
+	ViewClockCls.unfreeze()

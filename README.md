@@ -97,7 +97,8 @@ docs/
    on the desktop and on the Spectre's touchscreen.
 4. **Full-screen for the real thing.** For a play session, run full-screen
    (Project → Project Settings → Display, or press the OS full-screen key). The
-   layout is authored 16:9 and locked to landscape, so it scales to the screen.
+   layout is authored 16:9 and locked to landscape; on any other shape (4:3 to
+   21:9) the 16:9 stage is centered and the background runs to every edge.
 
 **Parent exit:** to quit during play, **press and hold the extreme top-right
 corner for about 3 seconds**. It is deliberately invisible (no on-screen
@@ -217,7 +218,7 @@ export GODOT_BIN=/path/to/godot
 bash tools/screenshot.sh --list                     # the fixture names
 bash tools/screenshot.sh shop_order                 # -> docs/screenshots/shop_order_1920x1080.png
 bash tools/screenshot.sh shop_drag 1280x800 /tmp/s  # a 16:10 tablet, into /tmp/s
-bash tools/screenshot.sh --all /tmp/s               # every fixture at 1920x1080 and 1280x800
+bash tools/screenshot.sh --all /tmp/s               # every fixture at 1920x1080, 1280x800, 1024x768
 ```
 
 Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,

@@ -9,13 +9,13 @@ extends InputProvider
 ## second hand on the screen constantly; this rule keeps that from yanking the
 ## cursor around.
 ##
-## Events are pushed in via feed_event() (main.gd forwards _input events). poll()
+## Events are pushed in via feed_event() (InputHub forwards _input events). poll()
 ## returns the most recent sample once, then null until the next event — so the
 ## provider has no dependency on being inside the SceneTree and is unit-testable
 ## headless by feeding synthetic events.
 
 var _start_ms: int = 0
-var _viewport_size: Vector2 = Vector2(1920, 1080)
+var _stage: Rect2 = Rect2(0, 0, 1920, 1080)   ## where the stage is, in event coordinates
 var _active_index: int = -1               ## finger index that owns the pointer, -1 = none
 var _latest: InputProvider.Pointer = null
 var _dirty: bool = false
@@ -25,9 +25,17 @@ func _init(viewport_size: Vector2 = Vector2(1920, 1080)) -> void:
 	set_viewport_size(viewport_size)
 
 
+## The stage rectangle, in the same coordinates the events arrive in. A touch
+## is normalized across it and clamped to its edges (docs/specs/M0-9.md).
+## Rectangles with zero or negative size are ignored.
+func set_stage(rect: Rect2) -> void:
+	if rect.size.x > 0.0 and rect.size.y > 0.0:
+		_stage = rect
+
+
+## The whole area is the stage (the Phase 1 behavior).
 func set_viewport_size(size: Vector2) -> void:
-	if size.x > 0.0 and size.y > 0.0:
-		_viewport_size = size
+	set_stage(Rect2(Vector2.ZERO, size))
 
 
 func start() -> void:
@@ -66,8 +74,8 @@ func _handle_drag(index: int, position: Vector2) -> void:
 
 
 func _emit(position: Vector2, down: bool) -> void:
-	var nx := clampf(position.x / _viewport_size.x, 0.0, 1.0)
-	var ny := clampf(position.y / _viewport_size.y, 0.0, 1.0)
+	var nx := clampf((position.x - _stage.position.x) / _stage.size.x, 0.0, 1.0)
+	var ny := clampf((position.y - _stage.position.y) / _stage.size.y, 0.0, 1.0)
 	var t := float(Time.get_ticks_msec() - _start_ms) / 1000.0
 	_latest = InputProvider.Pointer.new(t, nx, ny, down, true)
 	_dirty = true

@@ -76,7 +76,7 @@ These are the debts the next items pay. None is visible to a child yet.
 | D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | fixed 2026-12-12, M0-5 (`ViewClock`) |
 | D7 | Pacing lives in the view as tween lengths and a bare `0.5 s` timer | boundary 7 | M4-2 (animation pass moves them to named constants in one place) |
 | D8 | `export_presets.cfg` is in `game/.gitignore`, and plain data files are not exported unless a preset's include filter names them | design §3.8 | M2-7 checkpoint, M5-2 |
-| D10 | Views draw a fixed 1920x1080 stage at the top-left while touches are normalized against the whole window. On a 16:10 tablet (checked at 1280x800) the bottom tenth of the screen is an empty grey band and touch `y` drifts up to 10% from what is drawn | boundary 10, design §3.8 | M0-9 (screen fit) |
+| D10 | Views draw a fixed 1920x1080 stage at the top-left while touches are normalized against the whole window. On a 16:10 tablet (checked at 1280x800) the bottom tenth of the screen is an empty grey band and touch `y` drifts up to 10% from what is drawn | boundary 10, design §3.8 | fixed 2026-12-15 (M0-9) |
 | D9 | `tools/voice_lines.csv` and `tools/assets.csv` had unquoted commas in their last column, which Python's `csv.DictReader` splits into extra fields; the Mac tools would have stopped on the first row | — | fixed 2026-12-11 (fields quoted) |
 
 ## Part 2 — what v1.0 needs

@@ -19,6 +19,8 @@ const TARGET_RADIUS := 190.0
 
 var _started := false
 var _corner: CornerHold
+var _fill: ColorRect
+var _bg: Sprite2D
 
 var _hub: InputHub
 var _provider_override: InputProvider = null
@@ -28,13 +30,11 @@ var _no_scene_change := false
 
 
 func _ready() -> void:
-	var bg := Sprite2D.new()
-	bg.centered = false
-	bg.show_behind_parent = true   # children draw over _draw(); keep the big target visible
-	var bg_tex := AssetLibrary.background("shop")
-	if bg_tex != null:
-		bg.texture = bg_tex
-	add_child(bg)
+	# Children draw over _draw(); the backdrop sits behind it so the big target
+	# stays visible. It covers the whole screen, not just the stage.
+	var backdrop := StageBackdrop.build(self, AssetLibrary.background("shop"), true)
+	_fill = backdrop[0]
+	_bg = backdrop[1]
 
 	var title := Label.new()
 	title.text = "Shopkeeper"
@@ -57,6 +57,9 @@ func _ready() -> void:
 	else:
 		_hub = InputHub.ensure(get_tree())
 		_hub.drain()
+
+	get_viewport().size_changed.connect(_on_screen_resized)
+	_on_screen_resized()
 
 
 func _process(delta: float) -> void:
@@ -89,6 +92,19 @@ func _draw() -> void:
 		c + Vector2(s * 0.75, 0),
 	])
 	draw_colored_polygon(tri, Color(1, 1, 1, 0.98))
+
+
+## Center the 16:9 stage in whatever the screen shows and stretch the
+## background over all of it (docs/specs/M0-9.md). Tests call it directly.
+func fit_to(visible: Vector2) -> void:
+	var stage := ScreenFit.stage_in_canvas(visible)
+	position = stage.position
+	StageBackdrop.fit(_fill, _bg, visible, stage.position)
+
+
+func _on_screen_resized() -> void:
+	if is_inside_tree():
+		fit_to(get_viewport().get_visible_rect().size)
 
 
 ## Tests: use this provider instead of the live one (call before add_child).

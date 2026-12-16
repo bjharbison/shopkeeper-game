@@ -53,6 +53,11 @@ too much coordination for her.
 is around each item, as a fraction of screen width. The picture can be small while
 the target is big. This is your main "she can't grab it" dial.
 
+**Any screen shape fits.** From 4:3 to 21:9 the 16:9 play area is centered, the
+background runs to every edge, and a finger lands exactly where things are drawn.
+"Screen width" above means the play area's width, which is the full width on 4:3
+and 16:10 tablets.
+
 **`drop_zone_size`** — default `0.33`, range `0.05`–`1.0`. How wide the customer
 drop strip on the left is. She only has to get the item "over there," not onto a
 precise spot — widen this if delivery feels fiddly.
