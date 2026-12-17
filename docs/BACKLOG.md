@@ -21,8 +21,8 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 ## M1 — Art style choice
 
 - [x] M1-1 [F] Art bake-off: build the same scene (counter, shelf of six items, one customer ordering with a bubble) as three fixtures: A cel-shaded 3D with ink outlines, B layered 2D / 2.5D, C flat vector. Add a few frames of motion for each (customer bounce, item pickup). Save to `docs/screenshots/art-bakeoff/`, write `docs/ART_STYLE.md` with honest trade-offs (look, effort per new item, tablet performance, fit with the slug-named PNG pipeline and Brian's ComfyUI art), and send all three to Brian with SendUserFile. (2026-12-12, 2b35187)
-- [x] M1-2 [BRIAN] Pick a style (or a mix) and write it in `docs/PLAYTEST_NOTES.md` under "Decisions". The pictures and trade-offs are ready: `docs/ART_STYLE.md`. Until then new content uses simple vector sprites under the existing slugs. (2026-12-16, Brian chose B, layered 2D / 2.5D)
-- [ ] M1-3 [F] Unblocked 2026-12-16 (M1-2: style B, layered 2D / 2.5D). Style guide (palette, line, proportions, animation rules, asset sizes, the ComfyUI style words for `tools/comfy_batch.py`) and specs to apply it.
+- [x] M1-2 [BRIAN] Pick a style (or a mix) and write it in `docs/PLAYTEST_NOTES.md` under "Decisions". The pictures and trade-offs are ready: `docs/ART_STYLE.md`. Until then new content uses simple vector sprites under the existing slugs. (2026-12-16, Brian chose B, layered 2D / 2.5D, with A's motion ideas)
+- [ ] M1-3 [F] Unblocked 2026-12-16 (M1-2: style B, layered 2D / 2.5D, with A's motion ideas: a carried item grows and its shadow drops away, things tilt as they move). Style guide (palette, line, proportions, animation rules, asset sizes, the ComfyUI style words for `tools/comfy_batch.py`) and specs to apply it.
 - [ ] M1-4 [O] BLOCKED until M1-3. After M1-3: shop, shelf, customers, shopkeeper and the 8 current items in the chosen style.
 
 ## M2 — Content as data, more of everything
