@@ -75,8 +75,8 @@ these names.
 
 | Folder (`game/assets/…`) | Slug / filename | What it is |
 | --- | --- | --- |
-| `sprites/` | `item_<id>.png` | a shop item; `<id>` ∈ apple, bread, teddy, balloon, flower, fish, cake, hat |
-| `sprites/` | `customer_<n>.png` | a customer, `<n>` = 1..5 |
+| `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (today apple, bread, teddy, balloon, flower, fish, cake, hat) |
+| `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (today 1..5); the file is the customer's `slug` |
 | `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave) |
 | `sprites/` | `coin.png` | the till coin |
 | `backgrounds/` | `shop.png` | shop interior (title + play) |

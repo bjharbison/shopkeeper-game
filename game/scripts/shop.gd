@@ -23,7 +23,6 @@ const DESIGN := Vector2(1920, 1080)
 const CLOSING_SCENE := "res://scenes/closing.tscn"
 const ITEM_TEX_SIZE := 256.0
 const ITEM_DISPLAY_PX := 180.0
-const CUSTOMER_COUNT := 5
 
 # The order bubble (docs/specs/M0-4.md), in design pixels.
 const BUBBLE_SIZE := Vector2(440, 300)
@@ -52,6 +51,7 @@ var _attract: Attract
 var _corner: CornerHold
 
 var _audio: ShopAudio
+var _content: Content
 var _bg: Sprite2D
 var _fill: ColorRect
 var _drop_zone: ColorRect
@@ -73,7 +73,7 @@ var _keeper_home: Vector2 = Vector2.ZERO
 var _held_slot := -1
 var _busy := false          ## true during the success celebration (ignores input)
 var _coins_placed := 0
-var _customer_no := 1       ## 1..CUSTOMER_COUNT — which customer is at the counter
+var _customer_no := 1       ## which customer is at the counter (an id from data/customers.json)
 
 # Latest known pointer, kept so the parent-exit hold can accumulate across frames
 # where a perfectly still finger emits no new events.
@@ -104,7 +104,9 @@ func _ready() -> void:
 	if _model_seed == 0 and dev.get("bot", false):
 		_model_seed = int(dev.get("bot_seed", 1))   # a bot session is repeatable
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
-	_model = ShopModel.new(_config, _model_seed)
+	_content = Content.shared()
+	ShopAudio.set_pitches(_content.pitches())
+	_model = ShopModel.new(_config, _model_seed, _content, "corner_shop")
 	_model.start()
 	# Zones clamps items_on_shelf identically to the model; keep them in lockstep.
 	_zones.configure(_model.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
@@ -473,9 +475,8 @@ func _return_to_slot(slot: int, play_boing: bool) -> void:
 
 # ---------------------------------------------------------------- customer / shelf
 func _present_customer() -> void:
-	var idx := _model.round_index % CUSTOMER_COUNT
-	_customer_no = idx + 1
-	var cust_tex := AssetLibrary.texture("customer_%d" % _customer_no)
+	_customer_no = _model.customer_id()
+	var cust_tex := AssetLibrary.texture(_content.customer(_customer_no).get("slug", "customer_%d" % _customer_no))
 	if cust_tex != null:
 		_customer.texture = cust_tex
 		_customer.scale = _fit_scale(cust_tex, 360.0)

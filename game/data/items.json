@@ -1,0 +1,74 @@
+[
+	{
+		"id": "apple",
+		"name": "apple",
+		"plural": "apples",
+		"article": "an",
+		"color": "red",
+		"shape": "",
+		"subject": "a single shiny red apple"
+	},
+	{
+		"id": "bread",
+		"name": "bread",
+		"plural": "",
+		"article": "some",
+		"color": "",
+		"shape": "",
+		"subject": "a crusty loaf of bread"
+	},
+	{
+		"id": "teddy",
+		"name": "teddy",
+		"plural": "teddies",
+		"article": "a",
+		"color": "brown",
+		"shape": "",
+		"subject": "a cuddly brown teddy bear toy"
+	},
+	{
+		"id": "balloon",
+		"name": "balloon",
+		"plural": "balloons",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a single round party balloon on a short string"
+	},
+	{
+		"id": "flower",
+		"name": "flower",
+		"plural": "flowers",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a single cheerful flower with a green stem"
+	},
+	{
+		"id": "fish",
+		"name": "fish",
+		"plural": "fish",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a plump friendly fish"
+	},
+	{
+		"id": "cake",
+		"name": "cake",
+		"plural": "cakes",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a small frosted birthday cake"
+	},
+	{
+		"id": "hat",
+		"name": "hat",
+		"plural": "hats",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a colourful party hat"
+	}
+]

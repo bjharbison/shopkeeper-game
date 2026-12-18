@@ -119,7 +119,8 @@ const _SFX_VOICES := 6   # small pool so overlapping cues don't cut each other o
 
 ## Device-speech pitch per customer, so each one keeps one voice for the whole
 ## game: 1 child, 2 grandma, 3 dog, 4 robot, 5 rabbit.
-# moves to data/customers.json in M2-2
+## The data (data/customers.json) sets the live table with set_pitches(); these
+## five are the built-in default.
 const _TTS_PITCH := {1: 1.25, 2: 0.95, 3: 1.10, 4: 0.80, 5: 1.35}
 
 const _QUEUE_CAP := 3     # lines waiting behind the one being spoken
@@ -131,6 +132,7 @@ const _LINE_TIMEOUT_S := 10.0
 ## One device voice for the whole run: the voice is looked up once, and its
 ## callbacks stay valid across scene changes.
 static var _device: DeviceSpeech = null
+static var _pitches: Dictionary = {}   ## {} → _TTS_PITCH
 
 var _rate: float = 0.9
 var _tts_on := true
@@ -274,8 +276,14 @@ func clear_spoken_log() -> void:
 	_log.clear()
 
 
+## { customer id: pitch } from the data; {} restores the built-in five.
+static func set_pitches(table: Dictionary) -> void:
+	_pitches = table.duplicate()
+
+
 static func tts_pitch_for(customer_no: int) -> float:
-	return float(_TTS_PITCH.get(customer_no, 1.0))
+	var table: Dictionary = _pitches if not _pitches.is_empty() else _TTS_PITCH
+	return float(table.get(customer_no, 1.0))
 
 
 # --- internals --------------------------------------------------------------

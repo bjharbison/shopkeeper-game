@@ -12,8 +12,9 @@ extends RefCounted
 ## customer ask again. The single ending is "closing time" after a fixed number
 ## of SUCCESSFUL deliveries.
 
-## The shop's stock. Placeholder art exists for each of these (Phase 3 art swaps
-## in; the ids stay). Order and membership on the shelf are chosen from this pool.
+## The corner shop's stock as it was before content moved to data (M2-2). The pool
+## now comes from Content.theme_items(theme); this stays for old callers, and a
+## test keeps it equal to the built-in corner shop.
 const ITEM_POOL := ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"]
 
 var shelf: Array[String] = []        ## item id per slot; size == items_on_shelf
@@ -30,11 +31,17 @@ var _shuffle_every: int = 3
 var _order_slot: int = -1            ## slot holding what the customer asked for
 var _wrong_attempts: int = 0         ## wrong tries on the CURRENT customer
 var _rng := RandomNumberGenerator.new()
+var _content: Content
+var _theme_id := ""
 
 
 ## seed_val > 0 makes item choice deterministic (tests pass a fixed seed); 0 means
-## randomize so real play differs each session.
-func _init(config: GameConfig = null, seed_val: int = 0) -> void:
+## randomize so real play differs each session. content == null → the built-in
+## tables; an unknown theme_id → the first theme.
+func _init(config: GameConfig = null, seed_val: int = 0, content: Content = null, theme_id: String = "corner_shop") -> void:
+	_content = content if content != null else Content.builtin()
+	var ids := _content.theme_ids()
+	_theme_id = theme_id if theme_id in ids else (ids[0] if not ids.is_empty() else "")
 	if config != null:
 		rounds_total = config.rounds_per_session
 		items_on_shelf = config.items_on_shelf
@@ -52,7 +59,7 @@ func start() -> void:
 	till = 0
 	round_index = 0
 	wrong_total = 0
-	var pool := ITEM_POOL.duplicate()
+	var pool := Array(_content.theme_items(_theme_id))
 	_shuffle(pool)
 	var n := clampi(items_on_shelf, 1, pool.size())
 	shelf = []
@@ -90,6 +97,18 @@ func deliver(slot_index: int) -> String:
 		_wrong_attempts += 1
 		wrong_total += 1
 		return "wrong"
+
+
+func theme_id() -> String:
+	return _theme_id
+
+
+## Who is at the counter: the theme's customers in turn, one per round.
+func customer_id() -> int:
+	var ids := _content.theme_customers(_theme_id)
+	if ids.is_empty():
+		return 1
+	return ids[round_index % ids.size()]
 
 
 func is_closing() -> bool:

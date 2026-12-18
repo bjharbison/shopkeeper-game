@@ -47,7 +47,7 @@ The three `.tscn` files are one root node with a script each. Every view is buil
 
 ### One round, end to end
 
-1. `shop.gd._present_customer` picks the sprite `customer_<n>` (`n = round_index % 5 + 1`), asks `ShopAudio.play_order(item, n)`, and lights the hint if `ShopModel.should_hint()`.
+1. `shop.gd._present_customer` asks the model who is next (`ShopModel.customer_id()`, the theme's customers in turn; since M2-2) and shows that customer's sprite slug from `data/customers.json`, asks `ShopAudio.play_order(item, n)`, and lights the hint if `ShopModel.should_hint()`.
 2. Each frame `_pump_provider` drains `provider.poll()`. Samples go to `Attract` and, unless the celebration is running or the game is attracting, to `Select.feed`.
 3. `Select` emits `item_grabbed(slot)`, `item_moved(pos)`, `item_released(slot, delivered)`. `delivered` only means "let go over the customer strip".
 4. On a delivered release `shop.gd` calls `ShopModel.deliver(slot)`: `"correct"` → till +1, next round, maybe a reshuffle; `"wrong"` → nothing changes except `wrong_attempts`, which makes the hint stronger.
@@ -70,7 +70,7 @@ These are the debts the next items pay. None is visible to a child yet.
 | --- | --- | --- | --- |
 | D1 | `title.gd` and `closing.gd` read `InputEvent` directly; `shop.gd._input` forwards raw events and parses the provider CLI args | boundary 3 | fixed 2026-12-14, M0-8 (`InputHub`) |
 | D2 | The order is a text label (`"fish" please!`); customers speak since M0-3 | boundary 2 | M0-4 |
-| D3 | `ITEM_POOL` is a constant in `shop_model.gd`; `CUSTOMER_COUNT` and the choice of customer live in the view | boundary 6, design §3.4 | M2-2 |
+| D3 | `ITEM_POOL` is a constant in `shop_model.gd`; `CUSTOMER_COUNT` and the choice of customer live in the view | boundary 6, design §3.4 | fixed 2026-12-17, M2-2 (`Content` reads `data/items.json`, `customers.json`, `themes.json`; the model picks the customer) |
 | D4 | The closing screen is three sentences of text with no spoken line or picture | boundary 2 | M2-4 / M3-10 (closing gets a spoken line and stickers) |
 | D5 | `ShopAudio` applied `voice_speed` as `pitch_scale`, so slower also meant lower | — | fixed 2026-12-11 (M0-3: clips play at pitch 1.0) |
 | D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | fixed 2026-12-12, M0-5 (`ViewClock`) |

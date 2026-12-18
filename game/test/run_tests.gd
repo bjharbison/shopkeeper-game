@@ -171,6 +171,20 @@ func _initialize() -> void:
 		_test_bot_result_line()
 		_test_bot_does_not_read_the_model()
 
+	print("\n== M2-2 content ==")
+	if _content_scripts_exist():
+		_test_content_files_load()
+		_test_content_builtin_matches_files()
+		_test_content_falls_back()
+		_test_content_problems()
+		_test_content_phrases()
+		_test_content_lines_in_step()
+		_test_content_manifests_in_step()
+		_test_content_golden_no_behavior_change()
+		_test_content_customer_ids()
+		_test_content_audio_pitches()
+		_test_content_shop_source()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -2277,3 +2291,238 @@ func _test_bot_does_not_read_the_model() -> void:
 			clean = false
 			print("    %s mentions _model" % path)
 	_check(clean, "no bot script touches the shop's model")
+
+
+
+# --- M2-2 content -------------------------------------------------------------
+# Loaded by path so a missing file fails the tests, not the parse.
+const CONTENT_PATH := "res://scripts/content.gd"
+const SYNC_PATH := "res://scripts/dev/sync_manifests.gd"
+const GOLDEN_PATH := "res://test/fixtures/serve_golden.json"
+
+
+func _content_scripts_exist() -> bool:
+	var ok := true
+	for path in [CONTENT_PATH, SYNC_PATH]:
+		var exists := ResourceLoader.exists(path)
+		_check(exists, "%s exists" % path)
+		ok = ok and exists
+	return ok
+
+
+func _content_cls():
+	return load(CONTENT_PATH)
+
+
+func _sound_tables() -> Dictionary:
+	var c = _content_cls().builtin()
+	var items := []
+	for id in c.item_ids():
+		items.append(c.item(id))
+	var customers := []
+	for id in c.customer_ids():
+		customers.append(c.customer(id))
+	var themes := []
+	for id in c.theme_ids():
+		themes.append(c.theme(id))
+	return {"items": items, "customers": customers, "themes": themes}
+
+
+func _test_content_files_load() -> void:
+	print("\n[content: the three files load and are sound]")
+	var c = _content_cls().from_dir("res://data/")
+	_check(c.source() == "files", "source is files (got %s)" % c.source())
+	_check(c.problems().is_empty(), "no problems: %s" % ", ".join(c.problems()))
+	_check(c.item_ids().size() == 8, "8 items")
+	_check(c.customer_ids().size() == 5, "5 customers")
+	_check(c.theme_ids().size() == 1, "1 theme")
+	_check(_content_cls().shared().source() == "files", "shared() reads the files")
+
+
+func _test_content_builtin_matches_files() -> void:
+	print("\n[content: the built-in fallback equals the files]")
+	var b = _content_cls().builtin()
+	var f = _content_cls().from_dir("res://data/")
+	_check(Array(ShopModelCls.ITEM_POOL) == Array(b.theme_items("corner_shop")), "ITEM_POOL == builtin corner_shop items")
+	_check(b.item_ids() == f.item_ids(), "same item ids in order")
+	var same := true
+	for id in f.item_ids():
+		if b.item(id) != f.item(id):
+			same = false
+			print("    item differs: %s" % id)
+	_check(same, "every item has the same fields")
+	same = b.customer_ids() == f.customer_ids()
+	for id in f.customer_ids():
+		if b.customer(id) != f.customer(id):
+			same = false
+			print("    customer differs: %d" % id)
+	_check(same, "every customer has the same fields")
+	same = b.theme_ids() == f.theme_ids()
+	for id in f.theme_ids():
+		if b.theme(id) != f.theme(id):
+			same = false
+			print("    theme differs: %s" % id)
+	_check(same, "every theme has the same fields")
+	_check(b.source() == "builtin", "builtin() says builtin")
+
+
+func _test_content_falls_back() -> void:
+	print("\n[content: a missing or broken file falls back to the built-in tables]")
+	var c = _content_cls().from_dir("res://test/fixtures/no_such_dir/")
+	_check(c.source() == "builtin" and c.item_ids().size() == 8, "missing dir → builtin, 8 items")
+	var dir := "user://bad_content/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var src = _content_cls().from_dir("res://data/")
+	for name in ["customers.json", "themes.json"]:
+		var w := FileAccess.open(dir + name, FileAccess.WRITE)
+		w.store_string(FileAccess.get_file_as_string("res://data/" + name))
+		w.close()
+	var f := FileAccess.open(dir + "items.json", FileAccess.WRITE)
+	f.store_string("[")
+	f.close()
+	var bad = _content_cls().from_dir(dir)
+	_check(bad.source() == "builtin" and bad.item_ids().size() == 8, "items.json containing '[' → builtin")
+	_check(src.source() == "files", "the real files are untouched")
+
+
+func _test_content_problems() -> void:
+	print("\n[content: problems() names each fault once]")
+	var cls = _content_cls()
+	var t := _sound_tables()
+	var sound = cls.from_tables(t["items"], t["customers"], t["themes"])
+	_check(sound.source() == "tables", "from_tables says tables")
+	_check(sound.problems().is_empty(), "a sound table has no problems")
+	# Each case: [label, mutate(t) -> void via lambda, id the problem must name]
+	var cases := [
+		["duplicate item id", func(x): x["items"].append(x["items"][0].duplicate()), "apple"],
+		["bad id", func(x): x["items"].append(_item_row("Big Apple")), "Big Apple"],
+		["missing key", func(x): x["items"][1].erase("subject"), "bread"],
+		["bad article", func(x): x["items"][2]["article"] = "the", "teddy"],
+		["empty name", func(x): x["items"][3]["name"] = "", "balloon"],
+		["empty plural", func(x): x["items"][4]["plural"] = "", "flower"],
+		["bad color", func(x): x["items"][5]["color"] = "plaid", "fish"],
+		["bad shape", func(x): x["items"][6]["shape"] = "blob", "cake"],
+		["customer id below 1", func(x): x["customers"].append({"id": 0, "slug": "customer_0", "name": "nobody", "tts_pitch": 1.0, "subject": "x"}), "0"],
+		["bad slug", func(x): x["customers"][1]["slug"] = "grandma", "2"],
+		["pitch out of range", func(x): x["customers"][2]["tts_pitch"] = 3.0, "3"],
+		["theme names an unknown item", func(x): x["themes"][0]["items"].append("rocket"), "rocket"],
+		["theme names an unknown customer", func(x): x["themes"][0]["customers"].append(9), "9"],
+		["theme lists an item twice", func(x): x["themes"][0]["items"].append("apple"), "apple"],
+		["theme with fewer than 2 items", func(x): x["themes"][0]["items"] = ["apple"], "corner_shop"],
+		["theme with no customer", func(x): x["themes"][0]["customers"] = [], "corner_shop"],
+		["no theme", func(x): x["themes"].clear(), "theme"],
+	]
+	for case in cases:
+		var x: Dictionary = _sound_tables()
+		case[1].call(x)
+		var c = cls.from_tables(x["items"], x["customers"], x["themes"])
+		var p: PackedStringArray = c.problems()
+		_check(p.size() == 1 and p[0].find(str(case[2])) >= 0, "%s → one problem naming %s (got %s)" % [case[0], case[2], " | ".join(p)])
+
+
+func _item_row(id: String) -> Dictionary:
+	return {"id": id, "name": "thing", "plural": "things", "article": "a", "color": "", "shape": "", "subject": "a thing"}
+
+
+func _test_content_phrases() -> void:
+	print("\n[content: phrases]")
+	var c = _content_cls().shared()
+	_check(c.phrase("apple") == "an apple", "apple → an apple")
+	_check(c.phrase("bread") == "some bread", "bread → some bread")
+	_check(c.phrase("nope") == "", "unknown → empty")
+	_check(c.order_text("apple") == "Can I have an apple, please?", "order text")
+	_check(c.oops_text("bread") == "Hee hee, that's some bread!", "oops text")
+	_check(c.themes_of("apple") == PackedStringArray(["corner_shop"]), "themes_of(apple)")
+	_check(c.item("nope").is_empty() and not c.has_item("nope") and c.has_item("hat"), "item()/has_item()")
+
+
+func _test_content_lines_in_step() -> void:
+	print("\n[content: every item's lines match the data]")
+	var c = _content_cls().shared()
+	var ok := true
+	for id in c.item_ids():
+		if LinesCls.text("order_" + id) != c.order_text(id) or LinesCls.text("oops_" + id) != c.oops_text(id):
+			ok = false
+			print("    lines differ for %s" % id)
+	_check(ok, "order_/oops_ lines == data for all %d items" % c.item_ids().size())
+
+
+func _test_content_manifests_in_step() -> void:
+	print("\n[content: the Mac manifests are in step with the data]")
+	var sync = load(SYNC_PATH)
+	var root := ProjectSettings.globalize_path("res://").path_join("../tools/").simplify_path()
+	var assets_csv := FileAccess.get_file_as_string(root.path_join("assets.csv"))
+	var voice_csv := FileAccess.get_file_as_string(root.path_join("voice_lines.csv"))
+	_check(assets_csv != "" and voice_csv != "", "both CSVs read")
+	var c = _content_cls().shared()
+	var m: Dictionary = sync.missing_rows(c, assets_csv, voice_csv)
+	_check(m["assets"].is_empty() and m["voice"].is_empty(), "nothing missing (assets %d, voice %d)" % [m["assets"].size(), m["voice"].size()])
+	var t := _sound_tables()
+	var kite := {"id": "kite", "name": "kite", "plural": "kites", "article": "a", "color": "", "shape": "", "subject": "a bright kite"}
+	t["items"].append(kite)
+	t["themes"][0]["items"].append("kite")
+	var c2 = _content_cls().from_tables(t["items"], t["customers"], t["themes"])
+	var m2: Dictionary = sync.missing_rows(c2, assets_csv, voice_csv)
+	_check(m2["assets"] == PackedStringArray(['item_kite,sprites,"a bright kite, one object, isolated on a plain flat background"']), "one assets row: %s" % str(m2["assets"]))
+	_check(m2["voice"] == PackedStringArray(['order_kite,af_heart,0.95,"Can I have a kite, please?"', 'oops_kite,af_heart,0.95,"Hee hee, that\'s a kite!"']), "two voice rows: %s" % str(m2["voice"]))
+
+
+func _test_content_golden_no_behavior_change() -> void:
+	print("\n[content: the shop plays exactly as before (golden file)]")
+	var golden = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN_PATH))
+	_check(golden is Dictionary and golden.size() == 60, "golden file has 60 runs")
+	if not golden is Dictionary:
+		return
+	var shared = _content_cls().shared()
+	for with_content in [false, true]:
+		var bad := 0
+		for n in [3, 6, 8]:
+			for s in range(1, 21):
+				var cfg = GameConfigCls.new()
+				cfg.set_overrides({"items_on_shelf": n})
+				var m = ShopModelCls.new(cfg, s, shared, "corner_shop") if with_content else ShopModelCls.new(cfg, s)
+				m.start()
+				var want: Dictionary = golden["%d/%d" % [n, s]]
+				for i in 10:
+					if ",".join(m.shelf) != want["shelf_before_turn"][i] or m.order_item() != want["order"][i]:
+						bad += 1
+						break
+					m.deliver(m.order_slot())
+				if not m.is_closing():
+					bad += 1
+		_check(bad == 0, "%s: all 60 runs match (%d differ)" % ["with content" if with_content else "no content", bad])
+
+
+func _test_content_customer_ids() -> void:
+	print("\n[content: who comes in]")
+	var cfg = GameConfigCls.new()
+	cfg.set_overrides({"rounds_per_session": 20})
+	var m = ShopModelCls.new(cfg, 1, _content_cls().shared(), "corner_shop")
+	m.start()
+	var ids := []
+	for i in 12:
+		ids.append(m.customer_id())
+		m.deliver(m.order_slot())
+	_check(ids == [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2], "customer_id over 12 rounds: %s" % str(ids))
+	_check(m.theme_id() == "corner_shop", "theme_id")
+	var odd = ShopModelCls.new(cfg, 1, _content_cls().shared(), "moon_base")
+	_check(odd.theme_id() == "corner_shop", "an unknown theme → the first theme")
+	var plain = ShopModelCls.new(cfg, 1)
+	plain.start()
+	_check(plain.customer_id() == 1 and plain.theme_id() == "corner_shop", "no content → builtin corner shop")
+
+
+func _test_content_audio_pitches() -> void:
+	print("\n[content: customer pitches can come from data]")
+	ShopAudioCls.set_pitches({7: 1.5})
+	_check(is_equal_approx(ShopAudioCls.tts_pitch_for(7), 1.5), "set_pitches({7: 1.5}) → 1.5")
+	ShopAudioCls.set_pitches({})
+	_check(is_equal_approx(ShopAudioCls.tts_pitch_for(1), 1.25), "set_pitches({}) restores the built-in five")
+	_check(is_equal_approx(ShopAudioCls.tts_pitch_for(99), 1.0), "unknown customer → 1.0")
+
+
+func _test_content_shop_source() -> void:
+	print("\n[content: shop.gd takes customers from the model]")
+	var src := FileAccess.get_file_as_string("res://scripts/shop.gd")
+	_check(src.find("CUSTOMER_COUNT") < 0, "no CUSTOMER_COUNT in shop.gd")
+	_check(src.find("% 5") < 0, "no '% 5' in shop.gd")

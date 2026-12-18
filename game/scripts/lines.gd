@@ -112,6 +112,27 @@ static func table_from_csv_text(csv: String) -> Dictionary:
 	return table
 
 
+## Every data row of a CSV as { header name: field }. Skips blank lines and
+## lines starting with '#'; the first remaining row is the header.
+static func csv_rows(csv: String) -> Array:
+	var rows: Array = []
+	var header := PackedStringArray()
+	for raw in csv.split("\n"):
+		var line := raw.strip_edges()
+		if line == "" or line.begins_with("#"):
+			continue
+		var fields := parse_csv_line(line)
+		if header.is_empty():
+			for f in fields:
+				header.append(f.strip_edges())
+			continue
+		var row := {}
+		for i in header.size():
+			row[header[i]] = fields[i].strip_edges() if i < fields.size() else ""
+		rows.append(row)
+	return rows
+
+
 static func _ensure() -> void:
 	if not _loaded:
 		load_table()

@@ -1,0 +1,27 @@
+[
+	{
+		"id": "corner_shop",
+		"name": "corner shop",
+		"listed": true,
+		"background": "shop",
+		"closing_background": "shop_sunset",
+		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"items": [
+			"apple",
+			"bread",
+			"teddy",
+			"balloon",
+			"flower",
+			"fish",
+			"cake",
+			"hat"
+		],
+		"customers": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	}
+]

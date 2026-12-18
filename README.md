@@ -46,9 +46,11 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     corner_hold.gd    # the hidden parent-exit gesture (pure, tested)
     audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
     lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
+    content.gd        # Content: items, customers and themes from data/*.json (falls back to built-in tables)
     boot.gd           # the main scene: opens the title, or a dev mode when a dev flag is given
     view_clock.gd     # ViewClock: the one clock looks animate from (frozen for screenshots)
     dev/gen_lines.gd  # dev tool behind tools/gen_lines.sh
+    dev/sync_manifests.gd # dev tool behind tools/sync_manifests.sh
     dev/dev_args.gd   # DevArgs: the only parser of dev flags (--screenshot, --fixture, --bot ...)
     dev/fixtures.gd   # Fixtures: named game states (title, shop_order, shop_drag, closing ...)
     dev/screenshot.gd # ScreenshotRun: renders one fixture to a PNG and quits
@@ -64,6 +66,9 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     main.tscn/.gd     # Phase 1 input-seam demo (kept; no longer the entry point)
     bakeoff.tscn      # dev-only: art-style comparison, not on the game path
   data/
+    items.json        # what the shops sell: id, name, plural, article, color, shape, art subject
+    customers.json    # who comes in: id, sprite slug, name, device-speech pitch, art subject
+    themes.json       # which shop: its items, its customers, its backgrounds
     lines.json        # GENERATED from tools/voice_lines.csv by tools/gen_lines.sh
   assets/
     sprites/ backgrounds/ sfx/ voice/   # PLACEHOLDER art + beeps (see tools/)
@@ -72,6 +77,7 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   assets.csv          # item/character manifest -> comfy_batch.py
   voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
+  sync_manifests.sh   # append the rows game/data/*.json needs to assets.csv and voice_lines.csv, then gen_lines
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
   bot.sh              # the bot plays one whole session headless; prints "BOT ok ..." or "BOT fail ..."
@@ -156,6 +162,15 @@ Edit a value, restart the game, done. The knobs:
 speech, saying the same words. The words live in `tools/voice_lines.csv`; after
 editing it run `bash tools/gen_lines.sh` to refresh `game/data/lines.json` (a test
 fails if the two differ). On a device with no voice the game is simply silent.
+
+**Add an item.** Add a row to `game/data/items.json` (every key, `""` for an
+empty one) and its id to a theme's `items` in `game/data/themes.json`, then run
+`bash tools/sync_manifests.sh`. It appends the item's art row to
+`tools/assets.csv` and its `order_`/`oops_` lines to `tools/voice_lines.csv`
+(never editing an existing row), refreshes `game/data/lines.json`, and prints
+`SYNC assets=+1 voice=+2`. A test fails if the data and the manifests disagree.
+If a data file is missing or broken the game warns and uses the built-in tables
+in `game/scripts/content.gd`.
 
 A gentler first-session starting point and how to walk it back toward the
 defaults is in [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
