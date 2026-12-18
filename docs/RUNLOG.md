@@ -249,3 +249,18 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M1-2, the style choice (`docs/ART_STYLE.md`). Runs do not wait.
 - **Progress:** 14 of 49 backlog items done.
 - **Next:** Build run takes M2-2 (content as data; M1 is blocked on Brian). Tomorrow's Design run takes M4-1 (specs for the feel milestone), or M1-3 if Brian has chosen a style.
+
+## 2026-12-17 — Build run
+
+- **Item:** M2-2, items, customers and themes move to data files. On `main` (f0fdd13). Suite went from 489 to 549 assertions, green.
+- **Start state:** `main` green (489), every `run/*` branch merged. Brian chose art style B on 2026-12-16 (M1-2 done, M1-3 unblocked). **Today's Design run left no trace** (no commit, no branch, no log entry), the second day running; M1-3 is still open. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **Why M2-2 and not M1:** M1's open items are M1-3 (`[F]`, the Design run's) and M1-4 (blocked until M1-3), and M1 has no `[O-free]` item. Read as the 2026-12-16 run did: the Build run takes the top unblocked, specced `[O]` item, which is M2-2. It does not touch how anything looks, so it cannot conflict with the style guide M1-3 will write.
+- **What changed for the child:** nothing. 60 golden runs (shelf 3/6/8 × seeds 1..20, recorded before any of this) play the same shelves and orders, with and without the data; all 36 screenshots from `tools/screenshot.sh --all` are byte-identical to `main` before the item; the bot's result lines are unchanged.
+- **How it is built:** `game/data/items.json`, `customers.json`, `themes.json`, read by `Content` (pure; falls back to `Content.builtin()` with a warning when a file is missing, broken or unsound). `ShopModel` takes its pool from the theme and says who is at the counter (`customer_id()`); `shop.gd` no longer counts customers. `ShopAudio.set_pitches()` takes the voices from the data. `tools/sync_manifests.sh` appends missing rows to `tools/assets.csv` and `tools/voice_lines.csv` and regenerates `lines.json`; today it prints `SYNC assets=+0 voice=+0` and leaves `git status` clean. README has "Add an item".
+- **Calls made and why** (in `docs/specs/M2-2.md`, "Notes from the build"): a manifest row counts as present by its slug, so the few existing rows with slightly different wording stay as they are; `problems()` checks the keys of all three tables and reports each fault once; whole JSON numbers become ints so customer ids match. Found on the way: a `--script` run with a new `class_name` hangs until `--import` has run; `sync_manifests.sh` imports first.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.4 max_idle=1.0` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.1 max_idle=3.1` (one theme exists).
+- **Screenshot:** `shop_order` at 1920x1080 from `main`; unchanged, as the item requires.
+- **Failed:** nothing.
+- **Waiting on Brian:** nothing. (Worth a look: two Design runs in a row have left no trace.)
+- **Progress:** 16 of 49 backlog items done.
+- **Next:** Tomorrow's Design run takes M1-3, the style guide for B with A's motion ideas. Next Build run takes M2-3, the activity interface.
