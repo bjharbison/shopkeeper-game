@@ -29,7 +29,7 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 - [x] M2-1 [F] Specs for M2-2 to M2-6. (2026-12-13, c656db2)
 - [x] M2-2 [O] Items, customers and themes move to data files; `ShopModel` reads them; `tools/assets.csv` and `tools/voice_lines.csv` stay in step. No behavior change; tests prove it. Spec: `docs/specs/M2-2.md`. (2026-12-17, f0fdd13)
-- [ ] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one. Spec: `docs/specs/M2-3.md`. Needs M2-2, M0-4, M0-6, M0-8.
+- [x] M2-3 [O] Activity interface: a session is a sequence of activities; plain serving becomes the first one. Spec: `docs/specs/M2-3.md`. Needs M2-2, M0-4, M0-6, M0-8. (2026-12-18, 4569af3)
 - [ ] M2-4a [O] (M2-4 split on 2026-12-13, first half) Theme data for fruit stand, bakery, toy shop and pet shop, 10 items each (41 items in all); a drawn picture for every item, replacing the boxes with the item's name written on them; a different shop each session. Spec: `docs/specs/M2-4a.md`. Needs M2-2, M2-3.
 - [ ] M2-4b [O] (second half) A start screen a child can use alone: one big picture button per shop, named aloud on touch; each shop's own wall, awning and shelf boards; no captioned placeholder backgrounds. Spec: `docs/specs/M2-4b.md`. Needs M2-4a, M0-8, M0-9.
 - [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions. Spec: `docs/specs/M2-5.md`. Needs M2-2, M2-3, M2-4a.

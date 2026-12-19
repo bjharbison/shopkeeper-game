@@ -264,3 +264,18 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing. (Worth a look: two Design runs in a row have left no trace.)
 - **Progress:** 16 of 49 backlog items done.
 - **Next:** Tomorrow's Design run takes M1-3, the style guide for B with A's motion ideas. Next Build run takes M2-3, the activity interface.
+
+## 2026-12-18 — Build run
+
+- **Item:** M2-3, a session is a sequence of activities; serving is the first one. On `main` (4569af3). Suite went from 549 to 613 assertions, green.
+- **Start state:** `main` green (549), every `run/*` branch merged. **Today's Design run left no trace** (no commit, no branch, no log entry), the third day running; M1-3 (style guide) is still open. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **Why M2-3:** M1's open items are M1-3 (`[F]`) and M1-4 (blocked on M1-3), with no `[O-free]` item, so as on 2026-12-16 and 12-17 the Build run takes the top unblocked, specced `[O]` item. It changes nothing anyone can see, so it cannot conflict with the coming style guide.
+- **What changed for the child:** nothing. All 36 screenshots from `tools/screenshot.sh --all` are byte-identical to `main` before the item; bot seeds 1 to 3 in both modes print the same `wrong=` and `actions=` as before; the 60 golden serving runs replay exactly through a `Session`.
+- **How it is built:** `Activity` (base, harmless defaults), `ServeActivity` (adapter over `ShopModel`), `Session` (a plan of activities; activity `i` seeded `seed + i * 7919`; till = turns finished across the plan). `Zones` has destinations by index (default: the customer strip); `Select` emits `item_released(source, dest)`. `shop.gd` drives the session and reads only the current activity; `ShopModel.wrong_total` moved to `Session.wrong_total`.
+- **Calls made and why** (in `docs/specs/M2-3.md`, "Notes from the build"): `bot_run.gd` needed no change (it already read the numbers from `bot_observe()`); `shop.gd` got the `_no_scene_change` test hook title and closing already have, so the ten-round scene test can reach closing; two older tests follow the renames (`_present_turn()`, `model()`); the bot's rules test now plays through a `Session`. `docs/ARCHITECTURE.md` §2.4 now matches what was built.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.4 max_idle=1.0` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.3 max_idle=3.1` (one theme exists).
+- **Screenshot:** `shop_order` at 1920x1080 from `main`; byte-identical to before, as the item requires.
+- **Failed:** nothing.
+- **Waiting on Brian:** nothing to decide. Worth a look: the Design run has left no trace three days running (12-16, 12-17, 12-18), so M1-3 and new specs are not moving.
+- **Progress:** 17 of 49 backlog items done.
+- **Next:** Tomorrow's Design run takes M1-3, the style guide for B with A's motion ideas. Next Build run takes M2-4a (four more shops, 41 drawn items).
