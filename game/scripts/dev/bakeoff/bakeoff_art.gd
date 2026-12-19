@@ -12,7 +12,7 @@ extends RefCounted
 
 enum Mode { FLAT, SHADED, INK }
 
-const OUTLINE_SHADED := Color(0.36, 0.22, 0.16)
+const OUTLINE_SHADED := Style.OUTLINE   ## docs/STYLE_GUIDE.md; the chosen style
 const OUTLINE_INK := Color(0.13, 0.10, 0.15)
 
 const SKIN := Color(0.90, 0.69, 0.52)
@@ -247,8 +247,8 @@ static func bounds(pts: PackedVector2Array) -> Rect2:
 ## Per-vertex colours: lighter and warmer at the top, darker and cooler below.
 static func _gradient(src: PackedVector2Array, col: Color) -> PackedColorArray:
 	var b := bounds(src)
-	var light := col.lerp(Color(1.0, 0.97, 0.86, col.a), 0.30)
-	var dark := col.lerp(Color(0.30, 0.16, 0.30, col.a), 0.34)
+	var light := Style.lit(col)
+	var dark := Style.shaded(col)
 	var out := PackedColorArray()
 	for v in src:
 		var t := 0.5
@@ -266,7 +266,7 @@ static func _shine(ci: CanvasItem, src: PackedVector2Array, xf: Transform2D, mod
 	var b := bounds(src)
 	var c := b.position + Vector2(b.size.x * 0.30, b.size.y * 0.24)
 	var blob := ellipse(c, b.size.x * 0.13, b.size.y * 0.075, -32.0, 20)
-	var a := 0.42 if mode == Mode.SHADED else 0.85
+	var a := Style.SHINE_ALPHA if mode == Mode.SHADED else 0.85
 	ci.draw_colored_polygon(xf * blob, Color(1, 1, 1, a))
 
 

@@ -198,6 +198,17 @@ func _initialize() -> void:
 		await _test_shop_holds_a_session()
 		_test_activities_stay_plain()
 
+	print("\n== M1-3 style and carry pose ==")
+	if _style_scripts_exist():
+		_test_style_constants()
+		_test_carry_pose_rest_and_lift()
+		_test_carry_pose_tilt()
+		_test_carry_pose_steady_hand()
+		_test_carry_pose_release()
+		_test_carry_pose_any_frame_rate()
+		_test_carry_pose_shadow()
+		_test_style_stays_plain()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -2782,3 +2793,151 @@ func _test_activities_stay_plain() -> void:
 				print("    %s mentions %s" % [path, needle])
 	_check(clean, "no extends Node, Texture, Sprite or get_tree in activity.gd, serve_activity.gd, session.gd")
 	_check(not "wrong_total" in ShopModelCls.new().get_property_list().map(func(p): return p["name"]), "ShopModel.wrong_total is gone")
+
+
+# ------------------------------------------------- M1-3 style and carry pose --
+# docs/STYLE_GUIDE.md. Loaded by path so a missing file fails the tests, not the parse.
+const STYLE_PATH := "res://scripts/style.gd"
+const CARRY_POSE_PATH := "res://scripts/carry_pose.gd"
+
+
+func _style_scripts_exist() -> bool:
+	var ok := true
+	for path in [STYLE_PATH, CARRY_POSE_PATH]:
+		var exists := ResourceLoader.exists(path)
+		_check(exists, "%s exists" % path)
+		ok = ok and exists
+	return ok
+
+
+## A pose stepped `seconds` at `fps`, held, moving at `speed` stage widths a second.
+func _carried(seconds: float, fps: float, speed: float, start_x: float = 0.5):
+	var pose = load(CARRY_POSE_PATH).new()
+	var dt := 1.0 / fps
+	var x := start_x
+	for i in int(round(seconds * fps)):
+		x += speed * dt
+		pose.step(dt, true, x)
+	return pose
+
+
+func _test_style_constants() -> void:
+	print("\n[style: one set of numbers]")
+	var st = load(STYLE_PATH)
+	_check(BakeoffArtCls.OUTLINE_SHADED == st.OUTLINE, "the painter's outline is Style.OUTLINE")
+	var red := Color(0.9, 0.2, 0.2)
+	_check(st.lit(red).get_luminance() > red.get_luminance(), "lit() is lighter")
+	_check(st.shaded(red).get_luminance() < red.get_luminance(), "shaded() is darker")
+	_check(is_equal_approx(st.lit(Color(0.9, 0.2, 0.2, 0.5)).a, 0.5) and is_equal_approx(st.shaded(Color(0.9, 0.2, 0.2, 0.5)).a, 0.5), "lit() and shaded() keep alpha")
+	# The painter shades with the same two ends: top-left vertex lit, bottom-right shaded.
+	var sq := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	var cols: PackedColorArray = BakeoffArtCls._gradient(sq, red)
+	_check(cols[0].is_equal_approx(st.lit(red)) and cols[2].is_equal_approx(st.shaded(red)), "the painter's gradient runs from Style.lit to Style.shaded")
+	_check(st.CARRY_SCALE > 1.0 and st.CARRY_SCALE <= 1.25, "a carried thing grows a little (at most a quarter)")
+	_check(st.TILT_MAX_DEG > 0.0 and st.TILT_MAX_DEG <= 12.0, "tilt stays gentle (at most 12 degrees)")
+	_check(st.SHADOW_LIFT_STRENGTH < st.SHADOW_REST_STRENGTH, "a lifted shadow is fainter")
+	_check(st.SHADOW_LIFT_OFFSET.y > st.SHADOW_REST_OFFSET.y and st.SHADOW_LIFT_OFFSET.x > st.SHADOW_REST_OFFSET.x, "a lifted shadow drops down and to the right (light from the upper left)")
+	_check(st.OUTLINE_PX_AT_512 == 10.0 and st.ITEM_PX == 256 and st.ITEM_FILL == 0.86, "sprite numbers match docs/specs/M2-4a.md")
+
+
+func _test_carry_pose_rest_and_lift() -> void:
+	print("\n[carry pose: rest and lift]")
+	var st = load(STYLE_PATH)
+	var pose = load(CARRY_POSE_PATH).new()
+	_check(pose.lift == 0.0 and pose.tilt == 0.0 and pose.scale_mul() == 1.0, "fresh: on the shelf, upright, own size")
+	var last := 0.0
+	var rising := true
+	for i in 30:
+		pose.step(1.0 / 60.0, true, 0.5)
+		rising = rising and pose.lift >= last and pose.lift <= 1.0
+		last = pose.lift
+	_check(rising, "lift only rises while held and never passes 1")
+	_check(pose.lift > 0.99, "fully lifted within half a second (got %.3f)" % pose.lift)
+	_check(absf(pose.scale_mul() - st.CARRY_SCALE) < 0.005, "carried scale is Style.CARRY_SCALE")
+	_check(pose.tilt == 0.0, "held still: no tilt")
+	var quick = _carried(0.1, 60.0, 0.0)
+	_check(quick.lift > 0.6, "most of the lift happens in the first tenth of a second (got %.2f)" % quick.lift)
+
+
+func _test_carry_pose_tilt() -> void:
+	print("\n[carry pose: tilt]")
+	var st = load(STYLE_PATH)
+	var cap := deg_to_rad(st.TILT_MAX_DEG)
+	var right = _carried(0.5, 60.0, 0.5)
+	var left = _carried(0.5, 60.0, -0.5)
+	_check(right.tilt > deg_to_rad(4.0) and right.tilt <= cap + 0.0001, "carried right at an easy pace: leans right, 4 degrees to the cap (got %.1f)" % rad_to_deg(right.tilt))
+	_check(absf(right.tilt + left.tilt) < 0.0001, "carried left: the mirror image")
+	var fast = _carried(1.0, 60.0, 4.0, 0.0)   # long enough to settle
+	_check(absf(fast.tilt - cap) < 0.002, "a fast swipe stops at the cap (got %.1f degrees)" % rad_to_deg(fast.tilt))
+	var jump = load(CARRY_POSE_PATH).new()
+	jump.step(1.0 / 60.0, true, 0.1)
+	jump.step(1.0 / 60.0, true, 0.9)   # tap-tap: the thing jumps across the stage in one frame
+	_check(absf(jump.tilt) <= cap + 0.0001 and not is_nan(jump.tilt), "a jump across the stage cannot pass the cap")
+	var slow = _carried(1.0, 60.0, 0.03)
+	_check(slow.tilt == 0.0, "a very slow drift does not tilt at all")
+
+
+func _test_carry_pose_steady_hand() -> void:
+	print("\n[carry pose: a shaky finger]")
+	var pose = load(CARRY_POSE_PATH).new()
+	var worst := 0.0
+	for i in 120:
+		pose.step(1.0 / 60.0, true, 0.5 + (0.002 if i % 2 == 0 else -0.002))
+		worst = maxf(worst, absf(pose.tilt))
+	_check(worst < deg_to_rad(0.5), "a finger trembling by 4 px does not rock the thing (worst %.2f degrees)" % rad_to_deg(worst))
+
+
+func _test_carry_pose_release() -> void:
+	print("\n[carry pose: release]")
+	var pose = _carried(0.5, 60.0, 0.5)
+	var last_lift: float = pose.lift
+	var falling := true
+	for i in 30:
+		pose.step(1.0 / 60.0, false, 0.75)
+		falling = falling and pose.lift <= last_lift and pose.lift >= 0.0
+		last_lift = pose.lift
+	_check(falling, "lift only falls after release")
+	_check(pose.lift < 0.01 and absf(pose.tilt) < deg_to_rad(0.5), "half a second after release it sits flat and upright")
+	pose.step(1.0 / 60.0, true, 0.2)   # picked up again somewhere else
+	_check(pose.tilt >= -0.0001 and absf(pose.tilt) < deg_to_rad(0.5), "the next pick-up does not inherit a speed from the last carry")
+	pose.reset()
+	_check(pose.lift == 0.0 and pose.tilt == 0.0, "reset() puts it back on the shelf at once")
+
+
+func _test_carry_pose_any_frame_rate() -> void:
+	print("\n[carry pose: frame rate]")
+	var a = _carried(0.2, 30.0, 0.4)
+	var b = _carried(0.2, 120.0, 0.4)
+	_check(absf(a.lift - b.lift) < 0.02 and absf(a.tilt - b.tilt) < deg_to_rad(1.0), "30 and 120 frames a second give the same pose (lift %.3f / %.3f, tilt %.2f / %.2f)" % [a.lift, b.lift, rad_to_deg(a.tilt), rad_to_deg(b.tilt)])
+	var pose = load(CARRY_POSE_PATH).new()
+	pose.step(0.0, true, 0.5)
+	pose.step(-1.0, true, 0.6)
+	_check(pose.lift == 0.0 and pose.tilt == 0.0, "a zero or negative step changes nothing")
+	pose.step(5.0, true, 0.6)
+	_check(pose.lift <= 1.0 and not is_nan(pose.lift) and not is_nan(pose.tilt), "a long hitch is safe")
+
+
+func _test_carry_pose_shadow() -> void:
+	print("\n[carry pose: shadow]")
+	var st = load(STYLE_PATH)
+	var pose = load(CARRY_POSE_PATH).new()
+	_check(pose.shadow_offset(180.0).is_equal_approx(st.SHADOW_REST_OFFSET * 180.0), "at rest the shadow sits under the thing")
+	_check(pose.shadow_half(180.0).is_equal_approx(st.SHADOW_REST_HALF * 180.0), "at rest the shadow is the rest size")
+	_check(is_equal_approx(pose.shadow_strength(), st.SHADOW_REST_STRENGTH), "at rest the shadow is at rest strength")
+	var up = _carried(0.5, 60.0, 0.0)
+	_check(up.shadow_offset(180.0).distance_to(st.SHADOW_LIFT_OFFSET * 180.0) < 1.0, "lifted: the shadow has dropped away (got %s)" % str(up.shadow_offset(180.0)))
+	_check(up.shadow_half(180.0).y > pose.shadow_half(180.0).y, "lifted: the shadow is softer and larger")
+	_check(absf(up.shadow_strength() - st.SHADOW_LIFT_STRENGTH) < 0.01, "lifted: the shadow is fainter")
+	_check(pose.shadow_offset(90.0).is_equal_approx(pose.shadow_offset(180.0) * 0.5), "the shadow scales with the thing's drawn size")
+
+
+func _test_style_stays_plain() -> void:
+	print("\n[style: plain scripts]")
+	var clean := true
+	for path in [STYLE_PATH, CARRY_POSE_PATH]:
+		var src := FileAccess.get_file_as_string(path)
+		for needle in ["extends Node", "Texture", "Sprite", "get_tree", "Tween"]:
+			if src.find(needle) >= 0:
+				clean = false
+				print("    %s mentions %s" % [path, needle])
+	_check(clean, "no nodes, textures, sprites or tweens in style.gd and carry_pose.gd")
