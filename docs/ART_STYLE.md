@@ -1,5 +1,7 @@
 # Art style: three options to choose from
 
+**Decided 2026-12-16: B, layered 2D / 2.5D, with A's motion ideas.** The style guide is `docs/STYLE_GUIDE.md`. The rest of this page is the comparison as Brian saw it.
+
 Written by the Design run on 2026-12-12 (backlog M1-1). **The choice is Brian's** (M1-2). Write it in `docs/PLAYTEST_NOTES.md` under "Decisions": one letter is enough, and a mix is fine ("B, but with C's bubble"). Until then nothing in the playable game changes and new content keeps using simple sprites under the existing slugs.
 
 ## The pictures

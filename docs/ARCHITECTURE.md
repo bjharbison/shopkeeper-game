@@ -177,6 +177,8 @@ var wrong_total: int                                 # every "again"; nothing in
 
 ### 2.5 A view that can be swapped (M1-1 proves it, M1-4 applies it)
 
+Brian chose style B (layered 2D) on 2026-12-16. The look's numbers are in `scripts/style.gd` (`Style`) and the carry motion in `scripts/carry_pose.gd` (`CarryPose`); both are plain scripts with no nodes, read by the views and by the sprite tool. `docs/STYLE_GUIDE.md` explains them; `docs/specs/M1-4a.md` and `M1-4b.md` apply them.
+
 The controller must not care whether the shop is flat vector, layered 2D or cel-shaded 3D. The split:
 
 ```

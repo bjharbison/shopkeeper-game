@@ -94,7 +94,8 @@ CLAUDE.md             # hard boundaries for anyone (or any run) working in this 
 docs/
   ARCHITECTURE.md     # how the code fits together today, and the changes v1.0 needs
   LEARNING.md         # what a 4-5 year old can do, the skills ladder, wording rules for spoken lines
-  ART_STYLE.md        # the three art styles compared; Brian picks one (pictures in screenshots/art-bakeoff/)
+  ART_STYLE.md        # the three art styles compared; Brian picked B with A's motion (pictures in screenshots/art-bakeoff/)
+  STYLE_GUIDE.md      # the chosen style in numbers: colour, line, light, shadows, motion, asset sizes, ComfyUI words
   DESIGN.md           # what is built today + asset naming contract
   PLAYTEST.md         # knob-by-knob tuning guide for the Spectre play-test
   PLAYTEST_NOTES.md   # what happened when a child played; Brian's decisions
