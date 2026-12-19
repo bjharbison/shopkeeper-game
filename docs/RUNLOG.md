@@ -279,3 +279,34 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing to decide. Worth a look: the Design run has left no trace three days running (12-16, 12-17, 12-18), so M1-3 and new specs are not moving.
 - **Progress:** 17 of 49 backlog items done.
 - **Next:** Tomorrow's Design run takes M1-3, the style guide for B with A's motion ideas. Next Build run takes M2-4a (four more shops, 41 drawn items).
+
+## 2026-12-19 — Design run
+
+- **Item:** M1-3, the style guide for B (layered 2D / 2.5D) with A's motion ideas, and the specs to apply it. On `main` (82175f9). Suite went from 613 to 654 assertions, green.
+- **Start state:** `main` green (613), every `run/*` branch merged, no new playtest notes. Brian's style decision (2026-12-16) was waiting; the Design runs of 12-16, 12-17 and 12-18 left nothing behind, so there was nothing of theirs to finish. `add_repo` was not offered; used the clone in the working directory, which has push access. This run pushed its branch after each step so a cut-off run would still leave its work.
+- **What was made:**
+  - `docs/STYLE_GUIDE.md`: the look in five lines, the ten learning colours and the world's colours, line, light, shadows, proportions, the layer order, motion rules, asset sizes, the ComfyUI words and a seven-point check for a painted file, and five checks for any item that changes a look (squint, cover, neighbour, layer, still).
+  - `game/scripts/style.gd` (`Style`): those numbers as constants. The bake-off painter, which M2-4a's sprite tool reuses, now reads its outline and shading from it, so drawn art cannot drift from the guide.
+  - `game/scripts/carry_pose.gd` (`CarryPose`): the carry motion Brian asked for, as plain tested maths. A carried thing grows to 1.18, leans at most 10 degrees into its travel, and its shadow drops, spreads and fades.
+  - Specs: `docs/specs/M1-4a.md` (shadows, pool of light and carry motion in the live shop) and `M1-4b.md` (coin, shopkeeper, bubble). "Style" sections added to `M2-4a.md`, `M2-4b.md` and `M2-5.md`.
+  - `tools/comfy_batch.py`: `STYLE_STEM` and `NEGATIVE` set to the guide's words (edited, not run).
+- **Calls made and why:**
+  - **M1-4 split, and most of its redrawing handed to M2.** M2-4a (items), M2-4b (backgrounds, boards, counter) and M2-5 (customers) were specced before Brian chose and already draw every picture with the painter that is style B. Redrawing them again in M1-4 would be the same work twice. So those three now carry a "Style" section and produce the final pictures; M1-4a is what none of them covers and needs no new pictures (depth and motion), and M1-4b is the remainder (coin, shopkeeper, bubble), blocked until the sprite tool exists.
+  - **M2-4b's flat recipes for boards, counter and backgrounds are replaced by layered ones** (top faces, blended fronts, soft shadows), with its sizes, slugs and tests unchanged. It also now says to pale a wall that fights its things; the fruit stand's green wall behind green fruit is the likely case.
+  - **The motion is tuned for a small hand.** A finger trembling by 4 px does not rock the thing; a slow drift does not tilt it; a tap-tap jump cannot swing it past the cap; the pose is the same at 30 and 120 frames a second. Each is a test.
+  - **A lean never marks a wrong answer.** Wrong things float home exactly as a miss does.
+  - **No knob for the look.** The numbers are art direction, not difficulty, so they live in `Style`, not `config.cfg`. A "calm motion" switch could come with the grown-up corner (M4-4) if Brian wants one.
+  - **The pool of light replaces the green tinted strip** behind the customer (in M1-4a). Same job, "bring it here", without a hard-edged coloured band.
+  - **Shadows are drawn by the scene, never painted into a sprite,** so one picture works on the shelf, in the hand and in the bubble, and Brian's painted files need no shadow.
+  - **The till stays with M3-5,** which already draws it; M1-4b does not add one.
+  - **The ComfyUI words were written without seeing a render.** The guide says so and asks Brian to write back whatever stem he freezes. Changing the stem re-rolls the seeds; no generated art is in the repo yet, so nothing is lost.
+  - **Had the M1-4a spec read by a separate agent against `shop.gd`.** Six defects, all fixed in the spec (listed in its "Review" section): among them, a thing re-grabbed quickly would have been dragged home from under her finger, and the tests counted frames where motion runs on real time. One correction of my own: in tap-tap the picked thing follows the finger, it does not stay in its slot.
+  - One of my new tests was wrong (it checked the lean's cap before the lean had settled); lengthened the run it measures.
+- **Not checked, cannot be in the cloud:** how the lean and the growing feel under a real finger. Nothing a child sees changed today; M1-4a is where it shows.
+- **Not done:** M4-1 (specs for the feel milestone), the next `[F]` item.
+- **Specs ready for the Build run:** `M1-4a`, then `M2-4a`, `M2-4b`, `M2-5`, `M2-6`, and all of M3.
+- **Failed:** nothing.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.6 max_idle=1.1` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.7 max_idle=3.1`.
+- **Waiting on Brian:** nothing to decide. When he first runs ComfyUI: freeze the stem and write it into `docs/STYLE_GUIDE.md` §10.
+- **Progress:** 18 of 50 backlog items done (M1-4 became M1-4a and M1-4b).
+- **Next:** Build run takes M1-4a (depth and motion). Tomorrow's Design run takes M4-1.
