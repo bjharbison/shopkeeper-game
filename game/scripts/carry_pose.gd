@@ -37,6 +37,13 @@ func reset() -> void:
 	_has_last = false
 
 
+## Jump straight to carried or to rest, upright. For fixtures and for a view
+## that takes over a thing (a hand-over) and wants no leftover motion.
+func snap(held: bool) -> void:
+	reset()
+	lift = 1.0 if held else 0.0
+
+
 func step(delta: float, held: bool, x: float) -> void:
 	if delta <= 0.0:
 		return

@@ -2902,6 +2902,11 @@ func _test_carry_pose_release() -> void:
 	_check(pose.tilt >= -0.0001 and absf(pose.tilt) < deg_to_rad(0.5), "the next pick-up does not inherit a speed from the last carry")
 	pose.reset()
 	_check(pose.lift == 0.0 and pose.tilt == 0.0, "reset() puts it back on the shelf at once")
+	var moving = _carried(0.5, 60.0, 0.5)
+	moving.snap(true)
+	_check(moving.lift == 1.0 and moving.tilt == 0.0, "snap(true): fully carried, upright")
+	moving.snap(false)
+	_check(moving.lift == 0.0 and moving.tilt == 0.0, "snap(false): at rest")
 
 
 func _test_carry_pose_any_frame_rate() -> void:

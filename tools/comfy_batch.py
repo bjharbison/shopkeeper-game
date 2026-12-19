@@ -57,16 +57,22 @@ except ImportError:  # pragma: no cover - guidance only
 
 
 # ---------------------------------------------------------------------------
-# FROZEN STYLE STEM. Assembled from the words in docs/DESIGN.md "Graphics
-# direction" / "Asset pipeline": painterly cartoon, thick outlines, warm limited
-# palette, chunky rounded shapes, transparent/plain background. Replace with the
-# exact stem you froze after the style-anchor pass; keep it identical across runs.
+# STYLE STEM. The words for the style Brian chose on 2026-12-16 (B, layered 2D),
+# from docs/STYLE_GUIDE.md section 10. Written without seeing a render: after the
+# style-anchor pass, replace it with the exact stem you froze, write the same
+# words back into the guide, and keep it identical across runs. Changing it
+# re-rolls every seed (see seed_for).
 STYLE_STEM = (
-    "children's book illustration, painterly cartoon style, soft warm limited "
-    "palette, chunky rounded shapes with thick dark outlines, friendly and cute, "
-    "high quality, centered"
+    "children's storybook illustration, soft painterly 2D cartoon, chunky rounded "
+    "shapes, thick warm dark brown outline, smooth gradient shading lit from the "
+    "upper left, one small white highlight, bright warm colours, friendly and "
+    "cute, single subject, centered, plain flat pale background, no ground shadow"
 )
-NEGATIVE = "photo, realistic, text, watermark, extra limbs, blurry, cluttered background"
+NEGATIVE = (
+    "photo, realistic, 3d render, black outline, text, letters, logo, watermark, "
+    "extra limbs, teeth, scary, blurry, drop shadow, cluttered background, "
+    "multiple objects"
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_ROOT = REPO_ROOT / "game" / "assets"
