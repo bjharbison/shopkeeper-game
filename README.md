@@ -37,6 +37,9 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     zones.gd          # shelf slots / counter / customer zone as 0..1 rects
     select.gd         # drag + tap-tap gesture state machine over Pointer; a tap on the customer = "say it again"
     shop_model.gd     # pure rules: shelf, order, till, rounds (tested headless)
+    activity.gd       # Activity: one "carry this to there" activity (sources, places, prompt, place → correct/again)
+    activities/       # serve_activity.gd: serving customers, an adapter over ShopModel
+    session.gd        # Session: a plan of activities; shop.gd drives it (default: one serving block)
     prompt.gd         # Prompt: what is asked, as data (the line to speak + its pictures)
     bubble_layout.gd  # BubbleLayout: where 1 to 5 pictures sit in the order bubble (pure)
     order_bubble.gd   # OrderBubble: the speech bubble over the customer that shows the order as a picture

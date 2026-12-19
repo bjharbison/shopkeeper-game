@@ -22,6 +22,9 @@ var hit_box_size: float = 0.22       ## fraction of screen width (square side)
 var drop_zone_size: float = 0.33     ## fraction of screen width (left strip)
 
 var _slot_centers: PackedVector2Array = PackedVector2Array()
+## Destinations set by the current activity (M2-3); empty means the default,
+## which is the customer strip alone.
+var _dests: Array[Rect2] = []
 
 # Shelf region (fractions). Left edge is placed just right of the drop zone.
 const _SHELF_TOP := 0.10
@@ -118,3 +121,53 @@ func item_at(pos: Vector2) -> int:
 				best_d = d
 				best = i
 	return best
+
+
+# ---------------------------------------------------------------- destinations
+## Where things can be put, by index (docs/specs/M2-3.md). An activity may set its
+## own rects (0..1); [] restores the default, the customer strip alone.
+## in_customer_zone() and customer_zone() are not affected.
+func set_dests(rects: Array) -> void:
+	_dests = []
+	for r in rects:
+		if r is Rect2:
+			_dests.append(r)
+
+
+func _dest_rects() -> Array[Rect2]:
+	if _dests.is_empty():
+		return [customer_zone()]
+	return _dests
+
+
+func dest_count() -> int:
+	return _dest_rects().size()
+
+
+func dest_rect(i: int) -> Rect2:
+	var rects := _dest_rects()
+	if i < 0 or i >= rects.size():
+		return Rect2(-1, -1, 0, 0)
+	return rects[i]
+
+
+## Among the rects containing pos, the one whose centre is nearest; -1 for none.
+func dest_at(pos: Vector2) -> int:
+	var rects := _dest_rects()
+	var best := -1
+	var best_d := INF
+	for i in rects.size():
+		if rects[i].has_point(pos):
+			var d := rects[i].get_center().distance_squared_to(pos)
+			if d < best_d:
+				best_d = d
+				best = i
+	return best
+
+
+## Every destination is at least hit_box_size wide and tall (both in 0..1 units).
+func dests_big_enough() -> bool:
+	for r in _dest_rects():
+		if r.size.x < hit_box_size or r.size.y < hit_box_size:
+			return false
+	return true

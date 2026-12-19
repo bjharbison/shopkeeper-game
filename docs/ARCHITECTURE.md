@@ -135,7 +135,7 @@ data/lines.json      { "order_apple": "Can I have an apple, please?", ... }   (g
 
 ### 2.4 Activities: everything is "carry this to there" (M2-3)
 
-The signatures below are the 2026-12-11 sketch. `docs/specs/M2-3.md` is the exact version and differs in three ways: sources and destinations are int slots, `place` answers `"correct"` or `"again"` with the kind words coming from `again_lines` and `thanks_line`, and `ShopModel` is wrapped by `ServeActivity` instead of renamed. The Build run brings this section in line when it does M2-3.
+Built in M2-3 (2026-12-18); `docs/specs/M2-3.md` has every signature. The 2026-12-11 sketch differed in three ways, now settled as built: sources and destinations are int slots (`Select` and `Zones` already speak slots), `place` answers `"correct"` or `"again"` with the kind words coming from `again_lines` and the thank-you from `thanks_line` (the controller never builds a line slug), and `ShopModel` is wrapped by `ServeActivity`, not renamed.
 
 Serving, restocking by sorting, coins in the till and bagging are the same physical act: pick one thing up and put it somewhere. v1.0 keeps that single verb. One gesture machine, one tap-tap mode, one bot strategy, and later one pose-provider mapping cover every activity; the child never has to learn a second way to play.
 
@@ -144,29 +144,32 @@ Rules side (all plain RefCounted):
 ```gdscript
 class_name Prompt            # what is being asked, as data. The view draws it, audio speaks it.
 var line_slug: String        # "order_apple"; "" when nothing is spoken
-var pictures: Array          # [{ "sprite": "item_apple", "count": 1, "tint": "", "scale": 1.0 }]
-var speaker: int             # customer id, or 0 for the shopkeeper
+var pictures: Array          # [{ "sprite": "item_apple", "count": 1 }]
+var speaker: int             # customer id, or 0 for nobody
 
-class_name Activity
-func id() -> String                                  # "serve", "restock", "coins", "bagging"
-func start(ctx: Dictionary) -> void                  # content, config, rng, theme_id, level
-func sources() -> Array                              # [{ "id": String, "sprite": String, "slot": int }]
-func dests() -> Array                                # [{ "id": String, "sprite": String, "slot": int }]
+class_name Activity          # game/scripts/activity.gd; the base answers harmlessly
+func id() -> String                                  # "serve", later "restock", "coins", "bagging", "shapes"
+func start(ctx: Dictionary) -> void                  # { content, config, seed, theme_id, turns, level }
+func sources() -> Array                              # [{ "slot": int, "sprite": String, "item": String }]
+func dests() -> Array                                # [{ "slot": int, "sprite": String }] (+ "rect": Rect2 for its own places)
 func prompt() -> Prompt
-func place(source_id: String, dest_id: String) -> String   # "correct" | "again"  (never "wrong", never a penalty)
-func hint() -> Dictionary                            # { "source": id, "dest": id, "strength": 0..2 }
+func place(source: int, dest: int) -> String         # "correct" | "again"  (never "wrong", never a penalty)
+func again_lines(source: int) -> PackedStringArray   # said after an "again", before the prompt again
+func thanks_line() -> String                         # said after a "correct"
+func hint() -> Dictionary                            # { "source": int, "dest": int, "strength": 0..3 }
+func turn() -> int                                   # turns finished
 func is_done() -> bool
-func progress() -> Vector2i                          # (done, total) for the closing celebration, never shown as a score
+func progress() -> Vector2i                          # (done, total), never shown as a score
 
-class_name Session
-func _init(plan: Array, content, config, seed)       # plan: [{ "activity": "serve", "turns": 4 }, ...]
-func current() -> Activity
-func advance() -> void
-func is_closing() -> bool
+class_name Session           # game/scripts/session.gd
+static func default_plan(config) -> Array            # [{ "activity": "serve", "turns": rounds_per_session }]
+func _init(plan: Array, content, config, seed, theme_id)   # activity i gets seed + i * 7919
+func start() / current() / activity_index() / place(source, dest) / is_closing() / till() / turns_total() / theme_id()
+var wrong_total: int                                 # every "again"; nothing in play reads it
 ```
 
-- `ShopModel` becomes `ServeActivity` behind this interface; its tests move with it unchanged in meaning.
-- `Zones` grows from "shelf slots and one customer strip" to named source slots and named destination rects per activity layout. `Select` changes one signal: `item_released(source: int, dest: int)` with `dest == -1` for "nowhere". Today's behavior is the layout with one destination.
+- `ServeActivity` (`game/scripts/activities/serve_activity.gd`) wraps `ShopModel`, whose tests stay where they are and keep proving the serving rules.
+- `Zones` has destinations by index: `set_dests(rects)`, `dest_count()`, `dest_rect(i)`, `dest_at(pos)`, `dests_big_enough()`; the default is the customer strip alone. `Select` emits `item_released(source: int, dest: int)` with `dest == -1` for "nowhere". `shop.gd` drives the `Session` and reads only the current activity; when the session moves to another plan entry it re-lays sources and destinations the way `_ready` does.
 - Destinations obey `hit_box_size` and edge margins exactly like sources.
 - The session plan is a list of entries (a constant list in M2-3). M3-9 computes it from the minutes setting and her measured pace (`SessionPlanner`, `docs/specs/M3-9.md`); there is no `data/sessions.json`.
 - The other activities (specs of 2026-12-15): `docs/specs/M3-4.md` lays their frame on this interface: `ActivityLayout` (where an activity's things and places are), `slot_centers()`, `host()`, `manners()` (quieter turns), `coins()`, a hint that can sit on a place (`"on": "dest"`), and `BinsActivity`, one set of rules for "one thing at a time into the right place" that restock (M3-4), bagging (M3-6) and the shape box (M3-12) share. Coins in the till (M3-5) is a counting `Turn` with the till as its one place.

@@ -1,0 +1,70 @@
+class_name Activity
+extends RefCounted
+
+## One activity in a session (docs/specs/M2-3.md, docs/ARCHITECTURE.md §2.4).
+## Every activity is the same act, "carry this to there": it lists the things she
+## can pick up (sources), the places they can go (destinations), what is being
+## asked (a Prompt), and answers each placement with "correct" or "again". Never
+## a penalty. Plain rules: no nodes, no pictures, only slugs.
+##
+## This base answers harmlessly; subclasses override.
+
+
+func id() -> String:
+	return ""
+
+
+## ctx = { "content": Content, "config": GameConfig, "seed": int (0 = random),
+##         "theme_id": String, "turns": int, "level": int (1 until M3-8) }
+func start(_ctx: Dictionary) -> void:
+	pass
+
+
+## [{ "slot": int, "sprite": String, "item": String }], slot = a Zones slot.
+func sources() -> Array:
+	return []
+
+
+## [{ "slot": int, "sprite": String }] plus an optional "rect": Rect2 (0..1).
+## When every entry has a rect the controller calls zones.set_dests(rects);
+## otherwise the layout's default destinations stand.
+func dests() -> Array:
+	return []
+
+
+func prompt() -> Prompt:
+	return Prompt.new()
+
+
+## "correct" | "again".
+func place(_source: int, _dest: int) -> String:
+	return "again"
+
+
+## Line slugs said after an "again", before the prompt is repeated.
+func again_lines(_source: int) -> PackedStringArray:
+	return PackedStringArray()
+
+
+## Said after a "correct".
+func thanks_line() -> String:
+	return ""
+
+
+## strength: 0 none · 1 soft glow · 2 strong glow · 3 only the right thing is left.
+func hint() -> Dictionary:
+	return {"source": -1, "dest": -1, "strength": 0}
+
+
+## Goes up by one each time a turn is finished.
+func turn() -> int:
+	return 0
+
+
+func is_done() -> bool:
+	return true
+
+
+## (turns finished, turns planned); never shown as a score.
+func progress() -> Vector2i:
+	return Vector2i.ZERO

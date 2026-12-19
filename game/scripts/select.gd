@@ -13,16 +13,18 @@ extends RefCounted
 ## stream select sees is already single-pointer.
 ##
 ## Two interaction modes, chosen by config (interaction_mode):
-##   "drag"    — press an item, drag, release. Release in the customer zone
-##               delivers; release anywhere else sends it back to its slot.
-##   "tap_tap" — tap an item to pick it up, then tap the customer to deliver
+##   "drag"    — press an item, drag, release. Release over a destination
+##               (by default the customer strip) places it there; release
+##               anywhere else sends it back to its slot.
+##   "tap_tap" — tap an item to pick it up, then tap a destination to place it
 ##               (tap another item to switch; tap empty space to put it back).
 ##
-## Signals carry slot indices; shop.gd maps those to items and reacts.
+## Signals carry slot and destination indices (Zones.dest_at); shop.gd asks the
+## session what they mean and reacts.
 
 signal item_grabbed(slot_index: int)              ## lifted off the shelf
 signal item_moved(pos: Vector2)                   ## held item should follow (0..1)
-signal item_released(slot_index: int, delivered: bool)  ## let go; delivered = over customer
+signal item_released(source: int, dest: int)     ## let go; dest = zones.dest_at(release position), -1 = nowhere
 ## A tap on the customer with empty hands ("say it again"). Emitted on a release
 ## edge when nothing is held, nothing was grabbed during this press, and both the
 ## press and the release are inside the customer zone. Same rule in both modes;
@@ -105,21 +107,21 @@ func _handle_tap(pos: Vector2) -> void:
 	if _held < 0:
 		_try_grab(pos)
 		return
-	if _zones.in_customer_zone(pos):
-		_release_at(pos)                       # second tap on customer → deliver
+	if _zones.dest_at(pos) >= 0:
+		_release_at(pos)                       # second tap on a destination → place it
 		return
 	var j := _zones.item_at(pos)
 	if j >= 0 and j != _held:
 		# Tapped a different item: put the current one back, pick up the new one.
 		var old := _held
 		_held = -1
-		item_released.emit(old, false)
+		item_released.emit(old, -1)
 		_grab(j, pos)
 	else:
 		# Tapped the same item again, or empty space: put it back.
 		var s := _held
 		_held = -1
-		item_released.emit(s, false)
+		item_released.emit(s, -1)
 
 
 func _maybe_customer_tap(press: Vector2, release: Vector2) -> void:
@@ -142,7 +144,7 @@ func _grab(i: int, pos: Vector2) -> void:
 
 
 func _release_at(pos: Vector2) -> void:
-	var delivered := _zones.in_customer_zone(pos)
+	var dest := _zones.dest_at(pos)
 	var slot := _held
 	_held = -1
-	item_released.emit(slot, delivered)
+	item_released.emit(slot, dest)

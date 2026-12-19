@@ -20,7 +20,6 @@ const ITEM_POOL := ["apple", "bread", "teddy", "balloon", "flower", "fish", "cak
 var shelf: Array[String] = []        ## item id per slot; size == items_on_shelf
 var till: int = 0                    ## coins earned == successful deliveries
 var round_index: int = 0             ## completed (successful) rounds so far
-var wrong_total: int = 0             ## every wrong delivery this session (the bot reports it; play never reads it)
 
 var rounds_total: int = 10
 var items_on_shelf: int = 6
@@ -58,7 +57,6 @@ func _init(config: GameConfig = null, seed_val: int = 0, content: Content = null
 func start() -> void:
 	till = 0
 	round_index = 0
-	wrong_total = 0
 	var pool := Array(_content.theme_items(_theme_id))
 	_shuffle(pool)
 	var n := clampi(items_on_shelf, 1, pool.size())
@@ -95,7 +93,6 @@ func deliver(slot_index: int) -> String:
 		return "correct"
 	else:
 		_wrong_attempts += 1
-		wrong_total += 1
 		return "wrong"
 
 

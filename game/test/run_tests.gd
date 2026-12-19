@@ -185,6 +185,19 @@ func _initialize() -> void:
 		_test_content_audio_pitches()
 		_test_content_shop_source()
 
+	print("\n== M2-3 activities ==")
+	if _activity_scripts_exist():
+		_test_activity_base_defaults()
+		_test_serve_activity()
+		_test_session_golden_no_behavior_change()
+		_test_session_two_blocks()
+		_test_session_plan_cleaning()
+		_test_session_wrong_total()
+		_test_zones_dests()
+		_test_select_dests()
+		await _test_shop_holds_a_session()
+		_test_activities_stay_plain()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -335,7 +348,7 @@ func _run_gesture(zones, mode: String, samples: Array) -> Dictionary:
 	var out := {"grabbed": [], "released": [], "moves": 0, "customer_taps": 0}
 	sel.customer_tapped.connect(func(): out["customer_taps"] += 1)
 	sel.item_grabbed.connect(func(i): out["grabbed"].append(i))
-	sel.item_released.connect(func(i, d): out["released"].append({"slot": i, "delivered": d}))
+	sel.item_released.connect(func(i, d): out["released"].append({"slot": i, "dest": d, "delivered": d == 0}))
 	sel.item_moved.connect(func(_p): out["moves"] += 1)
 
 	var lines := PackedStringArray()
@@ -971,14 +984,14 @@ func _test_shop_speaks_order_and_kind_wrong_answer() -> void:
 	audio.stop_speech()
 	audio.clear_spoken_log()
 	audio.set_speech_backend(fake)
-	var model = shop._model
-	shop._present_customer()
+	var model = shop.model()
+	shop._present_turn()
 	var log: Array = audio.spoken_log()
 	_check(log.size() == 1 and log[0]["slug"] == "order_" + model.order_item() and log[0]["backend"] == "tts",
 		"first spoken line is the order")
 	var wrong: int = (model.order_slot() + 1) % model.items_on_shelf
 	var offered: String = model.shelf_item(wrong)
-	shop._on_item_released(wrong, true)
+	shop._on_item_released(wrong, 0)
 	for i in 4:
 		fake.finish()
 	log = audio.spoken_log()
@@ -1462,7 +1475,7 @@ func _bubble_shop() -> Dictionary:
 	audio.stop_speech()
 	audio.clear_spoken_log()
 	audio.set_speech_backend(fake)
-	shop._present_customer()
+	shop._present_turn()
 	return {"shop": shop, "rp": rp, "fake": fake, "audio": audio}
 
 
@@ -1536,7 +1549,7 @@ func _test_shop_bubble_and_tap_to_repeat() -> void:
 	# A wrong item: kind answer, same order, and the eye is sent back to the picture.
 	var wrong: int = (shop.model().order_slot() + 1) % shop.model().items_on_shelf
 	var pulses_before: int = bubble.pulse_count()
-	shop._on_item_released(wrong, true)
+	shop._on_item_released(wrong, 0)
 	_check(bubble.pulse_count() == pulses_before + 1, "a wrong item pulses the bubble")
 	_check(bubble.shown_sprites() == ["item_" + order], "the bubble still shows the same order")
 	get_root().remove_child(shop)
@@ -1550,7 +1563,7 @@ func _test_shop_bubble_follows_the_next_order() -> void:
 	var shop = ctx["shop"]
 	var bubble = ctx["shop"].bubble()
 	var first: String = shop.model().order_item()
-	shop._on_item_released(shop.model().order_slot(), true)
+	shop._on_item_released(shop.model().order_slot(), 0)
 	_check(shop._busy and bubble.shown_sprites() == ["item_" + first], "while the item flies over, the bubble stays")
 	await create_timer(0.55).timeout    # the flight is 0.35 s; the next customer comes 0.5 s after it lands
 	_check(bubble.shown_sprites().is_empty() and not bubble.visible, "when it lands the bubble is cleared")
@@ -2168,19 +2181,20 @@ func _test_bot_brain_deterministic() -> void:
 func _bot_play_rules(seed_val: int, mode: String) -> Dictionary:
 	var cfg := GameConfigCls.new()
 	cfg.interaction_mode = mode
-	var model := ShopModelCls.new(cfg, seed_val)
-	model.start()
+	var session = load(SESSION_PATH).new(load(SESSION_PATH).default_plan(cfg), _content_cls().builtin(), cfg, seed_val)
+	session.start()
+	var model: ShopModel = session.current().model()
 	var zones := ZonesCls.new(model.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
 	var sel := SelectCls.new(zones, mode)
-	sel.item_released.connect(func(slot: int, delivered: bool) -> void:
-		if delivered:
-			model.deliver(slot))
+	sel.item_released.connect(func(slot: int, dest: int) -> void:
+		if dest >= 0:
+			session.place(slot, dest))
 	var bp = _bot_provider()
 	bp.start()
 	var brain = _bot_brain(seed_val, 0.2)
 	var dz := zones.customer_zone()
 	var actions := 0
-	while not model.is_closing() and actions < 200:
+	while not session.is_closing() and actions < 200:
 		var sources: Array = []
 		for i in model.items_on_shelf:
 			sources.append({"slot": i, "sprite": "item_" + model.shelf_item(i), "at": zones.slot_center(i)})
@@ -2189,8 +2203,8 @@ func _bot_play_rules(seed_val: int, mode: String) -> Dictionary:
 			prompt.append(pic["sprite"])
 		var obs := {"screen": "shop", "busy": false, "attracting": false, "mode": mode,
 			"held": sel.held_slot(), "prompt": prompt, "sources": sources,
-			"dest_at": Vector2(dz.position.x + dz.size.x * 0.5, 0.55), "till": model.till,
-			"rounds_total": model.rounds_total, "wrong_total": model.wrong_total}
+			"dest_at": Vector2(dz.position.x + dz.size.x * 0.5, 0.55), "till": session.till(),
+			"rounds_total": session.turns_total(), "wrong_total": session.wrong_total}
 		var a: Dictionary = brain.next_action(obs)
 		actions += 1
 		match a.get("kind"):
@@ -2199,7 +2213,7 @@ func _bot_play_rules(seed_val: int, mode: String) -> Dictionary:
 			_: break
 		for p in _bot_drain_all(bp):
 			sel.feed(p)
-	return {"closing": model.is_closing(), "actions": actions, "till": model.till, "rounds_total": model.rounds_total, "wrong_total": model.wrong_total}
+	return {"closing": session.is_closing(), "actions": actions, "till": session.till(), "rounds_total": session.turns_total(), "wrong_total": session.wrong_total}
 
 
 func _test_bot_brain_plays_the_rules() -> void:
@@ -2215,7 +2229,7 @@ func _test_bot_brain_plays_the_rules() -> void:
 			all_ok = all_ok and ok
 			any_wrong = any_wrong or int(r["wrong_total"]) > 0
 	_check(all_ok, "seeds 1..5, drag and tap_tap: closing in fewer than 60 actions, till == rounds_total")
-	_check(any_wrong, "the model counts wrong deliveries in wrong_total")
+	_check(any_wrong, "the session counts wrong deliveries in wrong_total")
 
 
 func _test_bot_observe_shop() -> void:
@@ -2526,3 +2540,245 @@ func _test_content_shop_source() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/shop.gd")
 	_check(src.find("CUSTOMER_COUNT") < 0, "no CUSTOMER_COUNT in shop.gd")
 	_check(src.find("% 5") < 0, "no '% 5' in shop.gd")
+
+
+# --- M2-3 activities ----------------------------------------------------------
+# Loaded by path so a missing file fails the tests, not the parse.
+const ACTIVITY_PATH := "res://scripts/activity.gd"
+const SERVE_ACTIVITY_PATH := "res://scripts/activities/serve_activity.gd"
+const SESSION_PATH := "res://scripts/session.gd"
+
+
+func _activity_scripts_exist() -> bool:
+	var ok := true
+	for path in [ACTIVITY_PATH, SERVE_ACTIVITY_PATH, SESSION_PATH]:
+		var exists := ResourceLoader.exists(path)
+		_check(exists, "%s exists" % path)
+		ok = ok and exists
+	return ok
+
+
+func _serve_started(seed_val: int, turns: int, cfg = null):
+	if cfg == null:
+		cfg = GameConfigCls.new()
+	var act = load(SERVE_ACTIVITY_PATH).new()
+	act.start({"content": _content_cls().builtin(), "config": cfg, "seed": seed_val,
+		"theme_id": "corner_shop", "turns": turns, "level": 1})
+	return act
+
+
+func _session_of(plan: Array, seed_val: int, cfg = null):
+	if cfg == null:
+		cfg = GameConfigCls.new()
+	var s = load(SESSION_PATH).new(plan, _content_cls().builtin(), cfg, seed_val)
+	s.start()
+	return s
+
+
+func _test_activity_base_defaults() -> void:
+	print("\n[activity: the base answers harmlessly]")
+	var a = load(ACTIVITY_PATH).new()
+	a.start({})
+	var h: Dictionary = a.hint()
+	_check(a.id() == "" and a.sources().is_empty() and a.dests().is_empty(), "id empty, no sources, no dests")
+	_check(a.prompt() is Prompt and a.prompt().is_empty(), "prompt() is an empty Prompt")
+	_check(a.place(0, 0) == "again", "place(0, 0) == \"again\"")
+	_check(a.again_lines(0).is_empty() and a.thanks_line() == "", "no again lines, no thanks line")
+	_check(h.get("source") == -1 and h.get("dest") == -1 and h.get("strength") == 0, "hint is none")
+	_check(a.turn() == 0 and a.is_done() and a.progress() == Vector2i.ZERO, "turn 0, done, progress (0, 0)")
+
+
+func _test_serve_activity() -> void:
+	print("\n[serve activity: an adapter over ShopModel]")
+	var cfg = GameConfigCls.new()
+	var act = _serve_started(SEED, 10, cfg)
+	var m: ShopModel = act.model()
+	_check(act.id() == "serve", "id() == \"serve\"")
+	_check(act.sources().size() == cfg.items_on_shelf, "one source per shelf slot")
+	var src0: Dictionary = act.sources()[0]
+	_check(src0.get("slot") == 0 and src0.get("sprite") == "item_" + m.shelf_item(0) and src0.get("item") == m.shelf_item(0), "source 0: slot, sprite, item")
+	var d: Array = act.dests()
+	_check(d.size() == 1 and d[0].get("slot") == 0 and String(d[0].get("sprite", "")).begins_with("customer") and not d[0].has("rect"), "one destination, the customer, no rect")
+	_check(act.prompt().line_slug == "order_" + m.order_item(), "prompt is the order")
+	_check(act.hint().get("strength") == 1 and act.hint().get("source") == m.order_slot() and act.hint().get("dest") == 0, "opening rounds: soft hint on the order slot")
+	_check(act.place(m.order_slot(), 0) == "correct" and act.turn() == 1, "the right thing to the customer: correct, turn 1")
+	_check(act.progress() == Vector2i(1, 10), "progress (1, 10)")
+	var wrong: int = (m.order_slot() + 1) % m.items_on_shelf
+	var wrong_item := m.shelf_item(wrong)
+	_check(act.place(wrong, 0) == "again" and act.turn() == 1, "a wrong thing: again, turn unchanged")
+	_check(act.again_lines(wrong) == PackedStringArray(["oops_" + wrong_item]), "again_lines names what she offered")
+	_check(act.thanks_line() == "thanks", "thanks_line")
+	_check(act.hint().get("strength") == 2, "after a wrong try the hint is strong")
+	var before := m.wrong_attempts()
+	_check(act.place(m.order_slot(), 1) == "again" and m.wrong_attempts() == before and act.turn() == 1, "no such destination: again, no wrong attempt counted")
+	_check(not act.is_done(), "not done after one turn")
+
+
+func _test_session_golden_no_behavior_change() -> void:
+	print("\n[session: the default plan plays exactly as before (golden file)]")
+	var golden = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN_PATH))
+	if not golden is Dictionary:
+		_check(false, "golden file readable")
+		return
+	var bad := 0
+	for n in [3, 6, 8]:
+		for s in range(1, 21):
+			var cfg = GameConfigCls.new()
+			cfg.set_overrides({"items_on_shelf": n})
+			var ses = _session_of(load(SESSION_PATH).default_plan(cfg), s, cfg)
+			var want: Dictionary = golden["%d/%d" % [n, s]]
+			for i in 10:
+				var m: ShopModel = ses.current().model()
+				if ",".join(m.shelf) != want["shelf_before_turn"][i] or m.order_item() != want["order"][i]:
+					bad += 1
+					break
+				ses.place(m.order_slot(), 0)
+			if not ses.is_closing() or ses.till() != 10:
+				bad += 1
+	_check(bad == 0, "all 60 runs match and close with till 10 (%d differ)" % bad)
+
+
+func _test_session_two_blocks() -> void:
+	print("\n[session: two serving blocks]")
+	var cls = load(SESSION_PATH)
+	var ses = _session_of([{"activity": "serve", "turns": 2}, {"activity": "serve", "turns": 3}], 1)
+	_check(ses.turns_total() == 5, "turns_total() == 5")
+	var first_shelf: Array = ses.current().model().shelf.duplicate()
+	var idx := []
+	var tills := [ses.till()]
+	var closing_early := false
+	for i in 5:
+		idx.append(ses.activity_index())
+		var m: ShopModel = ses.current().model()
+		var r: String = ses.place(m.order_slot(), 0)
+		if r != "correct":
+			print("    turn %d answered %s" % [i + 1, r])
+		tills.append(ses.till())
+		if i < 4 and ses.is_closing():
+			closing_early = true
+	_check(idx == [0, 0, 1, 1, 1], "activity_index 0 for two turns, then 1 (%s)" % str(idx))
+	_check(tills == [0, 1, 2, 3, 4, 5], "till runs 0..5 (%s)" % str(tills))
+	_check(not closing_early and ses.is_closing(), "closing only after the fifth turn")
+	var second = cls.new([{"activity": "serve", "turns": 2}, {"activity": "serve", "turns": 3}], _content_cls().builtin(), GameConfigCls.new(), 1)
+	second.start()
+	for i in 2:
+		second.place(second.current().model().order_slot(), 0)
+	var expect = _serve_started(1 + 7919, 3)
+	_check(second.current().model().shelf == expect.model().shelf, "second block's shelf comes from seed + 7919")
+	_check(second.current().model().shelf != first_shelf, "and differs from the first block's for seed 1")
+
+
+func _test_session_plan_cleaning() -> void:
+	print("\n[session: plan cleaning]")
+	var cfg = GameConfigCls.new()
+	var cls = load(SESSION_PATH)
+	_check(cls.default_plan(cfg) == [{"activity": "serve", "turns": cfg.rounds_per_session}], "default plan: one serve block of rounds_per_session")
+	var ses = _session_of([{"activity": "nope", "turns": 3}, {"activity": "serve", "turns": 0}], 1, cfg)
+	_check(ses.turns_total() == cfg.rounds_per_session and ses.current().id() == "serve", "an unusable plan becomes the default plan")
+	var empty = _session_of([], 1, cfg)
+	_check(empty.turns_total() == cfg.rounds_per_session, "an empty plan becomes the default plan")
+	_check(ses.theme_id() == "corner_shop", "theme_id()")
+
+
+func _test_session_wrong_total() -> void:
+	print("\n[session: every again is counted, nothing taken away]")
+	var ses = _session_of(load(SESSION_PATH).default_plan(GameConfigCls.new()), SEED)
+	var m: ShopModel = ses.current().model()
+	var wrong: int = (m.order_slot() + 1) % m.items_on_shelf
+	for i in 3:
+		_check(ses.place(wrong, 0) == "again", "again %d" % (i + 1))
+	_check(ses.wrong_total == 3, "wrong_total == 3")
+	_check(ses.till() == 0, "till did not move")
+	_check(ses.current() != null and not ses.is_closing(), "current() not null, not closing")
+
+
+func _test_zones_dests() -> void:
+	print("\n[zones: destinations by index]")
+	var z := ZonesCls.new(6, 0.22, 0.33)
+	_check(z.dest_count() == 1 and z.dest_rect(0) == z.customer_zone(), "default: one destination, the customer strip")
+	_check(z.dest_at(_customer_point(z)) == 0, "inside the strip → 0")
+	_check(z.dest_at(z.slot_center(0)) == -1, "on the shelf → -1")
+	_check(z.dest_rect(5) == Rect2(-1, -1, 0, 0) and z.dest_rect(-1) == Rect2(-1, -1, 0, 0), "out of range → Rect2(-1, -1, 0, 0)")
+	_check(z.dests_big_enough(), "default destinations are big enough")
+	var a := Rect2(0.1, 0.1, 0.4, 0.4)
+	var b := Rect2(0.4, 0.1, 0.4, 0.4)
+	z.set_dests([a, b])
+	_check(z.dest_count() == 2, "two destinations set")
+	_check(z.dest_at(Vector2(0.15, 0.3)) == 0 and z.dest_at(Vector2(0.75, 0.3)) == 1, "a point in each → 0 and 1")
+	_check(z.dest_at(Vector2(0.48, 0.3)) == 1 and z.dest_at(Vector2(0.42, 0.3)) == 0, "a point in both → the nearer centre")
+	_check(z.in_customer_zone(Vector2(0.1, 0.9)) and z.customer_zone() == Rect2(0, 0, 0.33, 1), "the customer strip is unchanged by set_dests")
+	z.set_dests([Rect2(0.5, 0.5, 0.1, 0.4)])
+	_check(not z.dests_big_enough(), "a rect 0.1 wide is not big enough")
+	z.set_dests([])
+	_check(z.dest_count() == 1 and z.dest_rect(0) == z.customer_zone(), "set_dests([]) restores the default")
+
+
+func _test_select_dests() -> void:
+	print("\n[select: releases name the destination]")
+	var cfg = GameConfigCls.new()
+	var zones = ZonesCls.new(cfg.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
+	var item: Vector2 = zones.slot_center(1)
+	var c := _customer_point(zones)
+	var out := _run_gesture(zones, "drag", _drag_round_samples(item, c))
+	_check(out["released"].size() == 1 and out["released"][0]["dest"] == 0, "drag to the customer: dest 0")
+	out = _run_gesture(zones, "drag", [[item.x, item.y, true], [item.x, item.y, false]])
+	_check(out["released"].size() == 1 and out["released"][0]["dest"] == -1, "drag released on the shelf: dest -1")
+	# Two destinations down the left strip, clear of the shelf.
+	zones.set_dests([Rect2(0.0, 0.0, 0.3, 0.5), Rect2(0.0, 0.5, 0.3, 0.5)])
+	var second := Vector2(0.15, 0.75)
+	out = _run_gesture(zones, "drag", _drag_round_samples(item, second))
+	_check(out["released"].size() == 1 and out["released"][0]["dest"] == 1, "drag over the second destination: dest 1")
+	out = _run_gesture(zones, "tap_tap", [[item.x, item.y, true], [item.x, item.y, false], [second.x, second.y, true], [second.x, second.y, false]])
+	_check(out["released"].size() == 1 and out["released"][0]["dest"] == 1, "tap_tap, second tap on the second destination: dest 1")
+	var first := Vector2(0.15, 0.25)
+	out = _run_gesture(zones, "tap_tap", [[item.x, item.y, true], [item.x, item.y, false], [first.x, first.y, true], [first.x, first.y, false]])
+	_check(out["released"].size() == 1 and out["released"][0]["dest"] == 0, "tap_tap, second tap on the first destination: dest 0")
+
+
+func _test_shop_holds_a_session() -> void:
+	print("\n[shop: holds a session and plays ten rounds to closing]")
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_provider_override(ReplayProviderCls.new())
+	shop.set_model_seed(SEED)
+	shop._no_scene_change = true
+	get_root().add_child(shop)
+	await process_frame
+	_check(shop.session() != null, "session() is not null")
+	_check(shop.session() != null and shop.model() == shop.session().current().model(), "model() is the serve activity's model")
+	SessionState.last_till = 0
+	var old_scale := Engine.time_scale
+	Engine.time_scale = 8.0
+	var rounds := 0
+	while rounds < 10 and not shop.session().is_closing():
+		shop._on_item_released(shop.model().order_slot(), 0)
+		rounds += 1
+		var guard := 0
+		while shop._busy and not shop.session().is_closing() and guard < 400:
+			await process_frame
+			guard += 1
+	var guard2 := 0
+	while SessionState.last_till == 0 and guard2 < 400:
+		await process_frame
+		guard2 += 1
+	Engine.time_scale = old_scale
+	_check(rounds == 10 and shop.session().is_closing(), "ten rounds, closing")
+	_check(SessionState.last_till == 10, "SessionState.last_till == 10 (got %d)" % SessionState.last_till)
+	_check(shop.bot_observe().get("till") == 10 and shop.bot_observe().get("rounds_total") == 10, "bot_observe reports till and rounds_total from the session")
+	var dests: Array = shop.bot_observe().get("dests", [])
+	_check(dests.size() == 1 and dests[0].get("slot") == 0 and dests[0].get("at") == ZonesCls.new(6, 0.22, 0.33).customer_zone().get_center(), "bot_observe dests: one, at the strip's centre")
+	_drop_scene(shop)
+	SessionState.last_till = 0
+	await process_frame
+
+
+func _test_activities_stay_plain() -> void:
+	print("\n[activities: rules stay plain]")
+	var clean := true
+	for path in [ACTIVITY_PATH, SERVE_ACTIVITY_PATH, SESSION_PATH]:
+		var src := FileAccess.get_file_as_string(path)
+		for needle in ["extends Node", "Texture", "Sprite", "get_tree"]:
+			if src.find(needle) >= 0:
+				clean = false
+				print("    %s mentions %s" % [path, needle])
+	_check(clean, "no extends Node, Texture, Sprite or get_tree in activity.gd, serve_activity.gd, session.gd")
+	_check(not "wrong_total" in ShopModelCls.new().get_property_list().map(func(p): return p["name"]), "ShopModel.wrong_total is gone")

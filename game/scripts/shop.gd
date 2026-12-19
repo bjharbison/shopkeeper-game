@@ -1,7 +1,8 @@
 extends Node2D
 
 ## The playable shop: the view and wiring over the pure pieces. It owns a
-## ShopModel (the rules), a Zones (the geometry), a Select (the gesture state
+## Session (the rules: a plan of activities, each answering "carry this to
+## there"; serving customers is the first, docs/specs/M2-3.md), a Zones (the geometry), a Select (the gesture state
 ## machine), an InputProvider (the finger/replay), an Attract (the idle pause)
 ## and a CornerHold (the parent-exit gesture), and turns their events into
 ## sprites, tweens, confetti and sound. All the actual GAME logic lives in those
@@ -38,10 +39,13 @@ var _provider_override: InputProvider = null
 var _config_override: GameConfig = null
 var _model_seed: int = 0
 var _fixture_state: Dictionary = {}
+## Tests set this so reaching closing time does not change the real scene.
+var _no_scene_change := false
 
 var _config: GameConfig
 var _zones: Zones
-var _model: ShopModel
+var _session: Session
+var _activity_index := 0    ## which plan entry the view was built for
 var _select: Select
 var _hub: InputHub
 ## A finger still down from the previous scene is ignored until it lifts.
@@ -91,7 +95,11 @@ func set_fixture_state(state: Dictionary) -> void: _fixture_state = state
 ## The scene's sound service (tests inject a fake voice and read the spoken log).
 func audio() -> ShopAudio: return _audio
 ## Read-only looks for tests and dev tools.
-func model() -> ShopModel: return _model
+## The serving rules, when the current activity is serving (else null).
+func model() -> ShopModel:
+	var act := _session.current() if _session != null else null
+	return (act as ServeActivity).model() if act is ServeActivity else null
+func session() -> Session: return _session
 func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
 func bubble() -> OrderBubble: return _bubble
 
@@ -106,10 +114,10 @@ func _ready() -> void:
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
 	_content = Content.shared()
 	ShopAudio.set_pitches(_content.pitches())
-	_model = ShopModel.new(_config, _model_seed, _content, "corner_shop")
-	_model.start()
-	# Zones clamps items_on_shelf identically to the model; keep them in lockstep.
-	_zones.configure(_model.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
+	_session = Session.new(Session.default_plan(_config), _content, _config, _model_seed, "corner_shop")
+	_session.start()
+	_activity_index = _session.activity_index()
+	_layout_for(_session.current())
 
 	_select = Select.new(_zones, _config.interaction_mode)
 	_select.item_grabbed.connect(_on_item_grabbed)
@@ -125,7 +133,7 @@ func _ready() -> void:
 	_audio.config(_config)
 
 	_build_view()
-	_present_customer()
+	_present_turn()
 
 	if _provider_override != null:
 		_hub = InputHub.install(get_tree(), _provider_override)
@@ -170,30 +178,33 @@ func _on_screen_resized() -> void:
 ##   "attract": bool        the attract pause is on
 ##   "bubble_pulse": bool   the order bubble drawn at the top of its pulse
 func apply_fixture(state: Dictionary) -> void:
+	var m := model()
+	if m == null:
+		return   # the fixtures picture serving
 	if state.has("order_slot"):
-		_model.new_customer(int(state["order_slot"]))
+		m.new_customer(int(state["order_slot"]))
 		_audio.stop_speech()   # the order spoken on _ready is no longer the order
-		_present_customer()
+		_present_turn()
 	if state.has("rounds_done"):
 		# Never play into closing time: that is the closing scene's picture.
-		var n := clampi(int(state["rounds_done"]), 0, _model.rounds_total - 1)
+		var n := clampi(int(state["rounds_done"]), 0, m.rounds_total - 1)
 		for i in n:
-			_model.deliver(_model.order_slot())
+			m.deliver(m.order_slot())
 			_spawn_coin(false)
 		_update_till()
 		_refresh_shelf()
 		_audio.stop_speech()
-		_present_customer()
-	if state.has("wrong_attempts") and _model.items_on_shelf > 1:
-		var wrong := (_model.order_slot() + 1) % _model.items_on_shelf
+		_present_turn()
+	if state.has("wrong_attempts") and m.items_on_shelf > 1:
+		var wrong := (m.order_slot() + 1) % m.items_on_shelf
 		for i in maxi(0, int(state["wrong_attempts"])):
-			_model.deliver(wrong)
+			m.deliver(wrong)
 		_update_hints()
 	if state.has("held"):
 		var held: Dictionary = state["held"]
 		var slot := int(held.get("slot", -1))
 		if slot < 0:
-			slot = _model.order_slot()
+			slot = m.order_slot()
 		var at: Array = held.get("at", [0.5, 0.5])
 		if slot >= 0 and slot < _shelf_sprites.size() and at.size() >= 2:
 			var pos := Vector2(float(at[0]), float(at[1]))
@@ -212,9 +223,15 @@ func apply_fixture(state: Dictionary) -> void:
 ## are 0..1 stage coordinates. "prompt" is what the bubble shows and "sources"
 ## are the pictures on the shelf; which one is right is left to the bot.
 func bot_observe() -> Dictionary:
+	var act := _session.current()
 	var sources: Array = []
-	for i in _shelf_sprites.size():
-		sources.append({"slot": i, "sprite": "item_" + _model.shelf_item(i), "at": _zones.slot_center(i)})
+	for src in act.sources():
+		var i := int(src["slot"])
+		sources.append({"slot": i, "sprite": src["sprite"], "at": _zones.slot_center(i)})
+	var dests: Array = []
+	for d in act.dests():
+		var j := int(d["slot"])
+		dests.append({"slot": j, "sprite": d["sprite"], "at": _zones.dest_rect(j).get_center()})
 	return {
 		"screen": "shop",
 		"busy": _busy,
@@ -223,10 +240,11 @@ func bot_observe() -> Dictionary:
 		"held": _select.held_slot(),
 		"prompt": _bubble.shown_sprites(),
 		"sources": sources,
+		"dests": dests,
 		"dest_at": _customer_pos() / DESIGN,
-		"till": _model.till,
-		"rounds_total": _model.rounds_total,
-		"wrong_total": _model.wrong_total,
+		"till": _session.till(),
+		"rounds_total": _session.turns_total(),
+		"wrong_total": _session.wrong_total,
 	}
 
 
@@ -327,8 +345,8 @@ func _build_view() -> void:
 	_confetti.position = _customer_pos()
 	add_child(_confetti)
 
-	# Shelf item sprites (one per slot), textured from the model.
-	for i in _model.items_on_shelf:
+	# Shelf item sprites (one per source), textured from the activity.
+	for i in _session.current().sources().size():
 		var spr := Sprite2D.new()
 		spr.position = _slot_home(i)
 		spr.scale = _item_scale()
@@ -400,29 +418,31 @@ func _on_item_moved(pos: Vector2) -> void:
 	_update_drop_highlight(pos)
 
 
-func _on_item_released(slot: int, delivered: bool) -> void:
+func _on_item_released(slot: int, dest: int) -> void:
 	_set_drop_highlight(false, false)
 	if slot < 0 or slot >= _shelf_sprites.size():
 		_held_slot = -1
 		return
-	if delivered:
-		var result := _model.deliver(slot)
-		if result == "correct":
-			_busy = true
-			_celebrate(slot)
-		else:
-			_reject(slot)       # wrong item handed over: giggle, return, brighten hint
-	else:
+	if dest < 0:
 		_return_to_slot(slot, true)   # released on nothing: boing home
+	else:
+		var act := _session.current()   # the activity this turn belongs to
+		match _session.place(slot, dest):
+			"correct":
+				_busy = true
+				_celebrate(slot, act.thanks_line())
+			_:
+				_reject(slot, act.again_lines(slot))   # kind: giggle, return, brighten hint
 	_held_slot = -1
 
 
 # ---------------------------------------------------------------- transitions
-func _celebrate(slot: int) -> void:
+func _celebrate(slot: int, thanks: String) -> void:
 	var spr := _shelf_sprites[slot]
 	spr.z_index = 10
 	_audio.play("cheer")
-	_audio.play_thanks(_customer_no)
+	if not thanks.is_empty():
+		_audio.say(thanks, _customer_no)
 	_confetti.position = _customer_pos()
 	_confetti.restart()
 	_confetti.emitting = true
@@ -438,25 +458,29 @@ func _on_delivered_landed(slot: int) -> void:
 	_audio.play("till")
 	_spawn_coin()
 	_update_till()
-	if _model.is_closing():
-		SessionState.last_till = _model.till
-		get_tree().change_scene_to_file(CLOSING_SCENE)
+	if _session.is_closing():
+		SessionState.last_till = _session.till()
+		if not _no_scene_change:
+			get_tree().change_scene_to_file(CLOSING_SCENE)
 		return
 	# Give the little one a beat to enjoy the coin, then bring the next customer.
 	await get_tree().create_timer(0.5).timeout
 	if not is_inside_tree():
 		return
 	_shelf_sprites[slot].z_index = 0
+	if _session.activity_index() != _activity_index:
+		_rebuild_for_activity()
 	_refresh_shelf()
-	_present_customer()
+	_present_turn()
 	_busy = false
 
 
-func _reject(slot: int) -> void:
+func _reject(slot: int, lines: PackedStringArray) -> void:
 	# Kind, never "wrong": a giggle, the customer names what she gave, then asks
 	# again in the same words. The lines queue, so neither cuts the other off.
 	_audio.play("giggle")
-	_audio.play_oops(_model.shelf_item(slot), _customer_no)
+	for line in lines:
+		_audio.say(line, _customer_no)
 	_audio.say(_prompt.line_slug, _customer_no)
 	_bubble.pulse()   # the eye goes back to the picture of what was asked for
 	_return_to_slot(slot, false)
@@ -474,18 +498,50 @@ func _return_to_slot(slot: int, play_boing: bool) -> void:
 
 
 # ---------------------------------------------------------------- customer / shelf
-func _present_customer() -> void:
-	_customer_no = _model.customer_id()
-	var cust_tex := AssetLibrary.texture(_content.customer(_customer_no).get("slug", "customer_%d" % _customer_no))
-	if cust_tex != null:
-		_customer.texture = cust_tex
-		_customer.scale = _fit_scale(cust_tex, 360.0)
+func _present_turn() -> void:
+	var act := _session.current()
+	var p := act.prompt()
+	var ds := act.dests()
+	if not ds.is_empty():
+		var cust_tex := AssetLibrary.texture(String(ds[0]["sprite"]))
+		if cust_tex != null:
+			_customer.texture = cust_tex
+			_customer.scale = _fit_scale(cust_tex, 360.0)
 	# The order is said and shown: one Prompt feeds the voice and the bubble.
-	_prompt = _model.current_prompt(_customer_no)
+	_prompt = p
+	if p.speaker > 0:
+		_customer_no = p.speaker
 	_bubble.show_prompt(_prompt)
 	if not _prompt.is_empty():
 		_audio.say(_prompt.line_slug, _customer_no)
 	_update_hints()
+
+
+## The session moved on to another activity: lay out its sources and
+## destinations the way _ready does for the first one.
+func _rebuild_for_activity() -> void:
+	_activity_index = _session.activity_index()
+	_layout_for(_session.current())
+	var n := _session.current().sources().size()
+	while _shelf_sprites.size() > n:
+		var spr: Sprite2D = _shelf_sprites.pop_back()
+		spr.queue_free()
+	while _shelf_sprites.size() < n:
+		var spr := Sprite2D.new()
+		spr.scale = _item_scale()
+		add_child(spr)
+		_shelf_sprites.append(spr)
+
+
+## Zones follows the activity: one slot per source, and its own destinations
+## when every destination carries a rect (else the customer strip).
+func _layout_for(act: Activity) -> void:
+	_zones.configure(act.sources().size(), _config.hit_box_size, _config.drop_zone_size)
+	var rects: Array = []
+	for d in act.dests():
+		if (d as Dictionary).has("rect"):
+			rects.append(d["rect"])
+	_zones.set_dests(rects if not rects.is_empty() and rects.size() == act.dests().size() else [])
 
 
 ## A tap on the customer with empty hands: she says it again, the bubble pulses,
@@ -510,9 +566,10 @@ func _hop_customer() -> void:
 
 
 func _refresh_shelf() -> void:
+	var srcs := _session.current().sources()
 	for i in _shelf_sprites.size():
 		var spr := _shelf_sprites[i]
-		var tex := AssetLibrary.texture("item_%s" % _model.shelf_item(i))
+		var tex := AssetLibrary.texture(String(srcs[i]["sprite"])) if i < srcs.size() else null
 		if tex != null:
 			spr.texture = tex
 		spr.position = _slot_home(i)
@@ -526,12 +583,12 @@ func _update_hints() -> void:
 	for i in _shelf_sprites.size():
 		if i != _held_slot:
 			_shelf_sprites[i].modulate = Color.WHITE
-	var os := _model.order_slot()
-	if os < 0 or os >= _shelf_sprites.size():
+	var h := _session.current().hint()
+	var os := int(h.get("source", -1))
+	var strength := int(h.get("strength", 0))
+	if os < 0 or os >= _shelf_sprites.size() or strength <= 0:
 		return
-	var strong := _model.wrong_attempts() > 0
-	if strong or _model.should_hint():
-		_shelf_sprites[os].modulate = Color(1.6, 1.45, 0.5) if strong else Color(1.3, 1.25, 0.85)
+	_shelf_sprites[os].modulate = Color(1.6, 1.45, 0.5) if strength >= 2 else Color(1.3, 1.25, 0.85)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -585,7 +642,7 @@ func _spawn_coin(animated: bool = true) -> void:
 
 func _update_till() -> void:
 	if _till_label != null:
-		_till_label.text = "¤ %d" % _model.till   # ¤ generic currency, no reading needed
+		_till_label.text = "¤ %d" % _session.till()   # ¤ generic currency, no reading needed
 
 
 func _update_drop_highlight(pos: Vector2) -> void:
