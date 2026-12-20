@@ -310,3 +310,22 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing to decide. When he first runs ComfyUI: freeze the stem and write it into `docs/STYLE_GUIDE.md` §10.
 - **Progress:** 18 of 50 backlog items done (M1-4 became M1-4a and M1-4b).
 - **Next:** Build run takes M1-4a (depth and motion). Tomorrow's Design run takes M4-1.
+
+## 2026-12-19 — Build run
+
+- **Item:** M1-4a, depth and motion in the shop: soft shadows under every thing and the customer, a carried thing that grows, leans into its travel and lifts its shadow, and a warm pool of light in place of the green strip. On `main` (540ae58). Suite went from 654 to 715 assertions, green (run three times).
+- **Start state:** `main` green (654), every `run/*` branch merged; this morning's Design run (M1-3) was on `main`. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **What changed for the child:** things on the shelf stand on soft shadows that stay still while the things bob; picking one up makes it a little bigger, it leans gently the way her finger moves, and its shadow drops away; letting go, it floats home and settles upright. The left strip is now marked by a warm glow behind the customer that brightens when a thing comes near. Rules, targets, sounds and spoken lines are unchanged; `zones.gd` and `select.gd` untouched.
+- **How it is built:** new `SoftBlob` (two shared gradient textures, `place()` only sets properties); `shop.gd` builds the layers in the guide's order, steps one `CarryPose` per frame in `_animate_depth`, and hands a sprite back only when the lift is gone and the return tween has finished. The pop tween on grab is gone (the lift is the pop). Glow tweens only when its level changes. Fixtures: `shop_drag` leans 7°, new `shop_carry_far`. Baseline `shop_order` refreshed; every other shop fixture changes only by gaining shadows and the glow.
+- **Calls made and why** (in `docs/specs/M1-4a.md`, "Notes from the build"):
+  - **Spec test 3 was off by its own arithmetic.** Six slots are 288 px apart and a rest shadow is 299 px wide (the bake-off's 150 px half-width, the look Brian chose), so the rectangles always overlap by 11 px at their invisible rims. Kept `Style` as is; the test now compares the inner 90% of each blob, where it can be seen. Screenshots agree no two shadows touch.
+  - The fixture-count test now expects thirteen fixtures (one added).
+  - A real grab clears a fixture's frozen pose.
+- **Looked at:** `shop_order`, `shop_drag`, `shop_carry_far`, `shop_eight_items`, `shop_three_items`, `shop_attract` at 1920x1080 and 1280x800, against the spec's "look for" column and the guide's squint, layer and still checks: bubble still the clearest thing; carried thing and its shadow in front of the bubble; attract dim covers shadows and glow. With today's placeholder boxes the shelf shadows sit a little below the box; M2-4a's painted items fill more of the sprite and meet them.
+- **Not checked, cannot be in the cloud:** how the lean and the growing feel under a real finger.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.3 max_idle=1.0` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.2 max_idle=3.1` (same rounds, wrong and actions as before the item; one theme exists).
+- **Screenshot:** `shop_drag` at 1920x1080 from `main`.
+- **Failed:** nothing.
+- **Waiting on Brian:** nothing to decide. When he first runs ComfyUI: freeze the style stem in `docs/STYLE_GUIDE.md` §10.
+- **Progress:** 19 of 50 backlog items done.
+- **Next:** Tomorrow's Design run takes M4-1 (specs for the feel milestone). Next Build run takes M2-4a (four more shops, 41 drawn items). M1-4b waits on M2-4a and M2-5.
