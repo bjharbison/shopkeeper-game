@@ -119,7 +119,7 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
    - start screen, in the helper voice: `Let's open a shop!` and, when she touches one, its name: `The bakery!`
 3. `<what>` is built the same way everywhere: article or number word, then size, then color, then the thing: "an apple", "three apples", "the big red ball", "an apple and a pear". Mass nouns take "some": "some bread".
 4. The word that matters comes last before "please", where a listening child catches it.
-5. Words the game never says to her: no, wrong, bad, oops, try again, hurry, quick, time, lose, last chance. Praise is warm and specific and never compares ("Thank you! Three apples!", not "Good girl" and not "Perfect score").
+5. Words the game never says to her: no, wrong, bad, oops, try again, hurry, quick, time, lose, last chance. Praise is warm and specific and never compares ("Thank you! An apple!", or the count said back, "Three! Three apples!"; not "Good girl" and not "Perfect score").
 6. Number words are written as words in the CSV ("three", not "3") so device speech and recorded clips agree.
 7. Device speech runs a little slow (`voice_speed` default 0.9 for speech) and each customer keeps one pitch for the whole game.
 8. A line is never cut off by the next line. A new request waits until the thank-you has finished; tapping the customer repeats the current request once, not in a stack.
