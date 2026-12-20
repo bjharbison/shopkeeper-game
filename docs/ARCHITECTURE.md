@@ -35,6 +35,8 @@ hardware ─► game/input/        the only code that sees InputEvent or pixels
 | `scripts/corner_hold.gd` | rules | the hidden grown-up hold | — |
 | `scripts/assets.gd` | service | slug to file, format priority, fallbacks, cache | what a slug means |
 | `scripts/audio.gd` | service | SFX cues and voice lines by slug, two buses | when to play |
+| `scripts/style.gd`, `carry_pose.gd` | look (plain) | the look's numbers; a carried thing's lift, lean and shadow as maths | nodes, textures |
+| `scripts/soft_blob.gd` | view helper | the shared soft shadow and glow textures, `place()` by centre, half-size, strength | rules |
 | `scripts/shop.gd` | view + wiring | builds nodes in code, tweens, confetti, calls audio, pumps the provider | — |
 | `scripts/title.gd`, `closing.gd` | view | start / replay target, labels | — |
 | `scripts/session_state.gd` | static | `last_till` carried from shop to closing | — |
@@ -177,7 +179,7 @@ var wrong_total: int                                 # every "again"; nothing in
 
 ### 2.5 A view that can be swapped (M1-1 proves it, M1-4 applies it)
 
-Brian chose style B (layered 2D) on 2026-12-16. The look's numbers are in `scripts/style.gd` (`Style`) and the carry motion in `scripts/carry_pose.gd` (`CarryPose`); both are plain scripts with no nodes, read by the views and by the sprite tool. `docs/STYLE_GUIDE.md` explains them; `docs/specs/M1-4a.md` and `M1-4b.md` apply them.
+Brian chose style B (layered 2D) on 2026-12-16. The look's numbers are in `scripts/style.gd` (`Style`) and the carry motion in `scripts/carry_pose.gd` (`CarryPose`); both are plain scripts with no nodes, read by the views and by the sprite tool. `docs/STYLE_GUIDE.md` explains them; `docs/specs/M1-4a.md` and `M1-4b.md` apply them. Since M1-4a (2026-12-19) `shop.gd` steps one `CarryPose` per frame for the carried thing and copies it onto the sprite and its shadow; shadows and the pool of light are `SoftBlob` sprites on two shared textures, laid out in the order of `docs/STYLE_GUIDE.md` §7 (backdrop, glow, shelf shadows, shelf things, customer shadow, customer, coins, bubble).
 
 The controller must not care whether the shop is flat vector, layered 2D or cel-shaded 3D. The split:
 

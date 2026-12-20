@@ -18,7 +18,7 @@ const TABLE := {
 	"title": {"scene": TITLE},
 	"shop_order": {"scene": SHOP, "seed": SEED},
 	"shop_hint_strong": {"scene": SHOP, "seed": SEED, "state": {"wrong_attempts": 1}},
-	"shop_drag": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.45, 0.5]}}},
+	"shop_drag": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.45, 0.5], "tilt_deg": 7}}},
 	"shop_mid_session": {"scene": SHOP, "seed": SEED, "state": {"rounds_done": 5}},
 	"shop_three_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 3, "hit_box_size": 0.30}},
 	"shop_eight_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 8}},
@@ -27,6 +27,7 @@ const TABLE := {
 	"shop_bubble_pulse": {"scene": SHOP, "seed": SEED, "state": {"bubble_pulse": true}},
 	"shop_bubble_narrow": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.20}},
 	"shop_bubble_wide": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.45}},
+	"shop_carry_far": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.2, 0.3], "tilt_deg": -8}}},
 }
 
 

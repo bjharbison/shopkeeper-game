@@ -59,8 +59,9 @@ background runs to every edge, and a finger lands exactly where things are drawn
 and 16:10 tablets.
 
 **`drop_zone_size`** — default `0.33`, range `0.05`–`1.0`. How wide the customer
-drop strip on the left is. She only has to get the item "over there," not onto a
-precise spot — widen this if delivery feels fiddly.
+drop strip on the left is (the warm pool of light behind the customer marks it and
+brightens when a carried thing is near). She only has to get the item "over there,"
+not onto a precise spot — widen this if delivery feels fiddly.
 
 **`rounds_per_session`** — default `10`, minimum `1`. How many successful
 deliveries before "closing time." This is the session-length / attention dial.

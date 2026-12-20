@@ -209,6 +209,18 @@ func _initialize() -> void:
 		_test_carry_pose_shadow()
 		_test_style_stays_plain()
 
+	print("\n== M1-4a depth and motion ==")
+	if _depth_scripts_exist():
+		_test_soft_blob()
+		await _test_depth_shelf_shadows()
+		await _test_depth_customer_shadow_and_glow()
+		await _test_depth_carry_and_return()
+		await _test_depth_wrong_answer_and_regrab()
+		await _test_depth_right_answer()
+		await _test_depth_glow_levels()
+		await _test_depth_tap_tap()
+		await _test_depth_fixtures()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -1161,7 +1173,7 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 
 const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
 	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
-	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide"]
+	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far"]
 
 
 func _test_dev_args() -> void:
@@ -1201,7 +1213,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the twelve fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the thirteen fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -2946,3 +2958,416 @@ func _test_style_stays_plain() -> void:
 				clean = false
 				print("    %s mentions %s" % [path, needle])
 	_check(clean, "no nodes, textures, sprites or tweens in style.gd and carry_pose.gd")
+
+
+# ---------------------------------------------- M1-4a depth and motion ------
+# docs/specs/M1-4a.md. Motion runs on real time: wait in seconds, never frames.
+const SOFT_BLOB_PATH := "res://scripts/soft_blob.gd"
+const DRAWN_PX := 180.0
+
+
+func _depth_scripts_exist() -> bool:
+	var exists := ResourceLoader.exists(SOFT_BLOB_PATH)
+	_check(exists, "%s exists" % SOFT_BLOB_PATH)
+	return exists
+
+
+## A shop driven by a StepProvider, quiet voice, seeded. Returns [shop, provider].
+func _depth_shop(mode: String = "drag", overrides: Dictionary = {}) -> Array:
+	var sp := StepProvider.new()
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	var cfg = GameConfigCls.new().load_from("res://config.cfg")
+	var o := {"interaction_mode": mode}
+	o.merge(overrides, true)
+	cfg.set_overrides(o)
+	shop.set_config_override(cfg)
+	shop.set_provider_override(sp)
+	shop.set_model_seed(SEED)
+	shop._no_scene_change = true
+	get_root().add_child(shop)
+	await process_frame
+	return [shop, sp]
+
+
+## Hand the shop exactly one sample and let one frame run.
+func _feed(sp: StepProvider, x: float, y: float, down: bool) -> void:
+	sp.samples = [_pt(x, y, down)]
+	sp.start()
+	await process_frame
+
+
+## Wait `seconds` of real time, a frame at a time, without new samples.
+func _idle(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _item_scale_of(shop) -> Vector2:
+	return shop._item_scale()
+
+
+func _test_soft_blob() -> void:
+	print("\n[soft blob: one shared texture, placed by size and strength]")
+	var blob = load(SOFT_BLOB_PATH)
+	var st = load(STYLE_PATH)
+	var t1 = blob.shadow_texture()
+	var t2 = blob.shadow_texture()
+	_check(t1 != null and t1 == t2, "shadow_texture() returns the same object twice")
+	_check(blob.glow_texture() != null and blob.glow_texture() == blob.glow_texture(), "glow_texture() returns the same object twice")
+	var img: Image = t1.get_image()
+	if img != null:
+		var mid := img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+		var corner := img.get_pixel(0, 0)
+		_check(absf(mid.a - st.SHADOW_CORE_ALPHA) < 0.05, "the shadow's middle has the core alpha (got %.3f)" % mid.a)
+		_check(corner.a < 0.01, "the shadow's corner is clear (got %.3f)" % corner.a)
+	else:
+		var cols: PackedColorArray = t1.gradient.colors
+		_check(absf(cols[0].a - st.SHADOW_CORE_ALPHA) < 0.05, "the shadow's middle has the core alpha (gradient)")
+		_check(cols[cols.size() - 1].a < 0.01, "the shadow's rim is clear (gradient)")
+	var s: Sprite2D = blob.make_shadow()
+	_check(s.texture == t1 and s.centered, "make_shadow() is a centred sprite on the shared texture")
+	blob.place(s, Vector2(100, 200), Vector2(50, 10), 0.4)
+	var drawn := Vector2(s.texture.get_width(), s.texture.get_height()) * s.scale
+	_check(s.position == Vector2(100, 200), "place() sets the position")
+	_check(drawn.is_equal_approx(Vector2(100, 20)), "place() makes the drawn size half * 2 (got %s)" % str(drawn))
+	_check(is_equal_approx(s.modulate.a, 0.4), "place() sets the alpha to the strength")
+	blob.place(s, Vector2.ZERO, Vector2(1, 1), 3.0)
+	_check(s.modulate.a == 1.0, "a strength above 1 is clamped")
+	blob.place(s, Vector2.ZERO, Vector2(1, 1), -2.0)
+	_check(s.modulate.a == 0.0, "a strength below 0 is clamped")
+	s.free()
+
+
+func _test_depth_shelf_shadows() -> void:
+	print("\n[depth: a soft shadow under every thing on the shelf, still while the thing bobs]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	var n: int = shop._shelf_sprites.size()
+	var all_there := true
+	for i in n:
+		all_there = all_there and shop.shelf_shadow(i) != null
+	_check(n == 6 and all_there, "a shadow for each of the six slots")
+	await process_frame
+	var placed := true
+	for i in n:
+		var want: Vector2 = shop._slot_home(i) + st.SHADOW_REST_OFFSET * DRAWN_PX
+		placed = placed and shop.shelf_shadow(i).position.distance_to(want) <= 1.0
+	_check(placed, "each shadow sits under its slot after a frame")
+	await _idle(0.5)
+	placed = true
+	for i in n:
+		var want: Vector2 = shop._slot_home(i) + st.SHADOW_REST_OFFSET * DRAWN_PX
+		placed = placed and shop.shelf_shadow(i).position.distance_to(want) <= 1.0
+	_check(placed, "and is still there 0.5 s later (it does not follow the bob)")
+	var first_sprite := 1 << 30
+	var last_shadow := -1
+	for i in n:
+		first_sprite = mini(first_sprite, shop.shelf_sprite(i).get_index())
+		last_shadow = maxi(last_shadow, shop.shelf_shadow(i).get_index())
+	_check(last_shadow < first_sprite, "every shadow is behind every shelf sprite")
+	var apart := true
+	for i in n:
+		for j in range(i + 1, n):
+			var a: Sprite2D = shop.shelf_shadow(i)
+			var b: Sprite2D = shop.shelf_shadow(j)
+			# The blob's alpha falls linearly to 0 at its rim; its outer tenth is
+			# below 6% of the core and cannot be seen. Compare the visible parts
+			# (correction to the spec's test 3, see docs/specs/M1-4a.md).
+			var ha: Vector2 = st.SHADOW_REST_HALF * DRAWN_PX * 0.9
+			var ra := Rect2(a.position - ha, ha * 2.0)
+			var rb := Rect2(b.position - ha, ha * 2.0)
+			if ra.intersects(rb):
+				apart = false
+	_check(apart, "at six items the visible parts of no two shelf shadows overlap")
+	_check(is_equal_approx(shop.shelf_shadow(0).modulate.a, st.SHADOW_REST_STRENGTH), "a shelf shadow is at rest strength")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_depth_customer_shadow_and_glow() -> void:
+	print("\n[depth: the customer stands on a shadow; a pool of light replaces the green strip]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	await process_frame
+	var cs: Sprite2D = shop.customer_shadow()
+	var cpos: Vector2 = shop._customer_pos()
+	_check(cs != null and absf(cs.position.x - cpos.x) <= 1.0 and absf(cs.position.y - (cpos.y + 180.0 + 6.0)) <= 1.0,
+		"the customer's shadow is under her feet (got %s)" % (str(cs.position) if cs != null else "none"))
+	_check(cs != null and cs.get_index() < shop._customer.get_index(), "and behind her")
+	_check(shop.get("_drop_zone") == null, "the old green drop strip is gone")
+	var g: Sprite2D = shop.glow()
+	_check(g != null and is_equal_approx(g.modulate.a, st.GLOW_REST), "the pool of light rests at GLOW_REST")
+	_check(g != null and g.get_index() < shop.shelf_shadow(0).get_index() and g.get_index() < cs.get_index(), "the light is behind the shadows")
+	# A hop shrinks her shadow but leaves it on the floor.
+	var rest_half := cs.scale
+	shop._customer.position.y = cpos.y - 80.0
+	shop._animate_depth(0.0)
+	_check(cs.scale.x < rest_half.x and is_equal_approx(cs.position.y, cpos.y + 186.0), "a hop shrinks her shadow; it stays on the floor")
+	shop._customer.position = cpos
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+## Press on `slot`, then glide in real time through `path` (Array of [x, y, seconds]),
+## calling `watch` after every frame. The finger stays down.
+func _glide(sp: StepProvider, shop, start: Vector2, path: Array, watch: Callable) -> void:
+	await _feed(sp, start.x, start.y, false)
+	await _feed(sp, start.x, start.y, true)
+	var from := start
+	for leg in path:
+		var to := Vector2(float(leg[0]), float(leg[1]))
+		var secs := float(leg[2])
+		var t0 := Time.get_ticks_usec()
+		while true:
+			var k := minf(1.0, float(Time.get_ticks_usec() - t0) / 1000000.0 / maxf(secs, 0.0001))
+			var p := from.lerp(to, k)
+			await _feed(sp, p.x, p.y, true)
+			watch.call()
+			if k >= 1.0:
+				break
+		from = to
+
+
+func _test_depth_carry_and_return() -> void:
+	print("\n[depth: a carried thing grows, leans into its travel, its shadow drops away; let go, it settles]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var slot: int = shop.model().order_slot()
+	var start: Vector2 = shop._zones.slot_center(slot)
+	var spr: Sprite2D = shop.shelf_sprite(slot)
+	var base: Vector2 = _item_scale_of(shop)
+	var cap := deg_to_rad(st.TILT_MAX_DEG)
+	var stats := {"grew": true, "too_big": false, "leaned_left": false, "past_cap": false, "z": true, "dropped": true, "lifted_seen": false}
+	var watch := func() -> void:
+		if shop._held_slot != slot:
+			return
+		if spr.scale.x <= base.x:
+			stats["grew"] = false
+		if spr.scale.x > base.x * st.CARRY_SCALE + 0.001:
+			stats["too_big"] = true
+		if spr.rotation < -0.001:
+			stats["leaned_left"] = true
+		if spr.rotation < -cap - 0.0001 or spr.rotation > cap + 0.0001:
+			stats["past_cap"] = true
+		if shop.shelf_shadow(slot).z_index != 9:
+			stats["z"] = false
+		if shop.carry_pose().lift > 0.9:
+			stats["lifted_seen"] = true
+			if shop.shelf_shadow(slot).position.y - spr.position.y <= st.SHADOW_REST_OFFSET.y * DRAWN_PX:
+				stats["dropped"] = false
+	# Right, then right to left across the stage, then a still hold.
+	await _glide(sp, shop, start, [[0.95, start.y, 0.25], [0.36, start.y, 0.5], [0.36, start.y, 0.3]], watch)
+	_check(stats["grew"] and not stats["too_big"], "while held it is bigger than on the shelf, never past CARRY_SCALE")
+	_check(stats["leaned_left"], "moving left it leans left")
+	_check(not stats["past_cap"], "it never leans past %.0f degrees" % st.TILT_MAX_DEG)
+	_check(stats["z"], "its shadow is drawn at z 9 while carried")
+	_check(stats["lifted_seen"] and stats["dropped"], "once lifted its shadow has dropped further below it")
+	_check(spr.z_index == 10, "the carried thing is drawn at z 10")
+	# Let go on nothing.
+	await _feed(sp, 0.36, start.y, false)
+	await _idle(1.0)
+	await process_frame
+	var home: Vector2 = shop._slot_home(slot)
+	_check(absf(spr.position.x - home.x) < 0.5 and absf(spr.position.y - home.y) <= 6.5, "1 s after letting go it is back in its slot")
+	_check(spr.rotation == 0.0, "upright (rotation exactly 0)")
+	_check(spr.scale == base, "its shelf size (scale exactly the item scale)")
+	_check(shop.shelf_shadow(slot).z_index == 0 and spr.z_index == 0, "it and its shadow are back on the shelf layer")
+	_check(shop.carry_pose().lift == 0.0, "the pose is at rest")
+	_check(shop.shelf_shadow(slot).position.distance_to(home + st.SHADOW_REST_OFFSET * DRAWN_PX) <= 1.0, "its shadow is back under the slot")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_depth_wrong_answer_and_regrab() -> void:
+	print("\n[depth: a wrong thing handed over is answered as kindly as before, then settles; a quick re-grab works]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var fake := FakeSpeech.new()
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	audio.set_speech_backend(fake)
+	shop._present_turn()
+	var model = shop.model()
+	var wrong: int = (model.order_slot() + 1) % model.items_on_shelf
+	var offered: String = model.shelf_item(wrong)
+	var start: Vector2 = shop._zones.slot_center(wrong)
+	await _glide(sp, shop, start, [[0.15, 0.6, 0.3]], func() -> void: pass)
+	await _feed(sp, 0.15, 0.6, false)
+	for i in 4:
+		fake.finish()
+	var log: Array = audio.spoken_log()
+	_check(log.size() == 3 and log[0]["slug"] == "order_" + model.order_item() and log[1]["slug"] == "oops_" + offered and log[2]["slug"] == "order_" + model.order_item(),
+		"spoken: the order, oops_%s, the order again" % offered)
+	_check(model.till == 0, "nothing is lost")
+	await _idle(1.0)
+	await process_frame
+	var spr: Sprite2D = shop.shelf_sprite(wrong)
+	var home: Vector2 = shop._slot_home(wrong)
+	_check(absf(spr.position.x - home.x) < 0.5 and spr.rotation == 0.0 and spr.scale == _item_scale_of(shop) and shop.shelf_shadow(wrong).z_index == 0 and shop.carry_pose().lift == 0.0,
+		"1 s later it is home, upright, shelf size, shadow on the shelf layer")
+	# Let go on nothing, then grab it again 0.1 s later while it floats home.
+	await _glide(sp, shop, start, [[0.6, 0.3, 0.15]], func() -> void: pass)
+	await _feed(sp, 0.6, 0.3, false)
+	await _idle(0.1)
+	var follows := {"ok": true, "frames": 0}
+	var at := spr.position / Vector2(1920, 1080)
+	var watch := func() -> void:
+		follows["frames"] += 1
+		var p: Vector2 = sp.samples[0].x * Vector2(1, 0) * 1920.0 + Vector2(0, sp.samples[0].y * 1080.0)
+		if shop._held_slot != wrong or spr.position.distance_to(p) > 0.5 or spr.z_index != 10 or shop.shelf_shadow(wrong).z_index != 9:
+			follows["ok"] = false
+	await _glide(sp, shop, at, [[0.62, 0.35, 0.4]], watch)
+	_check(follows["ok"] and follows["frames"] > 3, "re-grabbed 0.1 s after letting go, it follows the finger at z 10 with its shadow at z 9 (%d frames)" % follows["frames"])
+	await _feed(sp, 0.62, 0.35, false)
+	await _idle(0.6)
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_depth_right_answer() -> void:
+	print("\n[depth: a right thing flies to the customer upright; its shadow comes back for the next one]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var slot: int = shop.model().order_slot()
+	var spr: Sprite2D = shop.shelf_sprite(slot)
+	await _glide(sp, shop, shop._zones.slot_center(slot), [[0.15, 0.6, 0.25]], func() -> void: pass)
+	await _feed(sp, 0.15, 0.6, false)
+	var guard := 0
+	while shop._coins_root.get_child_count() == 0 and guard < 600:
+		await process_frame
+		guard += 1
+	_check(shop._coins_root.get_child_count() == 1 and absf(spr.rotation) < 0.0001, "when the delivery lands it is upright (rotation %.4f)" % spr.rotation)
+	_check(shop._shadow_fade[slot] < 0.05, "its shadow has faded out on the way")
+	guard = 0
+	while shop._busy and guard < 600:
+		await process_frame
+		guard += 1
+	await process_frame
+	_check(is_equal_approx(shop.shelf_shadow(slot).modulate.a, st.SHADOW_REST_STRENGTH), "after the shelf refreshes its shadow is back at rest strength")
+	_check(shop._delivered_slot == -1, "nothing is flying any more")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_depth_glow_levels() -> void:
+	print("\n[depth: the pool of light brightens as a thing comes near, and settles]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop()
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var slot: int = shop.model().order_slot()
+	var g: Sprite2D = shop.glow()
+	var dz: float = shop._config.drop_zone_size
+	var held := {"ok": true, "frames": 0}
+	var t0 := [0]
+	var watch := func() -> void:
+		if Time.get_ticks_msec() - t0[0] > 250:
+			held["frames"] += 1
+			if absf(g.modulate.a - st.GLOW_OVER) > 0.001:
+				held["ok"] = false
+	var start: Vector2 = shop._zones.slot_center(slot)
+	await _glide(sp, shop, start, [[dz * 0.5, 0.6, 0.15]], func() -> void: pass)
+	t0[0] = Time.get_ticks_msec()
+	await _glide_on(sp, [[dz * 0.3, 0.4, 0.15], [dz * 0.7, 0.7, 0.15], [dz * 0.4, 0.5, 0.2]], watch)
+	_check(absf(g.modulate.a - st.GLOW_OVER) < 0.001, "over the strip it is at its brightest")
+	_check(held["ok"] and held["frames"] > 2, "moving about inside the strip it stays there (%d frames checked)" % held["frames"])
+	await _glide_on(sp, [[dz + 0.06, 0.5, 0.05]], func() -> void: pass)
+	await _hold(sp, dz + 0.06, 0.5, 0.5)
+	_check(absf(g.modulate.a - st.GLOW_NEAR) < 0.001, "near the strip it is a little brighter (%.3f)" % g.modulate.a)
+	await _feed(sp, dz + 0.06, 0.5, false)
+	await _idle(0.5)
+	_check(absf(g.modulate.a - st.GLOW_REST) < 0.001, "let go, it rests again (%.3f)" % g.modulate.a)
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+## Keep the finger down, moving through `path` from wherever it is.
+func _glide_on(sp: StepProvider, path: Array, watch: Callable) -> void:
+	var last: InputProvider.Pointer = sp.samples[0]
+	var from := Vector2(last.x, last.y)
+	for leg in path:
+		var to := Vector2(float(leg[0]), float(leg[1]))
+		var secs := float(leg[2])
+		var t0 := Time.get_ticks_usec()
+		while true:
+			var k := minf(1.0, float(Time.get_ticks_usec() - t0) / 1000000.0 / maxf(secs, 0.0001))
+			var p := from.lerp(to, k)
+			await _feed(sp, p.x, p.y, true)
+			watch.call()
+			if k >= 1.0:
+				break
+		from = to
+
+
+## Keep the finger down and still for `seconds`.
+func _hold(sp: StepProvider, x: float, y: float, seconds: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	while float(Time.get_ticks_usec() - t0) / 1000000.0 < seconds:
+		await _feed(sp, x, y, true)
+
+
+func _test_depth_tap_tap() -> void:
+	print("\n[depth: tap-tap lifts the thing and holds it upright between taps; the jump never swings past the cap]")
+	var st = load(STYLE_PATH)
+	var made := await _depth_shop("tap_tap")
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var slot: int = shop.model().order_slot()
+	var spr: Sprite2D = shop.shelf_sprite(slot)
+	var c: Vector2 = shop._zones.slot_center(slot)
+	await _feed(sp, c.x, c.y, false)
+	await _feed(sp, c.x, c.y, true)
+	await _feed(sp, c.x, c.y, false)
+	_check(shop._held_slot == slot, "the first tap picks it up")
+	await _idle(0.5)
+	var want: float = _item_scale_of(shop).x * st.CARRY_SCALE
+	_check(absf(spr.scale.x - want) < 0.01, "0.5 s later it is lifted (scale %.3f, want %.3f)" % [spr.scale.x, want])
+	_check(absf(spr.rotation) < deg_to_rad(0.5), "and upright")
+	await _idle(0.3)
+	_check(absf(spr.scale.x - want) < 0.01 and absf(spr.rotation) < deg_to_rad(0.5), "and stays so")
+	var cap := deg_to_rad(st.TILT_MAX_DEG)
+	var worst := 0.0
+	for k in 3:
+		await _feed(sp, 0.15, 0.6, true)
+		worst = maxf(worst, absf(spr.rotation))
+	await _feed(sp, 0.15, 0.6, false)
+	for k in 20:
+		await process_frame
+		worst = maxf(worst, absf(spr.rotation))
+	_check(worst <= cap + 0.0001, "through the second tap it never leans past the cap (worst %.2f deg)" % rad_to_deg(worst))
+	_drop_scene(shop)
+	await _idle(0.6)
+
+
+func _test_depth_fixtures() -> void:
+	print("\n[depth: fixtures show a carried thing, frozen]")
+	var st = load(STYLE_PATH)
+	ViewClockCls.freeze(0.0)
+	var drag := _add_fixture("shop_drag")
+	await process_frame
+	var slot: int = drag.model().order_slot()
+	var spr: Sprite2D = drag.shelf_sprite(slot)
+	var want: Vector2 = drag._item_scale() * st.CARRY_SCALE
+	_check(spr.scale.is_equal_approx(want) and is_equal_approx(spr.rotation, deg_to_rad(7.0)), "shop_drag: carried size, leaning 7 degrees right")
+	_check(drag.shelf_shadow(slot).z_index == 9, "shop_drag: its shadow is above the shelf, below the thing")
+	await _idle(0.3)
+	_check(spr.scale.is_equal_approx(want) and is_equal_approx(spr.rotation, deg_to_rad(7.0)), "shop_drag: still so 0.3 s later (frozen)")
+	_drop_fixture(drag)
+	var far := _add_fixture("shop_carry_far")
+	await process_frame
+	var fs: Sprite2D = far.shelf_sprite(far.model().order_slot())
+	_check(fs.position.is_equal_approx(Vector2(0.2, 0.3) * Vector2(1920, 1080)) and is_equal_approx(fs.rotation, deg_to_rad(-8.0)), "shop_carry_far: over the strip, leaning left")
+	_check(is_equal_approx(far.glow().modulate.a, st.GLOW_OVER), "shop_carry_far: the pool of light is at its brightest")
+	_check(fs.z_index > far._bubble.z_index and far.shelf_shadow(far.model().order_slot()).z_index > far._bubble.z_index, "shop_carry_far: the thing and its shadow are in front of the bubble")
+	_drop_fixture(far)
+	ViewClockCls.unfreeze()
+	await _idle(0.25)

@@ -18,7 +18,11 @@ can't read). Every order is spoken and shown: a speech bubble over the customer
 holds a picture of what was asked for, so the game works with the sound off.
 Tapping the customer (anywhere on the left strip, with empty hands) repeats the
 order: she says it again, the bubble pulses, she hops. A wrong item also pulses
-the bubble, to send the eye back to the picture. No fail state: a wrong item just makes the customer giggle and ask
+the bubble, to send the eye back to the picture. The strip has no coloured band:
+a warm pool of light behind the customer says "bring it here" and brightens as a
+carried thing comes near. Things stand on soft shadows; a picked-up thing grows a
+little, leans into its travel and its shadow drops away (style B with A's motion,
+`docs/STYLE_GUIDE.md`). No fail state: a wrong item just makes the customer giggle and ask
 again, with the right item glowing. No timer, no score that goes down. Every
 difficulty knob — hit-box size, round count, items on shelf, voice speed — lives
 in `config.cfg`, never in code.

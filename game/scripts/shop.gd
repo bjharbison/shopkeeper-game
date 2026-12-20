@@ -58,7 +58,6 @@ var _audio: ShopAudio
 var _content: Content
 var _bg: Sprite2D
 var _fill: ColorRect
-var _drop_zone: ColorRect
 var _customer: Sprite2D
 var _bubble: OrderBubble
 var _prompt: Prompt = Prompt.new()   ## what the customer at the counter is asking for
@@ -67,6 +66,21 @@ var _till_label: Label
 var _coins_root: Node2D
 var _confetti: CPUParticles2D
 var _shelf_sprites: Array[Sprite2D] = []
+
+# Depth and motion (docs/specs/M1-4a.md, docs/STYLE_GUIDE.md §5, §7, §8).
+var _shadows: Array[Sprite2D] = []      ## one per shelf sprite, same index
+var _shadow_fade: Array[float] = []     ## 1.0, or fading during a hand-over
+var _customer_shadow: Sprite2D
+var _glow: Sprite2D                     ## the pool of light behind the customer
+var _glow_base := Vector2.ONE
+var _glow_level := 0                    ## 0 rest, 1 near, 2 over
+var _glow_tween: Tween = null
+var _carry := CarryPose.new()
+var _carry_slot := -1                   ## the thing the pose is driving
+var _carry_frozen := false              ## fixtures hold a pose still
+var _delivered_slot := -1               ## the thing flying to the customer
+var _return_tween: Tween = null
+var _return_slot := -1                  ## the thing floating home
 
 # Attract-mode overlay (dim + a waving shopkeeper); hidden during play.
 var _attract_overlay: Node2D
@@ -102,6 +116,10 @@ func model() -> ShopModel:
 func session() -> Session: return _session
 func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
 func bubble() -> OrderBubble: return _bubble
+func shelf_shadow(slot: int) -> Sprite2D: return _shadows[slot]
+func customer_shadow() -> Sprite2D: return _customer_shadow
+func glow() -> Sprite2D: return _glow
+func carry_pose() -> CarryPose: return _carry
 
 
 func _ready() -> void:
@@ -173,8 +191,9 @@ func _on_screen_resized() -> void:
 ##   "order_slot": int      the customer asks for the item in this slot
 ##   "rounds_done": int     that many correct deliveries already made; coins drawn
 ##   "wrong_attempts": int  that many wrong items already offered; hint refreshed
-##   "held": { "slot": int, "at": [x, y] }   an item shown lifted at a 0..1
-##                          position; slot -1 means the item that was asked for
+##   "held": { "slot": int, "at": [x, y], "tilt_deg": float }   an item shown
+##                          lifted at a 0..1 position, leaning (frozen); slot -1
+##                          means the item that was asked for
 ##   "attract": bool        the attract pause is on
 ##   "bubble_pulse": bool   the order bubble drawn at the top of its pulse
 func apply_fixture(state: Dictionary) -> void:
@@ -211,7 +230,13 @@ func apply_fixture(state: Dictionary) -> void:
 			_held_slot = slot
 			_shelf_sprites[slot].z_index = 10
 			_shelf_sprites[slot].position = pos * DESIGN
+			_carry_slot = slot
+			_carry.snap(true)
+			_carry.tilt = deg_to_rad(float(held.get("tilt_deg", 0.0)))
+			_carry_frozen = true
+			_shadows[slot].z_index = 9
 			_update_drop_highlight(pos)
+			_animate_depth(0.0)
 	if state.get("attract", false):
 		_attract.notice_absent()
 	if state.get("bubble_pulse", false):
@@ -252,6 +277,7 @@ func bot_observe() -> Dictionary:
 func _process(delta: float) -> void:
 	_pump_provider(delta)
 	_animate_idle(delta)
+	_animate_depth(delta)
 	_update_attract(delta)
 
 
@@ -293,6 +319,62 @@ func _animate_idle(_delta: float) -> void:
 		spr.position.y = home.y + sin(t * 2.0 + float(i)) * 6.0
 
 
+## Shadows, the carried thing's pose and the customer's shadow
+## (docs/specs/M1-4a.md). Only sets properties: nothing is made per frame.
+func _animate_depth(delta: float) -> void:
+	if not _carry_frozen:
+		_carry.step(delta, _held_slot >= 0, _last_x)
+	var returning := _return_tween != null and _return_tween.is_valid() and _return_tween.is_running()
+	if _carry_slot >= 0 and _held_slot < 0 and _carry.lift < 0.01 and not returning:
+		# It has settled: hand the sprite back to the shelf.
+		_settle(_carry_slot)
+	for i in _shadows.size():
+		if i >= _shelf_sprites.size():
+			break
+		var spr := _shelf_sprites[i]
+		if i == _carry_slot:
+			spr.scale = _item_scale() * _carry.scale_mul()
+			spr.rotation = _carry.tilt
+			SoftBlob.place(_shadows[i], spr.position + _carry.shadow_offset(ITEM_DISPLAY_PX), _carry.shadow_half(ITEM_DISPLAY_PX), _carry.shadow_strength() * _shadow_fade[i])
+		elif i == _delivered_slot:
+			# Flying to the customer: the shadow goes with it and fades.
+			SoftBlob.place(_shadows[i], spr.position + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i])
+		else:
+			# On the shelf the shadow stays still while the thing bobs.
+			var there := 1.0 if spr.texture != null else 0.0
+			SoftBlob.place(_shadows[i], _slot_home(i) + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i] * there)
+	if _customer_shadow != null:
+		# The customer's shadow stays on the floor and shrinks under a hop.
+		var h := Style.CUSTOMER_DISPLAY_PX
+		var up := maxf(0.0, _customer_pos().y - _customer.position.y)
+		SoftBlob.place(_customer_shadow, _customer_pos() + Vector2(0, h * 0.5 + 6.0),
+			Style.CUSTOMER_SHADOW_HALF * h * clampf(1.0 - up / Style.HOP_SHADOW_PX, 0.0, 1.0),
+			Style.SHADOW_REST_STRENGTH if _customer.texture != null else 0.0)
+
+
+## The pose lets go of a sprite: upright, shelf size, shadow on the shelf layer.
+func _settle(slot: int) -> void:
+	if slot >= 0 and slot < _shelf_sprites.size():
+		_shelf_sprites[slot].rotation = 0.0
+		_shelf_sprites[slot].scale = _item_scale()
+	if slot >= 0 and slot < _shadows.size():
+		_shadows[slot].z_index = 0
+	_carry.snap(false)
+	_carry_slot = -1
+
+
+## Stop a thing floating home. A killed tween never runs its callback, so a
+## different slot is put home at once; the same slot is about to be held.
+func _stop_return(for_slot: int) -> void:
+	if _return_tween != null and _return_tween.is_valid():
+		_return_tween.kill()
+		if _return_slot >= 0 and _return_slot != for_slot and _return_slot < _shelf_sprites.size():
+			_shelf_sprites[_return_slot].position = _slot_home(_return_slot)
+			_shelf_sprites[_return_slot].z_index = 0
+	_return_tween = null
+	_return_slot = -1
+
+
 func _update_attract(delta: float) -> void:
 	var attracting := _attract.tick(delta)
 	if _attract_overlay == null:
@@ -313,15 +395,32 @@ func _build_view() -> void:
 	_fill = backdrop[0]
 	_bg = backdrop[1]
 
-	# Customer drop zone: the whole left strip, softly tinted; brightens on approach.
+	# The layers follow docs/STYLE_GUIDE.md §7. The customer's strip is shown by
+	# a warm pool of light behind her that brightens as a thing comes near.
 	var dz := _zones.customer_zone()
-	_drop_zone = ColorRect.new()
-	_drop_zone.position = Vector2(dz.position.x * DESIGN.x, dz.position.y * DESIGN.y)
-	_drop_zone.size = Vector2(dz.size.x * DESIGN.x, dz.size.y * DESIGN.y)
-	_drop_zone.color = _dz_color_base()
-	_drop_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_drop_zone)
+	_glow = Sprite2D.new()
+	_glow.texture = SoftBlob.glow_texture()
+	_glow.position = Vector2(_customer_pos().x, DESIGN.y * 0.55)
+	var gs := Style.GLOW_PX / float(_glow.texture.get_width())
+	_glow_base = Vector2(gs, gs)
+	_glow.scale = _glow_base
+	_glow.modulate = Color(1, 1, 1, Style.GLOW_REST)
+	add_child(_glow)
 
+	# Every shelf shadow before any shelf sprite, so none covers a neighbour.
+	for i in _session.current().sources().size():
+		_add_shelf_shadow()
+
+	# Shelf item sprites (one per source), textured from the activity.
+	for i in _session.current().sources().size():
+		var spr := Sprite2D.new()
+		spr.position = _slot_home(i)
+		spr.scale = _item_scale()
+		add_child(spr)
+		_shelf_sprites.append(spr)
+
+	_customer_shadow = SoftBlob.make_shadow()
+	add_child(_customer_shadow)
 	_customer = Sprite2D.new()
 	_customer.position = _customer_pos()
 	add_child(_customer)
@@ -344,14 +443,6 @@ func _build_view() -> void:
 	_confetti.scale_amount_max = 6.0
 	_confetti.position = _customer_pos()
 	add_child(_confetti)
-
-	# Shelf item sprites (one per source), textured from the activity.
-	for i in _session.current().sources().size():
-		var spr := Sprite2D.new()
-		spr.position = _slot_home(i)
-		spr.scale = _item_scale()
-		add_child(spr)
-		_shelf_sprites.append(spr)
 	_refresh_shelf()
 
 	# The order, as a picture in a speech bubble over the customer. Not a touch
@@ -375,6 +466,14 @@ func _build_view() -> void:
 	_update_till()
 
 	_build_attract_overlay()
+
+
+func _add_shelf_shadow() -> void:
+	var sh := SoftBlob.make_shadow()
+	sh.modulate = Color(1, 1, 1, 0)
+	add_child(sh)
+	_shadows.append(sh)
+	_shadow_fade.append(1.0)
 
 
 func _build_attract_overlay() -> void:
@@ -404,10 +503,16 @@ func _build_attract_overlay() -> void:
 
 # ---------------------------------------------------------------- select signals
 func _on_item_grabbed(slot: int) -> void:
+	_stop_return(slot)
+	if _carry_slot >= 0 and _carry_slot != slot:
+		_settle(_carry_slot)   # another thing was still settling: hand it back first
+	_carry_frozen = false
 	_held_slot = slot
+	_carry_slot = slot
 	var spr := _shelf_sprites[slot]
 	spr.z_index = 10
-	_pop(spr)
+	_shadows[slot].z_index = 9
+	# The lift is the pop now: most of it happens in the first tenth of a second.
 	_audio.play("pop")
 
 
@@ -440,6 +545,12 @@ func _on_item_released(slot: int, dest: int) -> void:
 func _celebrate(slot: int, thanks: String) -> void:
 	var spr := _shelf_sprites[slot]
 	spr.z_index = 10
+	if _carry_slot == slot:
+		# The view takes the thing over: no leftover lean or lift.
+		_carry.snap(false)
+		_carry_slot = -1
+		_shadows[slot].z_index = 0
+	_delivered_slot = slot
 	_audio.play("cheer")
 	if not thanks.is_empty():
 		_audio.say(thanks, _customer_no)
@@ -449,7 +560,14 @@ func _celebrate(slot: int, thanks: String) -> void:
 	var t := create_tween()
 	t.tween_property(spr, "position", _customer_pos(), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(spr, "scale", _item_scale() * 0.6, 0.35)
+	t.parallel().tween_property(spr, "rotation", 0.0, 0.15)
+	t.parallel().tween_method(_set_shadow_fade.bind(slot), _shadow_fade[slot], 0.0, 0.35)
 	t.tween_callback(_on_delivered_landed.bind(slot))
+
+
+func _set_shadow_fade(v: float, slot: int) -> void:
+	if slot >= 0 and slot < _shadow_fade.size():
+		_shadow_fade[slot] = v
 
 
 func _on_delivered_landed(slot: int) -> void:
@@ -488,11 +606,14 @@ func _reject(slot: int, lines: PackedStringArray) -> void:
 
 
 func _return_to_slot(slot: int, play_boing: bool) -> void:
+	_stop_return(slot)
 	var spr := _shelf_sprites[slot]
+	# Position only: the carry pose owns scale and rotation until it settles.
 	var t := create_tween()
 	t.tween_property(spr, "position", _slot_home(slot), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(spr, "scale", _item_scale(), 0.4)
 	t.tween_callback(func() -> void: spr.z_index = 0)
+	_return_tween = t
+	_return_slot = slot
 	if play_boing:
 		_audio.play("boing")
 
@@ -506,7 +627,7 @@ func _present_turn() -> void:
 		var cust_tex := AssetLibrary.texture(String(ds[0]["sprite"]))
 		if cust_tex != null:
 			_customer.texture = cust_tex
-			_customer.scale = _fit_scale(cust_tex, 360.0)
+			_customer.scale = _fit_scale(cust_tex, Style.CUSTOMER_DISPLAY_PX)
 	# The order is said and shown: one Prompt feeds the voice and the bubble.
 	_prompt = p
 	if p.speaker > 0:
@@ -531,6 +652,19 @@ func _rebuild_for_activity() -> void:
 		spr.scale = _item_scale()
 		add_child(spr)
 		_shelf_sprites.append(spr)
+	# One shadow per sprite again, all behind the first shelf sprite.
+	_stop_return(-1)
+	_delivered_slot = -1
+	_carry.snap(false)
+	_carry_slot = -1
+	for sh in _shadows:
+		sh.queue_free()
+	_shadows.clear()
+	_shadow_fade.clear()
+	for i in n:
+		_add_shelf_shadow()
+		if not _shelf_sprites.is_empty():
+			move_child(_shadows[i], _shelf_sprites[0].get_index())
 
 
 ## Zones follows the activity: one slot per source, and its own destinations
@@ -574,8 +708,12 @@ func _refresh_shelf() -> void:
 			spr.texture = tex
 		spr.position = _slot_home(i)
 		spr.scale = _item_scale()
+		spr.rotation = 0.0
 		spr.z_index = 0
 		spr.modulate = Color.WHITE
+	for i in _shadow_fade.size():
+		_shadow_fade[i] = 1.0
+	_delivered_slot = -1
 	_update_hints()
 
 
@@ -613,14 +751,6 @@ func _fit_scale(tex: Texture2D, target_h: float) -> Vector2:
 	return Vector2(s, s)
 
 
-func _pop(spr: Sprite2D) -> void:
-	var base := _item_scale()
-	var t := create_tween()
-	t.tween_property(spr, "scale", Vector2(base.x * 1.28, base.y * 0.78), 0.08)
-	t.tween_property(spr, "scale", Vector2(base.x * 0.9, base.y * 1.12), 0.08)
-	t.tween_property(spr, "scale", base, 0.08)
-
-
 func _spawn_coin(animated: bool = true) -> void:
 	var coin := Sprite2D.new()
 	var tex := AssetLibrary.texture("coin")
@@ -651,16 +781,23 @@ func _update_drop_highlight(pos: Vector2) -> void:
 	_set_drop_highlight(over, near)
 
 
+## The pool of light: brightest with a thing over the strip, brighter near it.
+## Runs on every pointer sample, so it only starts a tween when the level changes.
 func _set_drop_highlight(over: bool, near: bool) -> void:
-	if _drop_zone == null:
+	if _glow == null:
 		return
-	if over:
-		_drop_zone.color = Color(0.4, 0.85, 0.5, 0.45)
-	elif near:
-		_drop_zone.color = Color(0.4, 0.8, 0.55, 0.28)
-	else:
-		_drop_zone.color = _dz_color_base()
-
-
-func _dz_color_base() -> Color:
-	return Color(0.95, 0.9, 0.6, 0.12)
+	var level := 2 if over else (1 if near else 0)
+	if level == _glow_level:
+		return
+	_glow_level = level
+	if _glow_tween != null and _glow_tween.is_valid():
+		_glow_tween.kill()
+	var alpha: float = [Style.GLOW_REST, Style.GLOW_NEAR, Style.GLOW_OVER][level]
+	var sc := _glow_base * (1.06 if level == 2 else 1.0)
+	if ViewClock.is_frozen():
+		_glow.modulate.a = alpha
+		_glow.scale = sc
+		return
+	_glow_tween = create_tween()
+	_glow_tween.tween_property(_glow, "modulate:a", alpha, 0.12)
+	_glow_tween.parallel().tween_property(_glow, "scale", sc, 0.12)

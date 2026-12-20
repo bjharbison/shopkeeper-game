@@ -49,6 +49,21 @@ const SHADOW_LIFT_OFFSET := Vector2(0.08, 0.68)
 const SHADOW_LIFT_HALF := Vector2(0.98, 0.20)
 const SHADOW_LIFT_STRENGTH := 0.55
 
+## Under a customer: half-size as a fraction of her drawn height. A hop this
+## many stage pixels high would shrink her shadow to nothing.
+const CUSTOMER_SHADOW_HALF := Vector2(0.38, 0.07)
+const HOP_SHADOW_PX := 160.0
+
+# ---------------------------------------------------------------- glow ------
+## The warm pool of light behind the customer (docs/specs/M1-4a.md). It says
+## "bring it here" and brightens as a carried thing comes near.
+const GLOW := Color(1.0, 0.97, 0.85)
+const GLOW_CORE_ALPHA := 0.55
+const GLOW_PX := 1040.0           ## its width and height, stage pixels
+const GLOW_REST := 0.60           ## strength with nothing near
+const GLOW_NEAR := 0.85           ## a carried thing within 0.12 of the strip
+const GLOW_OVER := 1.00           ## a carried thing over the strip
+
 # ---------------------------------------------------------------- motion ----
 ## A's motion ideas, kept gentle. See CarryPose for how they move.
 const CARRY_SCALE := 1.18         ## a carried thing is this much bigger
