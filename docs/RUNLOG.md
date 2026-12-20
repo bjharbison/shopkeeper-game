@@ -329,3 +329,38 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing to decide. When he first runs ComfyUI: freeze the style stem in `docs/STYLE_GUIDE.md` §10.
 - **Progress:** 19 of 50 backlog items done.
 - **Next:** Tomorrow's Design run takes M4-1 (specs for the feel milestone). Next Build run takes M2-4a (four more shops, 41 drawn items). M1-4b waits on M2-4a and M2-5.
+
+## 2026-12-20 — Design run
+
+- **Item:** M4-1, specs for the feel milestone, plus the one spec M3 was missing. Six specs, docs only; no game code changed. Suite unchanged at 715 assertions, green.
+- **Start state:** `main` green (715), every `run/*` branch merged, no new playtest notes, no new decision from Brian. `add_repo` was not offered; used the clone in the working directory, which has push access. The branch was pushed after each spec.
+- **What was written:**
+  - `docs/specs/M3-10.md`, keepsakes. The day's coins pour into a jar, a sticker of something from today's shop is held out, and she puts it on her board herself (drag it, tap it, or tap the board; after 16 quiet seconds it goes on by itself). The closing screen loses its three sentences of text and gains two spoken lines.
+  - `docs/specs/M4-2a.md`, squash and stretch, and `Pace`, one file that names every pause (debt D7).
+  - `docs/specs/M4-2b.md`, the shutter: up on "The shop is open!" with the shopkeeper waving, down after the last customer.
+  - `docs/specs/M4-3.md`, sounds and music made in code from recipes written in the spec; a rising note for each thing counted; music that drops under speech.
+  - `docs/specs/M4-4.md`, the grown-up corner.
+  - `docs/specs/M4-5.md`, the thank-you names what she gave; a beat between lines; a checker that holds every line to its frame.
+- **Calls made and why:**
+  - **M3-10 specced although the item was M4-1.** It was the only `[O]` item before M4 with no spec, so the Build run would have had to skip it, and M4-4 ("reset stickers") and M4-2b (what happens after the shutter) both build on it.
+  - **M4-2 split** into M4-2a (motion in a turn) and M4-2b (opening and closing). They share nothing but `Pace`, and each is a full evening.
+  - **Sounds are synthesised, not downloaded.** The run rules allow CC0 packs, but a recipe in the repo needs no licence tracking, gives the same file every time and can be tuned by changing a number. Checked here: Godot writes a WAV from samples headless, the cloud's ffmpeg has libvorbis, Godot loads the OGG and can loop it. A model of the ten recipes gave sane lengths and loudness, and the spec's tests use those numbers. **Nobody has heard them.** The spec has the Build run send Brian one file with every sound in a row.
+  - **The music always gives way to speech** (9 dB lower while a line is spoken) and "Voices only" in the panel never mutes the customers: the game needs its speech, and the device's volume keys are there for silence.
+  - **A fifth row in the grown-up corner, "Hands" (drag or tap-tap).** The design names four settings. This one is the first thing the playtest guide tells a grown-up to try, and on a tablet there is no other way to change it. Also "Reset levels", which M3-8 promised, and "Defaults", so `config.cfg` can take over again on the laptop.
+  - **Quit needs a two-second hold,** like the resets (the reviewer's point: quitting mid-day gives up that day's sticker).
+  - **The panel is drawn and hit-tested by hand, with no Godot buttons,** because buttons read input events themselves and hard boundary 3 says only `game/input/` may.
+  - **Counted orders keep the plain "Thank you!".** The customer has just said "Three! Three apples!"; naming them a third time is a drill. Every other order gets "Thank you! An apple!".
+  - **A recorded "Thank you!" beats a device-spoken named one,** so when Brian has rendered some Kokoro clips and not others, a customer never changes voice mid-turn.
+  - **Stickers are saved before the closing screen opens,** and from M3-10 on the save file is used whatever `adaptive` says. Tests and fixtures are pointed away from the real file.
+  - **The board shows the newest 60 stickers.** Older ones stay in the save. A book with pages would be a second thing to do on that screen.
+  - **The jar's coins are not counted aloud:** a day can earn more than ten, which is past what `docs/LEARNING.md` asks of her.
+  - **The opening plays only when the shop is reached from the title,** so every existing scene test and fixture starts as it does today.
+- **Review:** a separate agent read all six against the code and the earlier specs: sixteen defects and some nits, all fixed in the specs. Among them: a test that asked for 41 different stickers from 40 things; music that could stay ducked for good after a scene change mid-line; the panel pausing the game but not the shutter; the line checker rejecting per-customer rows; and a backlog that still named one M4-2. `docs/LEARNING.md` §5 rule 5's example now matches the named thanks.
+- **Not checked, cannot be in the cloud:** how any sound or the tune sounds; how the squash and the shutter feel.
+- **Not done:** M5-1 (the Android spec), the next `[F]` item.
+- **Specs ready for the Build run:** `M2-4a` next, then `M2-4b`, `M2-5`, `M2-6`, all of M3 including `M3-10`, and all of M4.
+- **Failed:** nothing.
+- **Bot:** `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.5 max_idle=1.0` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=24.2 max_idle=3.1`.
+- **Waiting on Brian:** nothing to decide. When he first runs ComfyUI: freeze the style stem in `docs/STYLE_GUIDE.md` §10.
+- **Progress:** 20 of 51 backlog items done (M4-2 became M4-2a and M4-2b).
+- **Next:** Build run takes M2-4a (four more shops, 41 drawn items). Tomorrow's Design run takes M5-1.

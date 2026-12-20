@@ -208,6 +208,8 @@ scripts/views/<style>/...  whatever Brian picks
 
 `scripts/save_data.gd` (`SaveData`, RefCounted): one JSON file `user://save.json` with a `version`, written to a temp name and renamed. A missing, unreadable or newer-version file yields defaults and is never an error a child sees. It holds stickers earned, the difficulty level per skill, and the grown-up settings.
 
+Specced on 2026-12-20: stickers in `docs/specs/M3-10.md` (from then on the save file is used whatever `adaptive` says), the panel and `Settings.effective` in `docs/specs/M4-4.md`.
+
 Knob layering, lowest to highest: defaults in `GameConfig` → `res://config.cfg` (shipped) → grown-up settings in the save file (session length, sound, speech rate, difficulty ceiling). On Android nobody can edit `config.cfg`, so anything a parent should change must be in that third layer. Nothing is ever taken away by a save: stickers only accumulate, and "reset stickers" exists only in the grown-up corner.
 
 ### 2.7 Test tooling (M0-5, M0-6)

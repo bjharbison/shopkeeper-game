@@ -50,16 +50,17 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 - [ ] M3-7 [O] Two-part requests ("an apple and a pear"). Spec: `docs/specs/M3-7.md`. Needs M3-2, M3-3.
 - [ ] M3-8 [O] Gentle adaptive difficulty: steps up after a streak, down after two misses, ceiling set by the grown-up; replaces the fixed `hint_rounds` schedule while keeping the knob as an override. Spec: `docs/specs/M3-8.md`. Needs M3-2, M2-6, M0-6; does not wait for M3-3 to M3-7.
 - [ ] M3-9 [O] Session mix: serving and activities interleaved to fit about five minutes; session length knob in minutes; one new activity per session; the plan follows her own pace. Spec: `docs/specs/M3-9.md`. Needs M3-4, M3-8, M0-6; uses whichever of M3-5, M3-6, M3-12 have landed.
-- [ ] M3-10 [O] Keepsakes: a sticker for each finished session on a sticker shelf. Nothing can be lost.
+- [ ] M3-10 [O] Keepsakes: a sticker for each finished shop day, which she puts on her sticker board herself; the day's coins pour into a jar; the closing screen loses its words and gains two spoken lines. Nothing can be lost. Spec: `docs/specs/M3-10.md`. Needs M3-8, M3-9, M2-4a, M2-4b, M2-6, M0-6.
 - [ ] M3-11 [O-free] Checkpoint build for M3.
 
 ## M4 — Feel
 
-- [ ] M4-1 [F] Specs for M4-2 to M4-5.
-- [ ] M4-2 [O] Animation pass: squash and stretch, anticipation, happy reactions, opening and closing the shop.
-- [ ] M4-3 [O] Real sound effects and music (original or CC0, OGG under the existing slugs), with volume knobs.
-- [ ] M4-4 [O] Grown-up corner: the corner hold opens a small panel instead of quitting: session length, sound, speech rate, difficulty ceiling, reset stickers, quit.
-- [ ] M4-5 [O] Speech polish: consistent phrasing across all lines, counting cadence, praise that names what she did.
+- [x] M4-1 [F] Specs for M4-2 to M4-5 (M4-2 split in two), and the missing spec for M3-10. Read by a separate agent; sixteen defects fixed. (2026-12-20, d927739)
+- [ ] M4-2a [O] (M4-2 split on 2026-12-20, first half) Squash, stretch and a little wind-up: things land softly, customers dip before a hop, coins plop, new things pop in; every pause and tween length gets a name in one file (`Pace`). Spec: `docs/specs/M4-2a.md`. Needs M1-4a, M2-5, M3-4.
+- [ ] M4-2b [O] (second half) Opening and closing the shop: the shutter rolls up on "The shop is open!" with the shopkeeper waving, and down after the last customer. Spec: `docs/specs/M4-2b.md`. Needs M4-2a, M2-4b, M2-5, M3-9, M3-10.
+- [ ] M4-3 [O] Real sound effects and music, original and made in code (a small synthesiser renders each from a recipe; OGG under the existing slugs), a rising note for each thing counted, music that drops under speech, volume knobs. Sends Brian a listening sheet. Spec: `docs/specs/M4-3.md`. Needs M4-2b, M3-10, M3-4, M3-5, M2-6.
+- [ ] M4-4 [O] Grown-up corner: the corner hold opens a small panel instead of quitting: session length, sound, speech rate, difficulty ceiling, drag or tap, reset stickers, reset levels, quit. Choices are saved on the device. Spec: `docs/specs/M4-4.md`. Needs M3-8, M3-9, M3-10, M4-3.
+- [ ] M4-5 [O] Speech polish: the thank-you names what she gave, a beat between lines and before a counted total, and a checker that holds every line to its frame. Spec: `docs/specs/M4-5.md`. Needs M3-2, M3-3, M3-5, M3-7, M2-5, M4-2a.
 - [ ] M4-6 [O-free] Checkpoint build for M4.
 
 ## M5 — Android tablet
