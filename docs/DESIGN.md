@@ -11,6 +11,10 @@ That is the whole loop, repeated with different customers and items for about a
 five-minute session. v1 is built and played on a touchscreen laptop; it ships as
 an Android app later.
 
+There are four shops (fruit stand, bakery, toy shop, pet shop) with ten things
+each, and a different one opens each session (`game/data/themes.json`, knob
+`theme`). The first corner shop is kept, unlisted, as the fallback.
+
 ## Rules for a 4-year-old
 
 Drag-and-drop, large hit boxes, voice prompts instead of on-screen text (she
@@ -79,7 +83,7 @@ these names.
 
 | Folder (`game/assets/…`) | Slug / filename | What it is |
 | --- | --- | --- |
-| `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (today apple, bread, teddy, balloon, flower, fish, cake, hat) |
+| `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (41 today; drawn by `tools/gen_sprites.sh`, and a painted file of the same name replaces a drawing) |
 | `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (today 1..5); the file is the customer's `slug` |
 | `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave) |
 | `sprites/` | `coin.png` | the till coin |

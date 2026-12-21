@@ -13,8 +13,8 @@ packaging and polish around the Phase 2 loop: a title screen with a big start
 target, a closing screen with a replay target, a 20-second attract/"come and
 play" pause, a hidden parent-exit gesture, landscape lock, the full Mac
 asset-generation tooling, and an asset-swap seam so real art/voice drop in with
-**zero code change**. The art and sound are still placeholders (flat labelled
-shapes + beeps); the remaining v1 work — generating the real art and voice on the
+**zero code change**. Item pictures are drawn in the chosen style; customers,
+backgrounds and sound are still placeholders; the remaining v1 work — generating the real art and voice on the
 Mac, and a play-test on the Spectre — is on Brian's own hardware. See
 [`docs/DESIGN.md`](docs/DESIGN.md) for the full v1 design and the asset naming
 contract.
@@ -49,11 +49,15 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     corner_hold.gd    # the hidden parent-exit gesture (pure, tested)
     audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
     lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
+    palette.gd        # Palette: the ten learning colours, by the names the game says
+    theme_pick.gd     # ThemePick: which shop opens this session (pure)
     content.gd        # Content: items, customers and themes from data/*.json (falls back to built-in tables)
     boot.gd           # the main scene: opens the title, or a dev mode when a dev flag is given
     view_clock.gd     # ViewClock: the one clock looks animate from (frozen for screenshots)
     dev/gen_lines.gd  # dev tool behind tools/gen_lines.sh
     dev/sync_manifests.gd # dev tool behind tools/sync_manifests.sh
+    dev/sprite_art.gd # SpriteArt: every item picture as a list of drawn parts
+    dev/gen_sprites.gd # dev tool behind tools/gen_sprites.sh
     dev/dev_args.gd   # DevArgs: the only parser of dev flags (--screenshot, --fixture, --bot ...)
     dev/fixtures.gd   # Fixtures: named game states (title, shop_order, shop_drag, closing ...)
     dev/screenshot.gd # ScreenshotRun: renders one fixture to a PNG and quits
@@ -81,10 +85,11 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
   sync_manifests.sh   # append the rows game/data/*.json needs to assets.csv and voice_lines.csv, then gen_lines
+  gen_sprites.sh      # paint the item pictures to game/assets/sprites (needs Godot + xvfb-run)
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
   bot.sh              # the bot plays one whole session headless; prints "BOT ok ..." or "BOT fail ..."
-  run_tests.sh        # the whole suite: unit tests, then two bot sessions
+  run_tests.sh        # the whole suite: unit tests, then a bot session in every shop
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
@@ -154,6 +159,7 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `hint_glow` | `on` | glow the correct item as a hint… |
 | `[session]` | `hint_rounds` | `3` | …but only for this many opening rounds |
 | `[session]` | `shuffle_every` | `3` | reshuffle shelf positions every N rounds |
+| `[session]` | `theme` | `any` | which shop opens: `any` = a different one each session, or `fruit_stand`, `bakery`, `toy_shop`, `pet_shop`, `corner_shop` |
 | `[session]` | `attract_idle_seconds` | `20` | idle seconds before the attract pause |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
 | `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
@@ -173,7 +179,11 @@ empty one) and its id to a theme's `items` in `game/data/themes.json`, then run
 `tools/assets.csv` and its `order_`/`oops_` lines to `tools/voice_lines.csv`
 (never editing an existing row), refreshes `game/data/lines.json`, and prints
 `SYNC assets=+1 voice=+2`. A test fails if the data and the manifests disagree.
-If a data file is missing or broken the game warns and uses the built-in tables
+Every item also needs a picture: add its drawing to
+`game/scripts/dev/sprite_art.gd` and run
+`bash tools/gen_sprites.sh --only=<id>`, or drop a painted `item_<id>.png` into
+`game/assets/sprites/`. The tool never overwrites a file unless told to with
+`--force`. If a data file is missing or broken the game warns and uses the built-in tables
 in `game/scripts/content.gd`.
 
 A gentler first-session starting point and how to walk it back toward the
@@ -256,7 +266,9 @@ bash tools/screenshot.sh --all /tmp/s               # every fixture at 1920x1080
 
 Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
 `shop_mid_session`, `shop_three_items`, `shop_eight_items`, `shop_attract`,
-`closing`, `shop_bubble_pulse`, `shop_bubble_narrow`, `shop_bubble_wide`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`closing`, `shop_bubble_pulse`, `shop_bubble_narrow`, `shop_bubble_wide`,
+`shop_carry_far`, `shop_fruit_stand`, `shop_bakery`, `shop_toy_shop`,
+`shop_pet_shop`, `shop_fruit_stand_b`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
@@ -279,6 +291,7 @@ a share of kind mistakes so the hint path gets used too.
 export GODOT_BIN=/path/to/godot
 bash tools/bot.sh                                    # seed 1, drag
 bash tools/bot.sh --bot-seed=2 --mode=tap_tap        # another seed, tap-then-tap
+bash tools/bot.sh --theme=bakery                     # that shop (else one picked by the seed)
 bash tools/bot.sh --bot-pace=3.5 --bot-mistakes=0.3  # roughly a child's pace
 ```
 
@@ -292,7 +305,7 @@ BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_s
 the longest wait after an action before something happened. Other flags:
 `--bot-mistakes=0..0.5`, `--bot-speed=1..20`, `--bot-max-seconds=S`.
 A session that does not end prints `BOT fail reason=stall|timeout|hang ...`.
-`tools/run_tests.sh` runs two bot sessions after the unit tests.
+`tools/run_tests.sh` runs five bot sessions after the unit tests, one per shop.
 
 ## Run the tests headless
 
@@ -303,9 +316,9 @@ GODOT_BIN=/path/to/godot bash tools/run_tests.sh
 ```
 
 It imports the project, runs the headless unit suite
-(`game/test/run_tests.gd`), then lets the bot play two whole sessions (see
-above). Exit code is `0` only when every assertion passes and both bot lines
-are `BOT ok` (**489 assertions** as of M0-6). The suite began with these
+(`game/test/run_tests.gd`), then lets the bot play a whole session in every shop
+(see above). Exit code is `0` only when every assertion passes and every bot line
+is `BOT ok` (**785 assertions** as of M2-4a). The suite began with these
 (later sections, one per backlog item, follow the same pattern):
 
 - **Phase 1 seam:** deterministic 3-point replay, recorder round-trip, the

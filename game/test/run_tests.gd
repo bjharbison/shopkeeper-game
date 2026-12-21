@@ -221,6 +221,20 @@ func _initialize() -> void:
 		await _test_depth_tap_tap()
 		await _test_depth_fixtures()
 
+	print("\n== M2-4a themes and items ==")
+	if _theme_scripts_exist():
+		_test_themes_data()
+		_test_themes_wording()
+		_test_themes_manifests_and_pictures()
+		_test_themes_drawings()
+		_test_themes_colours_are_true()
+		_test_theme_pick()
+		_test_themes_shelf()
+		await _test_themes_shop_scene()
+		await _test_themes_title_to_shop()
+		_test_themes_knobs_and_flags()
+		await _test_themes_fixtures()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -756,7 +770,7 @@ func _test_lines_csv_parsing() -> void:
 
 func _test_lines_json_in_step_with_csv() -> void:
 	print("\n[lines: data/lines.json matches tools/voice_lines.csv]")
-	_check(LinesCls.load_table() == 17, "lines.json holds 17 lines (got %d)" % LinesCls.load_table())
+	_check(LinesCls.load_table() == 83, "lines.json holds 83 lines (got %d)" % LinesCls.load_table())
 	_check(LinesCls.text("order_apple") == "Can I have an apple, please?", "order_apple text")
 	_check(LinesCls.text("oops_bread") == "Hee hee, that's some bread!", "oops_bread text")
 	_check(LinesCls.has("thanks") and not LinesCls.has("nope"), "has() knows real slugs only")
@@ -765,7 +779,7 @@ func _test_lines_json_in_step_with_csv() -> void:
 		print("  (tools/voice_lines.csv not present; skipping the in-step check)")
 		return
 	var csv: Dictionary = LinesCls.table_from_csv_text(FileAccess.get_file_as_string(_csv_path()))
-	_check(csv.size() == 17, "the real CSV has 17 slugs (got %d)" % csv.size())
+	_check(csv.size() == 83, "the real CSV has 83 slugs (got %d)" % csv.size())
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LinesCls.PATH))
 	_check(parsed is Dictionary and parsed == csv, "lines.json equals the CSV (if not: run tools/gen_lines.sh)")
 
@@ -802,7 +816,7 @@ func _test_lines_follow_wording_rules() -> void:
 			if n > 8:
 				length_ok = false
 				print("    too long: %s" % slug)
-	_check(orders == 8 and orders_ok, "all 8 order lines are 'Can I have <a|an|some> <word>, please?'")
+	_check(orders == 41 and orders_ok, "all 41 order lines are 'Can I have <a|an|some> <word>, please?'")
 	_check(words_ok, "no line uses a word the game never says")
 	_check(length_ok, "every sentence is at most 8 words")
 
@@ -1173,7 +1187,8 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 
 const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
 	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
-	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far"]
+	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far",
+	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b"]
 
 
 func _test_dev_args() -> void:
@@ -1213,7 +1228,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the thirteen fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the eighteen fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1755,6 +1770,7 @@ func _drop_scene(node: Node) -> void:
 			node.get_parent().remove_child(node)
 		node.free()
 	InputHubCls.shutdown()
+	SessionState.theme_id = ""   # a title that started the shop picked one
 
 
 func _test_title_starts_through_hub() -> void:
@@ -2370,36 +2386,38 @@ func _test_content_files_load() -> void:
 	var c = _content_cls().from_dir("res://data/")
 	_check(c.source() == "files", "source is files (got %s)" % c.source())
 	_check(c.problems().is_empty(), "no problems: %s" % ", ".join(c.problems()))
-	_check(c.item_ids().size() == 8, "8 items")
+	_check(c.item_ids().size() == 41, "41 items")
 	_check(c.customer_ids().size() == 5, "5 customers")
-	_check(c.theme_ids().size() == 1, "1 theme")
+	_check(c.theme_ids().size() == 5, "5 themes")
 	_check(_content_cls().shared().source() == "files", "shared() reads the files")
 
 
 func _test_content_builtin_matches_files() -> void:
-	print("\n[content: the built-in fallback equals the files]")
+	# Since M2-4a the files hold more than the fallback: everything the fallback
+	# has must be the same in the files.
+	print("\n[content: the built-in fallback equals its part of the files]")
 	var b = _content_cls().builtin()
 	var f = _content_cls().from_dir("res://data/")
 	_check(Array(ShopModelCls.ITEM_POOL) == Array(b.theme_items("corner_shop")), "ITEM_POOL == builtin corner_shop items")
-	_check(b.item_ids() == f.item_ids(), "same item ids in order")
-	var same := true
-	for id in f.item_ids():
+	_check(f.item_ids().slice(0, 8) == b.item_ids(), "the files start with the built-in items, in order")
+	var same: bool = b.item_ids().size() == 8
+	for id in b.item_ids():
 		if b.item(id) != f.item(id):
 			same = false
 			print("    item differs: %s" % id)
-	_check(same, "every item has the same fields")
+	_check(same, "every built-in item has the same fields in the files")
 	same = b.customer_ids() == f.customer_ids()
 	for id in f.customer_ids():
 		if b.customer(id) != f.customer(id):
 			same = false
 			print("    customer differs: %d" % id)
 	_check(same, "every customer has the same fields")
-	same = b.theme_ids() == f.theme_ids()
-	for id in f.theme_ids():
+	same = b.theme_ids() == PackedStringArray(["corner_shop"])
+	for id in b.theme_ids():
 		if b.theme(id) != f.theme(id):
 			same = false
 			print("    theme differs: %s" % id)
-	_check(same, "every theme has the same fields")
+	_check(same, "the built-in theme has the same fields in the files")
 	_check(b.source() == "builtin", "builtin() says builtin")
 
 
@@ -2447,6 +2465,8 @@ func _test_content_problems() -> void:
 		["theme lists an item twice", func(x): x["themes"][0]["items"].append("apple"), "apple"],
 		["theme with fewer than 2 items", func(x): x["themes"][0]["items"] = ["apple"], "corner_shop"],
 		["theme with no customer", func(x): x["themes"][0]["customers"] = [], "corner_shop"],
+		["theme with a bad color", func(x): x["themes"][0]["color"] = "green", "corner_shop"],
+		["theme with no color", func(x): x["themes"][0].erase("color"), "corner_shop"],
 		["no theme", func(x): x["themes"].clear(), "theme"],
 	]
 	for case in cases:
@@ -2469,7 +2489,7 @@ func _test_content_phrases() -> void:
 	_check(c.phrase("nope") == "", "unknown → empty")
 	_check(c.order_text("apple") == "Can I have an apple, please?", "order text")
 	_check(c.oops_text("bread") == "Hee hee, that's some bread!", "oops text")
-	_check(c.themes_of("apple") == PackedStringArray(["corner_shop"]), "themes_of(apple)")
+	_check(c.themes_of("apple") == PackedStringArray(["corner_shop", "fruit_stand"]), "themes_of(apple)")
 	_check(c.item("nope").is_empty() and not c.has_item("nope") and c.has_item("hat"), "item()/has_item()")
 
 
@@ -2495,13 +2515,13 @@ func _test_content_manifests_in_step() -> void:
 	var m: Dictionary = sync.missing_rows(c, assets_csv, voice_csv)
 	_check(m["assets"].is_empty() and m["voice"].is_empty(), "nothing missing (assets %d, voice %d)" % [m["assets"].size(), m["voice"].size()])
 	var t := _sound_tables()
-	var kite := {"id": "kite", "name": "kite", "plural": "kites", "article": "a", "color": "", "shape": "", "subject": "a bright kite"}
-	t["items"].append(kite)
-	t["themes"][0]["items"].append("kite")
+	var rocket := {"id": "rocket", "name": "rocket", "plural": "rockets", "article": "a", "color": "", "shape": "", "subject": "a bright rocket"}
+	t["items"].append(rocket)
+	t["themes"][0]["items"].append("rocket")
 	var c2 = _content_cls().from_tables(t["items"], t["customers"], t["themes"])
 	var m2: Dictionary = sync.missing_rows(c2, assets_csv, voice_csv)
-	_check(m2["assets"] == PackedStringArray(['item_kite,sprites,"a bright kite, one object, isolated on a plain flat background"']), "one assets row: %s" % str(m2["assets"]))
-	_check(m2["voice"] == PackedStringArray(['order_kite,af_heart,0.95,"Can I have a kite, please?"', 'oops_kite,af_heart,0.95,"Hee hee, that\'s a kite!"']), "two voice rows: %s" % str(m2["voice"]))
+	_check(m2["assets"] == PackedStringArray(['item_rocket,sprites,"a bright rocket, one object, isolated on a plain flat background"']), "one assets row: %s" % str(m2["assets"]))
+	_check(m2["voice"] == PackedStringArray(['order_rocket,af_heart,0.95,"Can I have a rocket, please?"', 'oops_rocket,af_heart,0.95,"Hee hee, that\'s a rocket!"']), "two voice rows: %s" % str(m2["voice"]))
 
 
 func _test_content_golden_no_behavior_change() -> void:
@@ -3371,3 +3391,249 @@ func _test_depth_fixtures() -> void:
 	_drop_fixture(far)
 	ViewClockCls.unfreeze()
 	await _idle(0.25)
+
+
+# --- M2-4a themes and items ---------------------------------------------------
+# Loaded by path so a missing file fails the tests, not the parse.
+const PALETTE_PATH := "res://scripts/palette.gd"
+const THEME_PICK_PATH := "res://scripts/theme_pick.gd"
+const SPRITE_ART_PATH := "res://scripts/dev/sprite_art.gd"
+const LISTED := ["fruit_stand", "bakery", "toy_shop", "pet_shop"]
+const CORNER_ITEMS := ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"]
+
+
+func _theme_scripts_exist() -> bool:
+	var ok := true
+	for path in [PALETTE_PATH, THEME_PICK_PATH, SPRITE_ART_PATH, "res://scripts/dev/gen_sprites.gd"]:
+		var exists := ResourceLoader.exists(path)
+		_check(exists, "%s exists" % path)
+		ok = ok and exists
+	return ok
+
+
+func _test_themes_data() -> void:
+	print("\n[themes: five shops, 41 things]")
+	var c = _content_cls().shared()
+	_check(c.source() == "files" and c.problems().is_empty(), "the files are sound")
+	_check(c.item_ids().size() == 41 and c.theme_ids().size() == 5, "41 items, 5 themes")
+	_check(Array(c.theme_ids(true)) == LISTED, "the four new shops are listed, in order: %s" % str(c.theme_ids(true)))
+	var union := {"flower": true}
+	for id in LISTED:
+		_check(c.theme_items(id).size() == 10, "%s sells 10 things" % id)
+		for it in c.theme_items(id):
+			union[it] = true
+	var all := true
+	for id in c.item_ids():
+		all = all and union.has(id)
+	_check(all and union.size() == 41, "the four shops plus the flower are all 41 things")
+	_check(Array(c.theme_items("corner_shop")) == CORNER_ITEMS, "the corner shop sells what it always did")
+	_check(c.theme_ids()[0] == "corner_shop", "the corner shop is the first theme, so it is the fallback")
+	_check(_content_cls().builtin().theme_ids() == PackedStringArray(["corner_shop"]), "the built-in tables are the corner shop alone")
+
+
+func _test_themes_wording() -> void:
+	print("\n[themes: every thing is asked for the same way]")
+	var c = _content_cls().shared()
+	var bad := PackedStringArray()
+	var digit := RegEx.create_from_string("[0-9]")
+	for id in c.item_ids():
+		var order: String = c.order_text(id)
+		var oops: String = c.oops_text(id)
+		if order.split(" ", false).size() > 8 or LinesCls.text("order_" + id) != order \
+				or LinesCls.text("oops_" + id) != oops or digit.search(order + oops) != null:
+			bad.append(id)
+		var vowel: bool = str(c.item(id)["name"])[0] in ["a", "e", "i", "o", "u"]
+		if (c.item(id)["article"] == "an") != vowel:
+			bad.append(id + " (a/an)")
+	_check(bad.is_empty(), "short, in step with the data, no digits, a/an right (bad: %s)" % ", ".join(bad))
+
+
+func _test_themes_manifests_and_pictures() -> void:
+	print("\n[themes: every thing has one manifest row and a picture]")
+	var root_dir := ProjectSettings.globalize_path("res://").path_join("../tools/").simplify_path()
+	var count := {}
+	for row in LinesCls.csv_rows(FileAccess.get_file_as_string(root_dir.path_join("assets.csv"))):
+		count[row.get("slug", "")] = int(count.get(row.get("slug", ""), 0)) + 1
+	var c = _content_cls().shared()
+	var rows_ok := true
+	var no_picture := PackedStringArray()
+	var bad_picture := PackedStringArray()
+	for id in c.item_ids():
+		rows_ok = rows_ok and int(count.get("item_" + id, 0)) == 1
+		var path: String = AssetLibraryCls.sprite_path("item_" + id)
+		if path == "":
+			no_picture.append(id)
+			continue
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img == null or img.get_width() != img.get_height() or img.get_pixel(0, 0).a > 0.0:
+			bad_picture.append(id)
+	_check(rows_ok, "exactly one assets.csv row per item")
+	_check(no_picture.is_empty(), "every item has a picture (missing: %s)" % ", ".join(no_picture))
+	_check(bad_picture.is_empty(), "every picture is square with a clear corner (bad: %s)" % ", ".join(bad_picture))
+
+
+func _test_themes_drawings() -> void:
+	print("\n[sprite art: every drawing fits its box and fills it]")
+	var art = load(SPRITE_ART_PATH)
+	var c = _content_cls().shared()
+	var ids: PackedStringArray = art.item_ids()
+	_check(ids == c.item_ids(), "a drawing for each of the 41 items, in the data's order")
+	_check(art.item_parts("nope").is_empty(), "an unknown item draws nothing")
+	var bad := PackedStringArray()
+	for id in ids:
+		var parts: Array = art.item_parts(id)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for p in parts:
+			for v in (p["pts"] if p.has("pts") else p["line"]):
+				lo = lo.min(v)
+				hi = hi.max(v)
+			if p.has("pts") and Geometry2D.triangulate_polygon(p["pts"]).is_empty():
+				bad.append("%s has a part that cannot be filled" % id)
+		if parts.is_empty() or lo.x < -1.05 or lo.y < -1.05 or hi.x > 1.05 or hi.y > 1.05:
+			bad.append("%s leaves its box (%s..%s)" % [id, lo, hi])
+		elif maxf(hi.x - lo.x, hi.y - lo.y) < 1.5:
+			bad.append("%s is too small" % id)
+	_check(bad.is_empty(), "inside -1.05..1.05, at least 1.5 long, every part fillable (bad: %s)" % ", ".join(bad))
+
+
+func _test_themes_colours_are_true() -> void:
+	print("\n[palette: a thing called red is plainly red]")
+	var pal = load(PALETTE_PATH)
+	var art = load(SPRITE_ART_PATH)
+	var c = _content_cls().shared()
+	_check(pal.COLORS.keys() == _content_cls().COLORS, "the palette has the ten colour names the data may use")
+	var ok := true
+	for n in pal.COLORS:
+		ok = ok and pal.nearest_name(pal.color(n)) == n
+	_check(ok, "every palette colour is nearest to its own name")
+	_check(pal.color("plaid") == Color.WHITE, "an unknown colour name is white")
+	var bad := PackedStringArray()
+	var n_colored := 0
+	for id in c.item_ids():
+		var want: String = c.item(id)["color"]
+		if want == "":
+			continue
+		n_colored += 1
+		# The style guide asks for exactly the palette colour, which is stricter than "nearest".
+		var main: Color = art.main_color(id)
+		if pal.nearest_name(main) != want or not main.is_equal_approx(pal.color(want)):
+			bad.append("%s is %s, not %s" % [id, main.to_html(false), want])
+	_check(n_colored == 25 and bad.is_empty(), "%d named colours are the pictures' main colours (bad: %s)" % [n_colored, ", ".join(bad)])
+
+
+func _test_theme_pick() -> void:
+	print("\n[theme pick: which shop opens]")
+	var tp = load(THEME_PICK_PATH)
+	var listed := PackedStringArray(LISTED)
+	var known := PackedStringArray(["corner_shop"] + LISTED)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	_check(tp.next(listed, known, "bakery", "bakery", rng) == "bakery", "a named shop always opens, even twice running")
+	_check(tp.next(listed, known, "corner_shop", "", rng) == "corner_shop", "an unlisted shop can be asked for")
+	for knob in ["any", "nonsense"]:
+		var seen := {}
+		var last := ""
+		var repeats := 0
+		for i in 200:
+			var got: String = tp.next(listed, known, knob, last, rng)
+			if got == last:
+				repeats += 1
+			seen[got] = true
+			last = got
+		var all := seen.size() == 4
+		for id in LISTED:
+			all = all and seen.has(id)
+		_check(all and repeats == 0, "\"%s\": all four shops come up over 200 days, never the same twice running" % knob)
+	_check(tp.next(PackedStringArray(["bakery"]), known, "any", "bakery", rng) == "bakery", "one listed shop: that one")
+	_check(tp.next(PackedStringArray(), known, "any", "", rng) == "corner_shop", "none listed: the corner shop")
+
+
+func _test_themes_shelf() -> void:
+	print("\n[themes: the fruit stand's shelf]")
+	var c = _content_cls().shared()
+	var fruit: PackedStringArray = c.theme_items("fruit_stand")
+	var ok := true
+	for s in range(1, 11):
+		var m = ShopModelCls.new(GameConfigCls.new(), s, c, "fruit_stand")
+		m.start()
+		while not m.is_closing():
+			var distinct := {}
+			for id in m.shelf:
+				distinct[id] = true
+				ok = ok and fruit.has(id)
+			ok = ok and distinct.size() == 6 and m.shelf.has(m.order_item())
+			m.deliver(m.order_slot())
+	_check(ok, "seeds 1..10, whole sessions: six different fruit-stand things, the order always among them")
+
+
+func _test_themes_shop_scene() -> void:
+	print("\n[themes: the shop scene opens the shop it is told to]")
+	SessionState.theme_id = ""
+	var c = _content_cls().shared()
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_provider_override(ReplayProviderCls.new())
+	shop.set_theme_override("bakery")
+	get_root().add_child(shop)
+	await process_frame
+	var ok: bool = shop.session().theme_id() == "bakery"
+	for i in shop.model().items_on_shelf:
+		var id: String = shop.shelf_sprite(i).texture.resource_path.get_file().get_basename().trim_prefix("item_")
+		ok = ok and c.theme_items("bakery").has(id)
+	_check(ok, "the bakery's shelf shows only bakery things")
+	_drop_scene(shop)
+	for want in ["", "toy_shop"]:
+		SessionState.theme_id = want
+		var s2 = load("res://scenes/shop.tscn").instantiate()
+		s2.set_provider_override(ReplayProviderCls.new())
+		get_root().add_child(s2)
+		await process_frame
+		_check(s2.session().theme_id() == ("corner_shop" if want == "" else want), "no override, SessionState '%s' → %s" % [want, s2.session().theme_id()])
+		_drop_scene(s2)
+
+
+func _test_themes_title_to_shop() -> void:
+	print("\n[themes: the title picks the shop]")
+	for knob in ["pet_shop", "any"]:
+		SessionState.theme_id = "bakery"
+		var title = load("res://scenes/title.tscn").instantiate()
+		title._no_scene_change = true
+		title.set_config_override(GameConfigCls.new().set_overrides({"theme": knob}))
+		title.set_provider_override(_replay_of([_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]))
+		get_root().add_child(title)
+		await process_frame
+		await process_frame
+		var got := SessionState.theme_id
+		_check(title.requested_scene == "res://scenes/shop.tscn", "theme %s: a tap starts the shop" % knob)
+		_check(got == "pet_shop" if knob == "pet_shop" else (got in LISTED and got != "bakery"), "theme %s after the bakery → %s" % [knob, got])
+		_drop_scene(title)
+	_check(SessionState.theme_id == "", "the test leaves no shop behind")
+
+
+func _test_themes_knobs_and_flags() -> void:
+	print("\n[themes: knob and flag]")
+	_check(DevArgsCls.parse(PackedStringArray(["--theme=toy_shop"])) == {"theme": "toy_shop"}, "--theme=toy_shop")
+	_check(DevArgsCls.parse(PackedStringArray(["--theme="])).is_empty(), "an empty --theme is ignored")
+	_check(GameConfigCls.new().theme == "any", "the theme knob defaults to any")
+	_check(GameConfigCls.new().load_from("res://config.cfg").theme == "any", "config.cfg says any")
+	_check(GameConfigCls.new().set_overrides({"theme": " Bakery "}).theme == "bakery", "the knob forgives capitals and spaces")
+
+
+func _test_themes_fixtures() -> void:
+	print("\n[themes: a fixture per shop]")
+	SessionState.theme_id = "pet_shop"   # a fixture must not depend on what was played before
+	var old := _add_fixture("shop_order")
+	await process_frame
+	_check(old.session().theme_id() == "corner_shop", "the older fixtures keep the corner shop")
+	_drop_fixture(old)
+	SessionState.theme_id = ""
+	var shelves := {}
+	for n in ["shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b"]:
+		var shop := _add_fixture(n)
+		await process_frame
+		var want: String = n.trim_prefix("shop_").trim_suffix("_b")
+		_check(shop.session().theme_id() == want and shop.model().items_on_shelf == 8, "%s: eight things from %s" % [n, want])
+		shelves[n] = ",".join(shop.model().shelf)
+		_drop_fixture(shop)
+	_check(shelves["shop_fruit_stand"] != shelves["shop_fruit_stand_b"], "another seed, another shelf")
+	await create_timer(0.25).timeout

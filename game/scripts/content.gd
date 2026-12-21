@@ -7,8 +7,8 @@ extends RefCounted
 ## nodes, no textures. ShopModel takes its stock and its customers from here.
 ##
 ## A missing or broken file never crashes the game: from_dir() then falls back
-## to builtin(), the same tables written out in code, and a test keeps the two
-## equal so the fallback cannot drift.
+## to builtin(), the corner shop alone written out in code, and a test keeps it
+## equal to its part of the files so the fallback cannot drift.
 
 const DIR := "res://data/"
 const COLORS := ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"]
@@ -17,7 +17,7 @@ const ARTICLES := ["a", "an", "some"]
 
 const ITEM_KEYS := ["id", "name", "plural", "article", "color", "shape", "subject"]
 const CUSTOMER_KEYS := ["id", "slug", "name", "tts_pitch", "subject"]
-const THEME_KEYS := ["id", "name", "listed", "background", "closing_background", "background_subject", "items", "customers"]
+const THEME_KEYS := ["id", "name", "listed", "color", "background", "closing_background", "background_subject", "items", "customers"]
 
 static var _shared: Content = null
 
@@ -43,15 +43,15 @@ static func reset_shared() -> void:
 	_shared = null
 
 
-## The shipped tables, written out in code: the fallback when the files fail.
+## The corner shop, written out in code: the fallback when the files fail.
 static func builtin() -> Content:
 	var items := [
 		_item("apple", "apple", "apples", "an", "red", "", "a single shiny red apple"),
 		_item("bread", "bread", "", "some", "", "", "a crusty loaf of bread"),
 		_item("teddy", "teddy", "teddies", "a", "brown", "", "a cuddly brown teddy bear toy"),
-		_item("balloon", "balloon", "balloons", "a", "", "", "a single round party balloon on a short string"),
-		_item("flower", "flower", "flowers", "a", "", "", "a single cheerful flower with a green stem"),
-		_item("fish", "fish", "fish", "a", "", "", "a plump friendly fish"),
+		_item("balloon", "balloon", "balloons", "a", "blue", "", "a single round blue party balloon on a short string"),
+		_item("flower", "flower", "flowers", "a", "pink", "", "a single cheerful pink flower in a pot"),
+		_item("fish", "fish", "fish", "a", "orange", "", "a plump friendly orange fish"),
 		_item("cake", "cake", "cakes", "a", "", "", "a small frosted birthday cake"),
 		_item("hat", "hat", "hats", "a", "", "", "a colourful party hat"),
 	]
@@ -63,7 +63,7 @@ static func builtin() -> Content:
 		_customer(5, "rabbit", 1.35, "a friendly cartoon rabbit shop customer"),
 	]
 	var themes := [{
-		"id": "corner_shop", "name": "corner shop", "listed": true,
+		"id": "corner_shop", "name": "corner shop", "listed": false, "color": "#C98B4A",
 		"background": "shop", "closing_background": "shop_sunset",
 		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
 		"items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
@@ -133,6 +133,7 @@ func source() -> String:
 ## One sentence per fault; empty when the data is sound.
 func problems() -> PackedStringArray:
 	var out := PackedStringArray()
+	var color_re := RegEx.create_from_string("^#[0-9A-Fa-f]{6}$")
 	var id_re := RegEx.create_from_string("^[a-z][a-z0-9_]*$")
 	var seen := {}
 	for it in _items:
@@ -194,6 +195,8 @@ func problems() -> PackedStringArray:
 		seen_t[tid] = true
 		if id_re.search(tid) == null:
 			out.append("theme id \"%s\" is not lower_case letters, digits and _" % tid)
+		if color_re.search(str(th["color"])) == null:
+			out.append("theme %s has color \"%s\", not #RRGGBB" % [tid, str(th["color"])])
 		var listed := {}
 		for item_id in th["items"]:
 			var s := str(item_id)

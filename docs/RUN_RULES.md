@@ -52,7 +52,7 @@ When the last item of a milestone is done, the run that finishes it:
 
 ## Bot check
 
-Once the bot player exists (M0-6), the Build run, after its item, runs a full session per theme headless (`bash tools/bot.sh --bot-seed=1` and `bash tools/bot.sh --bot-seed=2 --mode=tap_tap`; one theme, `corner_shop`, until M2-4 adds a theme flag) and pastes the result line in its run log entry. A session that does not finish is a finding: add it at the top of the current milestone.
+Once the bot player exists (M0-6), the Build run, after its item, runs a full session per theme headless (`bash tools/bot.sh --theme=ID --bot-seed=1` and `bash tools/bot.sh --theme=ID --bot-seed=2 --mode=tap_tap` for each of `fruit_stand`, `bakery`, `toy_shop`, `pet_shop`, `corner_shop`) and pastes the result line in its run log entry. A session that does not finish is a finding: add it at the top of the current milestone.
 
 ## Report
 

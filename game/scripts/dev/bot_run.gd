@@ -12,7 +12,6 @@ extends Node
 ##   BOT fail reason=hang ...                                                                          exit 2
 
 const TITLE_SCENE := "res://scenes/title.tscn"
-const THEME := "corner_shop"          ## real theme names arrive with M2-4
 const STALL_SECONDS := 60.0
 const WATCHDOG_SECONDS := 120.0
 
@@ -124,7 +123,7 @@ func _progress() -> void:
 
 func _finish(ok: bool, reason: String, code: int) -> void:
 	_finished = true
-	print(result_line({"ok": ok, "reason": reason, "theme": THEME, "seed": _seed, "mode": _mode,
+	print(result_line({"ok": ok, "reason": reason, "theme": SessionState.theme_id, "seed": _seed, "mode": _mode,
 		"rounds": _till, "rounds_total": _rounds_total, "wrong": _wrong_total, "actions": actions,
 		"game_seconds": game_seconds, "max_idle": max_idle}))
 	Engine.time_scale = 1.0
@@ -135,6 +134,6 @@ func _finish(ok: bool, reason: String, code: int) -> void:
 static func result_line(s: Dictionary) -> String:
 	var head := "BOT ok" if s.get("ok", false) else "BOT fail reason=%s" % str(s.get("reason", "unknown"))
 	return "%s theme=%s seed=%d mode=%s rounds=%d/%d wrong=%d actions=%d game_seconds=%.1f max_idle=%.1f" % [
-		head, str(s.get("theme", THEME)), int(s.get("seed", 1)), str(s.get("mode", "drag")),
+		head, str(s.get("theme", "")), int(s.get("seed", 1)), str(s.get("mode", "drag")),
 		int(s.get("rounds", 0)), int(s.get("rounds_total", 0)), int(s.get("wrong", 0)),
 		int(s.get("actions", 0)), float(s.get("game_seconds", 0.0)), float(s.get("max_idle", 0.0))]

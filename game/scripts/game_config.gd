@@ -21,6 +21,7 @@ var items_on_shelf: int = 6
 var hint_glow: bool = true
 var hint_rounds: int = 3
 var shuffle_every: int = 3
+var theme: String = "any"               ## "any" = a different shop each session, or a theme id
 
 # --- [voice] ---
 var voice_speed: float = 0.9   ## device speech rate (clips play at natural speed)
@@ -53,6 +54,7 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
 	hint_glow = _as_bool(cfg.get_value("session", "hint_glow", hint_glow))
 	hint_rounds = maxi(0, int(cfg.get_value("session", "hint_rounds", hint_rounds)))
 	shuffle_every = maxi(0, int(cfg.get_value("session", "shuffle_every", shuffle_every)))
+	theme = _as_id(cfg.get_value("session", "theme", theme))
 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
 
@@ -76,6 +78,7 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"hint_glow": hint_glow = _as_bool(overrides[key])
 			"hint_rounds": hint_rounds = int(overrides[key])
 			"shuffle_every": shuffle_every = int(overrides[key])
+			"theme": theme = _as_id(overrides[key])
 			"attract_idle_seconds": attract_idle_seconds = float(overrides[key])
 			"parent_exit_hold_seconds": parent_exit_hold_seconds = float(overrides[key])
 			"voice_speed": voice_speed = clampf(float(overrides[key]), 0.5, 2.0)
@@ -84,6 +87,11 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"tts_volume": tts_volume = clampi(int(overrides[key]), 0, 100)
 			_: push_warning("GameConfig: unknown override '%s'" % key)
 	return self
+
+
+## Whether the id exists is ThemePick's question; this only tidies the text.
+func _as_id(v: Variant) -> String:
+	return str(v).to_lower().strip_edges()
 
 
 func _as_mode(v: Variant) -> String:

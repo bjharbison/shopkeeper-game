@@ -48,8 +48,10 @@ jobs:
         # Exit code 0 = all assertions pass; non-zero fails the job.
         run: ./godot --headless --path game --script res://test/run_tests.gd
 
-      - name: The bot plays two whole sessions
+      - name: The bot plays a whole session in every shop
         # docs/specs/M0-6.md: each line must be "BOT ok ..."; tools/bot.sh exits 1 otherwise.
         run: |
-          GODOT_BIN=./godot bash tools/bot.sh --bot-seed=1
-          GODOT_BIN=./godot bash tools/bot.sh --bot-seed=2 --mode=tap_tap
+          for theme in fruit_stand bakery toy_shop pet_shop; do
+            GODOT_BIN=./godot bash tools/bot.sh --theme="$theme" --bot-seed=1
+          done
+          GODOT_BIN=./godot bash tools/bot.sh --theme=corner_shop --bot-seed=2 --mode=tap_tap

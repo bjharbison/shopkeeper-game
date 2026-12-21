@@ -14,6 +14,7 @@ extends RefCounted
 ##   --bot-mistakes=R    share of kind mistakes, clamped 0..0.5, default 0.2
 ##   --bot-speed=X       Engine.time_scale for the run, clamped 1..20, default 8
 ##   --bot-max-seconds=S game-time limit, default 600
+##   --theme=ID          open this shop, whatever the theme knob says (docs/specs/M2-4a.md)
 ##   --mode=drag|tap_tap overrides interaction_mode for this run
 ##
 ## Provider flags (--provider, --replay, --record) are parsed where the provider
@@ -55,6 +56,10 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["bot_speed"] = clampf(float(a.substr(12)), 1.0, 20.0)
 		elif a.begins_with("--bot-max-seconds="):
 			o["bot_max_seconds"] = maxf(1.0, float(a.substr(18)))
+		elif a.begins_with("--theme="):
+			var theme := a.substr(8)
+			if theme != "":
+				o["theme"] = theme
 		elif a.begins_with("--mode="):
 			var m := a.substr(7)
 			if m == "drag" or m == "tap_tap":

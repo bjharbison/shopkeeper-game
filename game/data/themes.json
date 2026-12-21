@@ -2,7 +2,8 @@
 	{
 		"id": "corner_shop",
 		"name": "corner shop",
-		"listed": true,
+		"listed": false,
+		"color": "#C98B4A",
 		"background": "shop",
 		"closing_background": "shop_sunset",
 		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
@@ -15,6 +16,118 @@
 			"fish",
 			"cake",
 			"hat"
+		],
+		"customers": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": "fruit_stand",
+		"name": "fruit stand",
+		"listed": true,
+		"color": "#58B04A",
+		"background": "shop",
+		"closing_background": "shop_sunset",
+		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"items": [
+			"apple",
+			"banana",
+			"orange",
+			"pear",
+			"strawberry",
+			"lemon",
+			"plum",
+			"watermelon",
+			"pineapple",
+			"peach"
+		],
+		"customers": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": "bakery",
+		"name": "bakery",
+		"listed": true,
+		"color": "#EE8FA8",
+		"background": "shop",
+		"closing_background": "shop_sunset",
+		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"items": [
+			"bread",
+			"cake",
+			"cookie",
+			"cracker",
+			"cupcake",
+			"donut",
+			"pie",
+			"pretzel",
+			"croissant",
+			"bun"
+		],
+		"customers": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": "toy_shop",
+		"name": "toy shop",
+		"listed": true,
+		"color": "#4C8FE0",
+		"background": "shop",
+		"closing_background": "shop_sunset",
+		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"items": [
+			"teddy",
+			"balloon",
+			"hat",
+			"ball",
+			"car",
+			"duck",
+			"train",
+			"kite",
+			"drum",
+			"block"
+		],
+		"customers": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": "pet_shop",
+		"name": "pet shop",
+		"listed": true,
+		"color": "#F2A93B",
+		"background": "shop",
+		"closing_background": "shop_sunset",
+		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"items": [
+			"fish",
+			"bird",
+			"turtle",
+			"hamster",
+			"snail",
+			"bone",
+			"bowl",
+			"yarn",
+			"carrot",
+			"bell"
 		],
 		"customers": [
 			1,

@@ -28,6 +28,11 @@ const TABLE := {
 	"shop_bubble_narrow": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.20}},
 	"shop_bubble_wide": {"scene": SHOP, "seed": SEED, "config": {"drop_zone_size": 0.45}},
 	"shop_carry_far": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.2, 0.3], "tilt_deg": -8}}},
+	"shop_fruit_stand": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "config": {"items_on_shelf": 8}},
+	"shop_bakery": {"scene": SHOP, "seed": SEED, "theme": "bakery", "config": {"items_on_shelf": 8}},
+	"shop_toy_shop": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "config": {"items_on_shelf": 8}},
+	"shop_pet_shop": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "config": {"items_on_shelf": 8}},
+	"shop_fruit_stand_b": {"scene": SHOP, "seed": SEED + 1, "theme": "fruit_stand", "config": {"items_on_shelf": 8}},
 }
 
 
@@ -36,7 +41,7 @@ static func names() -> PackedStringArray:
 
 
 ## {} when unknown. Shape: { "scene": path, "seed": int, "config": Dictionary of
-## GameConfig overrides, "state": Dictionary for the scene's apply_fixture,
+## GameConfig overrides, "theme": theme id (default corner_shop), "state": Dictionary for the scene's apply_fixture,
 ## "till": int (closing only) }. Every key but "scene" is optional.
 static func get_fixture(name: String) -> Dictionary:
 	if not TABLE.has(name):
@@ -65,6 +70,8 @@ static func instantiate(name: String) -> Node:
 		node.call("set_config_override", cfg)
 	if node.has_method("set_model_seed"):
 		node.call("set_model_seed", int(f.get("seed", 0)))
+	if node.has_method("set_theme_override"):
+		node.call("set_theme_override", str(f.get("theme", ThemePick.FALLBACK)))
 	if node.has_method("set_fixture_state"):
 		node.call("set_fixture_state", f.get("state", {}))
 	return node

@@ -23,6 +23,8 @@ var _fill: ColorRect
 var _bg: Sprite2D
 
 var _hub: InputHub
+var _config: GameConfig
+var _config_override: GameConfig = null
 var _provider_override: InputProvider = null
 ## Tests: the scene that would have been opened, and a flag to skip the real change.
 var requested_scene := ""
@@ -45,8 +47,8 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
 
-	var cfg := GameConfig.new().load_from("res://config.cfg")
-	_corner = CornerHold.new(cfg.parent_exit_hold_seconds)
+	_config = _config_override if _config_override != null else GameConfig.new().load_from("res://config.cfg")
+	_corner = CornerHold.new(_config.parent_exit_hold_seconds)
 
 	# All input arrives through the hub (CLAUDE.md boundary 3). A test override
 	# installs a fresh provider; otherwise the live hub carries over from the
@@ -73,6 +75,7 @@ func _process(delta: float) -> void:
 	# not also start the game: let the hold resolve.
 	if _hub.pressed_this_frame() and not _started and not _in_exit_corner(p.x, p.y):
 		_started = true
+		_pick_shop()
 		_go(SHOP_SCENE)
 
 
@@ -110,6 +113,25 @@ func _on_screen_resized() -> void:
 ## Tests: use this provider instead of the live one (call before add_child).
 func set_provider_override(p: InputProvider) -> void:
 	_provider_override = p
+
+
+## Tests: use this config instead of config.cfg (call before add_child).
+func set_config_override(c: GameConfig) -> void:
+	_config_override = c
+
+
+## Which shop opens today (docs/specs/M2-4a.md): the one asked for, else any
+## listed one but the last.
+func _pick_shop() -> void:
+	var dev := DevArgs.current()
+	var rng := RandomNumberGenerator.new()
+	if dev.get("bot", false):
+		rng.seed = int(dev.get("bot_seed", 1))   # a bot session is repeatable
+	else:
+		rng.randomize()
+	var content := Content.shared()
+	SessionState.theme_id = ThemePick.next(content.theme_ids(true), content.theme_ids(),
+		str(dev.get("theme", _config.theme)), SessionState.theme_id, rng)
 
 
 func _go(scene: String) -> void:

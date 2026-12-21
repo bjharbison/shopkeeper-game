@@ -38,6 +38,7 @@ const HOP_PX := 24.0
 var _provider_override: InputProvider = null
 var _config_override: GameConfig = null
 var _model_seed: int = 0
+var _theme_override := ""
 var _fixture_state: Dictionary = {}
 ## Tests set this so reaching closing time does not change the real scene.
 var _no_scene_change := false
@@ -104,6 +105,8 @@ var _last_down := false
 func set_provider_override(p: InputProvider) -> void: _provider_override = p
 func set_config_override(c: GameConfig) -> void: _config_override = c
 func set_model_seed(s: int) -> void: _model_seed = s
+## Which shop this is, whatever the title picked (tests, fixtures).
+func set_theme_override(id: String) -> void: _theme_override = id
 ## A named state to build once ready (dev fixtures; see apply_fixture below).
 func set_fixture_state(state: Dictionary) -> void: _fixture_state = state
 ## The scene's sound service (tests inject a fake voice and read the spoken log).
@@ -132,7 +135,7 @@ func _ready() -> void:
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
 	_content = Content.shared()
 	ShopAudio.set_pitches(_content.pitches())
-	_session = Session.new(Session.default_plan(_config), _content, _config, _model_seed, "corner_shop")
+	_session = Session.new(Session.default_plan(_config), _content, _config, _model_seed, _wanted_theme())
 	_session.start()
 	_activity_index = _session.activity_index()
 	_layout_for(_session.current())
@@ -165,6 +168,13 @@ func _ready() -> void:
 	_on_screen_resized()
 	if not _fixture_state.is_empty():
 		apply_fixture(_fixture_state)
+
+
+## The shop to open: an override, else what the title picked, else the corner shop.
+func _wanted_theme() -> String:
+	if _theme_override != "":
+		return _theme_override
+	return SessionState.theme_id if SessionState.theme_id != "" else ThemePick.FALLBACK
 
 
 ## Center the 16:9 stage in whatever the screen shows and stretch the

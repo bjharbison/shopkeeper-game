@@ -31,27 +31,27 @@
 		"name": "balloon",
 		"plural": "balloons",
 		"article": "a",
-		"color": "",
+		"color": "blue",
 		"shape": "",
-		"subject": "a single round party balloon on a short string"
+		"subject": "a single round blue party balloon on a short string"
 	},
 	{
 		"id": "flower",
 		"name": "flower",
 		"plural": "flowers",
 		"article": "a",
-		"color": "",
+		"color": "pink",
 		"shape": "",
-		"subject": "a single cheerful flower with a green stem"
+		"subject": "a single cheerful pink flower in a pot"
 	},
 	{
 		"id": "fish",
 		"name": "fish",
 		"plural": "fish",
 		"article": "a",
-		"color": "",
+		"color": "orange",
 		"shape": "",
-		"subject": "a plump friendly fish"
+		"subject": "a plump friendly orange fish"
 	},
 	{
 		"id": "cake",
@@ -70,5 +70,302 @@
 		"color": "",
 		"shape": "",
 		"subject": "a colourful party hat"
+	},
+	{
+		"id": "banana",
+		"name": "banana",
+		"plural": "bananas",
+		"article": "a",
+		"color": "yellow",
+		"shape": "",
+		"subject": "a single yellow banana"
+	},
+	{
+		"id": "orange",
+		"name": "orange",
+		"plural": "oranges",
+		"article": "an",
+		"color": "orange",
+		"shape": "",
+		"subject": "a single round orange fruit"
+	},
+	{
+		"id": "pear",
+		"name": "pear",
+		"plural": "pears",
+		"article": "a",
+		"color": "green",
+		"shape": "",
+		"subject": "a single green pear"
+	},
+	{
+		"id": "strawberry",
+		"name": "strawberry",
+		"plural": "strawberries",
+		"article": "a",
+		"color": "red",
+		"shape": "",
+		"subject": "a single red strawberry"
+	},
+	{
+		"id": "lemon",
+		"name": "lemon",
+		"plural": "lemons",
+		"article": "a",
+		"color": "yellow",
+		"shape": "",
+		"subject": "a single yellow lemon"
+	},
+	{
+		"id": "plum",
+		"name": "plum",
+		"plural": "plums",
+		"article": "a",
+		"color": "purple",
+		"shape": "",
+		"subject": "a single purple plum"
+	},
+	{
+		"id": "watermelon",
+		"name": "watermelon",
+		"plural": "watermelons",
+		"article": "a",
+		"color": "green",
+		"shape": "",
+		"subject": "a whole green watermelon"
+	},
+	{
+		"id": "pineapple",
+		"name": "pineapple",
+		"plural": "pineapples",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a single pineapple"
+	},
+	{
+		"id": "peach",
+		"name": "peach",
+		"plural": "peaches",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a single peach with a leaf"
+	},
+	{
+		"id": "cookie",
+		"name": "cookie",
+		"plural": "cookies",
+		"article": "a",
+		"color": "brown",
+		"shape": "circle",
+		"subject": "a round chocolate chip cookie"
+	},
+	{
+		"id": "cracker",
+		"name": "cracker",
+		"plural": "crackers",
+		"article": "a",
+		"color": "",
+		"shape": "square",
+		"subject": "a square cracker"
+	},
+	{
+		"id": "cupcake",
+		"name": "cupcake",
+		"plural": "cupcakes",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a cupcake with pink icing"
+	},
+	{
+		"id": "donut",
+		"name": "donut",
+		"plural": "donuts",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a donut with icing and sprinkles"
+	},
+	{
+		"id": "pie",
+		"name": "pie",
+		"plural": "pies",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a whole pie in a dish"
+	},
+	{
+		"id": "pretzel",
+		"name": "pretzel",
+		"plural": "pretzels",
+		"article": "a",
+		"color": "brown",
+		"shape": "",
+		"subject": "a soft brown pretzel"
+	},
+	{
+		"id": "croissant",
+		"name": "croissant",
+		"plural": "croissants",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a golden croissant"
+	},
+	{
+		"id": "bun",
+		"name": "bun",
+		"plural": "buns",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a round bread bun"
+	},
+	{
+		"id": "ball",
+		"name": "ball",
+		"plural": "balls",
+		"article": "a",
+		"color": "red",
+		"shape": "",
+		"subject": "a red toy ball"
+	},
+	{
+		"id": "car",
+		"name": "car",
+		"plural": "cars",
+		"article": "a",
+		"color": "orange",
+		"shape": "",
+		"subject": "an orange toy car"
+	},
+	{
+		"id": "duck",
+		"name": "duck",
+		"plural": "ducks",
+		"article": "a",
+		"color": "yellow",
+		"shape": "",
+		"subject": "a yellow rubber duck"
+	},
+	{
+		"id": "train",
+		"name": "train",
+		"plural": "trains",
+		"article": "a",
+		"color": "green",
+		"shape": "",
+		"subject": "a green toy train engine"
+	},
+	{
+		"id": "kite",
+		"name": "kite",
+		"plural": "kites",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a colourful kite"
+	},
+	{
+		"id": "drum",
+		"name": "drum",
+		"plural": "drums",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a toy drum"
+	},
+	{
+		"id": "block",
+		"name": "block",
+		"plural": "blocks",
+		"article": "a",
+		"color": "",
+		"shape": "square",
+		"subject": "a wooden toy block"
+	},
+	{
+		"id": "bird",
+		"name": "bird",
+		"plural": "birds",
+		"article": "a",
+		"color": "blue",
+		"shape": "",
+		"subject": "a small friendly blue bird"
+	},
+	{
+		"id": "turtle",
+		"name": "turtle",
+		"plural": "turtles",
+		"article": "a",
+		"color": "green",
+		"shape": "",
+		"subject": "a small friendly green turtle"
+	},
+	{
+		"id": "hamster",
+		"name": "hamster",
+		"plural": "hamsters",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a small friendly hamster"
+	},
+	{
+		"id": "snail",
+		"name": "snail",
+		"plural": "snails",
+		"article": "a",
+		"color": "",
+		"shape": "",
+		"subject": "a small friendly snail"
+	},
+	{
+		"id": "bone",
+		"name": "bone",
+		"plural": "bones",
+		"article": "a",
+		"color": "white",
+		"shape": "",
+		"subject": "a white dog bone"
+	},
+	{
+		"id": "bowl",
+		"name": "bowl",
+		"plural": "bowls",
+		"article": "a",
+		"color": "red",
+		"shape": "",
+		"subject": "a red pet food bowl"
+	},
+	{
+		"id": "yarn",
+		"name": "yarn",
+		"plural": "",
+		"article": "some",
+		"color": "purple",
+		"shape": "",
+		"subject": "a ball of purple yarn"
+	},
+	{
+		"id": "carrot",
+		"name": "carrot",
+		"plural": "carrots",
+		"article": "a",
+		"color": "orange",
+		"shape": "",
+		"subject": "a single orange carrot"
+	},
+	{
+		"id": "bell",
+		"name": "bell",
+		"plural": "bells",
+		"article": "a",
+		"color": "yellow",
+		"shape": "",
+		"subject": "a small golden bell"
 	}
 ]

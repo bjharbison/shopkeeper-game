@@ -118,7 +118,7 @@ Plain JSON under `game/data/`, read once by `scripts/content.gd` (`Content`, Ref
 data/items.json      [{ "id": "apple", "name": "apple", "plural": "apples", "article": "an",
                         "color": "red", "shape": "", "subject": "a single shiny red apple" }]
 data/customers.json  [{ "id": 1, "slug": "customer_1", "name": "child", "tts_pitch": 1.25, "subject": "..." }]
-data/themes.json     [{ "id": "corner_shop", "name": "corner shop", "listed": true,
+data/themes.json     [{ "id": "corner_shop", "name": "corner shop", "listed": false, "color": "#C98B4A",
                         "background": "shop", "closing_background": "shop_sunset",
                         "items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
                         "customers": [1, 2, 3, 4, 5] }]

@@ -7,8 +7,8 @@ span. Everything you'd want to adjust while watching her play is a single value
 in `game/config.cfg`; there is no code to touch. Watch, change one knob, play
 again.
 
-A reminder before you start: **don't judge the art or sound.** The sprites are
-flat labelled shapes and the sounds are placeholder beeps — Phase 3 replaces all
+A reminder before you start: **don't judge the art or sound.** The customers
+and walls are flat placeholders and the sounds are placeholder beeps — Phase 3 replaces all
 of it. What you're testing is whether she can grab an item, carry it to the
 customer, and wants to do it again.
 
@@ -37,6 +37,7 @@ it.
 | Frustrated, too hard | `items_on_shelf` **down** (→ 3), `hit_box_size` **up** | fewer, bigger targets |
 | Loses interest before the end | `rounds_per_session` | **down** (→ 5 or 6) |
 | "Again! Again!" | `rounds_per_session` | **up** |
+| Wants the same shop again | `theme` | set to that shop, e.g. `"pet_shop"` |
 | Memorizes positions, goes robotic | `shuffle_every` | **down** (shuffle more often; 1 = every round) |
 
 ## Knob reference
@@ -79,6 +80,10 @@ lasts before the training wheels come off. Raise it if she needs the hint longer
 **`shuffle_every`** — default `3`, minimum `0`. Re-shuffle which slot holds which
 item every N rounds, so positions don't become rote. `1` = every round; `0` =
 never shuffle.
+
+**`theme`** — default `"any"`: a different shop each session, never the same one
+twice running. Or always the same shop: `"fruit_stand"`, `"bakery"`,
+`"toy_shop"`, `"pet_shop"`, `"corner_shop"`. Use it when she asks for one again.
 
 **`voice_speed`** — default `0.9`, range `0.5`–`2.0`. How fast the device's
 built-in speech talks. Customers now speak every line: the order ("Can I have an

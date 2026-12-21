@@ -1,0 +1,769 @@
+class_name SpriteArt
+extends RefCounted
+
+## Every item picture as a list of simple parts (docs/specs/M2-4a.md,
+## docs/STYLE_GUIDE.md). tools/gen_sprites.sh paints them to the PNGs the game
+## loads by slug; a painted file dropped in under the same slug replaces one.
+## Dev-only: play never reads this file.
+##
+## Parts are in unit space (-1..1, y down) and use the part helpers and the
+## painter of the art bake-off. The painter draws every outline first and every
+## fill after, so touching parts melt into one silhouette; a part that must
+## stand out from the one below it brings its own edge (see _over).
+
+const Art := preload("res://scripts/dev/bakeoff/bakeoff_art.gd")
+
+const IDS := [
+	"apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat",
+	"banana", "orange", "pear", "strawberry", "lemon", "plum", "watermelon", "pineapple", "peach",
+	"cookie", "cracker", "cupcake", "donut", "pie", "pretzel", "croissant", "bun",
+	"ball", "car", "duck", "train", "kite", "drum", "block",
+	"bird", "turtle", "hamster", "snail", "bone", "bowl", "yarn", "carrot", "bell",
+]
+
+const BARE := {"bare": true}
+const SHINE := {"shine": true}
+const DARK := Art.DARK
+const STEM := Color(0.45, 0.28, 0.16)
+const LEAF := Color(0.36, 0.72, 0.30)
+const CREAM := Color(0.98, 0.91, 0.76)
+const ICING := Color(0.96, 0.56, 0.69)
+const GOLD := Color(0.88, 0.62, 0.29)
+const TAN := Color(0.87, 0.68, 0.45)
+const WOOD := Color(0.91, 0.74, 0.50)
+const TYRE := Color(0.25, 0.21, 0.24)
+const GLASS := Color(0.72, 0.89, 0.97)
+
+
+static func item_ids() -> PackedStringArray:
+	return PackedStringArray(IDS)
+
+
+## Parts for one item; [] when there is no such drawing.
+static func item_parts(id: String) -> Array:
+	match id:
+		"apple": return _recolour(Art.item_parts(id), {Color(0.90, 0.20, 0.19): _pal("red")})
+		"bread": return Art.item_parts(id)
+		"teddy": return _recolour(Art.item_parts(id), {Color(0.66, 0.44, 0.26): _pal("brown")})
+		"balloon": return _recolour(Art.item_parts(id), {Color(0.22, 0.52, 0.95): _pal("blue")})
+		"flower": return _recolour(Art.item_parts(id), {Color(0.98, 0.50, 0.70): _pal("pink")})
+		"fish":
+			var was := Color(0.98, 0.58, 0.14)
+			return _recolour(Art.item_parts(id), {was: _pal("orange"), was.darkened(0.12): _pal("orange").darkened(0.12)})
+		"cake": return _cake()
+		"hat": return _hat()
+		"banana": return _banana()
+		"orange": return _orange()
+		"pear": return _pear()
+		"strawberry": return _strawberry()
+		"lemon": return _lemon()
+		"plum": return _plum()
+		"watermelon": return _watermelon()
+		"pineapple": return _pineapple()
+		"peach": return _peach()
+		"cookie": return _cookie()
+		"cracker": return _cracker()
+		"cupcake": return _cupcake()
+		"donut": return _donut()
+		"pie": return _pie()
+		"pretzel": return _pretzel()
+		"croissant": return _croissant()
+		"bun": return _bun()
+		"ball": return _ball()
+		"car": return _car()
+		"duck": return _duck()
+		"train": return _train()
+		"kite": return _kite()
+		"drum": return _drum()
+		"block": return _block()
+		"bird": return _bird()
+		"turtle": return _turtle()
+		"hamster": return _hamster()
+		"snail": return _snail()
+		"bone": return _bone()
+		"bowl": return _bowl()
+		"yarn": return _yarn()
+		"carrot": return _carrot()
+		"bell": return _bell()
+	return []
+
+
+## The colour that covers most of a drawing: parts grouped by exact colour, areas
+## added up. A fill counts with its bounding box, a stroke with what it paints
+## (length x width): a thin stripe's box would outweigh the thing it crosses.
+static func main_color(id: String) -> Color:
+	var area := {}
+	for p in item_parts(id):
+		var a := 0.0
+		if p.has("pts"):
+			a = Art.bounds(p["pts"]).get_area()
+		else:
+			var line: PackedVector2Array = p["line"]
+			for i in range(1, line.size()):
+				a += line[i].distance_to(line[i - 1])
+			a *= float(p["w"])
+		area[p["col"]] = float(area.get(p["col"], 0.0)) + a
+	var best := Color.TRANSPARENT
+	for c in area:
+		if best == Color.TRANSPARENT or area[c] > area[best]:
+			best = c
+	return best
+
+
+# ---------------------------------------------------------------- helpers ---
+
+static func _pal(name: String) -> Color:
+	return Palette.color(name)
+
+
+static func _recolour(parts: Array, to: Dictionary) -> Array:
+	for p in parts:
+		for was in to:
+			if (p["col"] as Color).is_equal_approx(was):
+				p["col"] = to[was]
+				break
+	return parts
+
+
+static func _v(a: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, a.size(), 2):
+		out.append(Vector2(a[i], a[i + 1]))
+	return out
+
+
+## A smooth line through the points [x, y, x, y, ...].
+static func _curve(a: Array, n: int = 8) -> PackedVector2Array:
+	var p := _v(a)
+	var out := PackedVector2Array()
+	for i in p.size() - 1:
+		var before := p[maxi(0, i - 1)]
+		var after := p[mini(p.size() - 1, i + 2)]
+		for k in n:
+			out.append(p[i].cubic_interpolate(p[i + 1], before, after, float(k) / n))
+	out.append(p[-1])
+	return out
+
+
+## A smooth closed shape through the points.
+static func _blob(a: Array, n: int = 8) -> PackedVector2Array:
+	var p := _v(a)
+	var m := p.size()
+	var out := PackedVector2Array()
+	for i in m:
+		for k in n:
+			out.append(p[i].cubic_interpolate(p[(i + 1) % m], p[(i + m - 1) % m], p[(i + 2) % m], float(k) / n))
+	return out
+
+
+## A smooth closed shape that is the same left and right: the points run down
+## the right side, from the top middle to the bottom middle.
+static func _sym(a: Array) -> PackedVector2Array:
+	var full := a.duplicate()
+	for i in range(a.size() - 4, 1, -2):
+		full.append(-a[i])
+		full.append(a[i + 1])
+	return _blob(full)
+
+
+## Shapes melted into one outline, so the shading runs over the whole.
+static func _union(shapes: Array) -> PackedVector2Array:
+	var out: PackedVector2Array = shapes[0]
+	for i in range(1, shapes.size()):
+		var biggest := PackedVector2Array()
+		for poly in Geometry2D.merge_polygons(out, shapes[i]):
+			if not Geometry2D.is_polygon_clockwise(poly) and (biggest.is_empty() or Art.bounds(poly).get_area() > Art.bounds(biggest).get_area()):
+				biggest = poly
+		out = biggest
+	return out
+
+
+## The parts of `shape` inside `inside`, as bare fills.
+static func _clip(col: Color, shape: PackedVector2Array, inside: PackedVector2Array) -> Array:
+	var out := []
+	for poly in Geometry2D.intersect_polygons(shape, inside):
+		out.append(Art.fill(col, poly, BARE))
+	return out
+
+
+## The stretch of a line inside a shape, as bare strokes.
+static func _clip_line(col: Color, line: PackedVector2Array, w: float, inside: PackedVector2Array) -> Array:
+	var out := []
+	for l in Geometry2D.intersect_polyline_with_polygon(line, inside):
+		out.append(Art.stroke(col, l, w, BARE))
+	return out
+
+
+## A filled part that lies on top of others and keeps its own edge.
+static func _over(col: Color, pts: PackedVector2Array, opts: Dictionary = {}) -> Array:
+	var ring := pts.duplicate()
+	ring.append(pts[0])
+	return [Art.stroke(Style.OUTLINE, ring, 0.075, BARE), Art.fill(col, pts, opts)]
+
+
+static func _dot(col: Color, x: float, y: float, r: float) -> Dictionary:
+	return Art.fill(col, Art.ellipse(Vector2(x, y), r, r, 0.0, 24), BARE)
+
+
+## A leaf: pointed at both ends, from a to b.
+static func _leaf(a: Vector2, b: Vector2, fat: float, col: Color = LEAF) -> Dictionary:
+	var out := PackedVector2Array()
+	var side := (b - a).orthogonal()
+	for i in 13:
+		var t := i / 12.0
+		out.append(a.lerp(b, t) + side * fat * sin(PI * t))
+	for i in range(11, 0, -1):
+		var t := i / 12.0
+		out.append(a.lerp(b, t) - side * fat * sin(PI * t))
+	return Art.fill(col, out)
+
+
+## The white glint, placed by hand where a shape's own box corner is empty (the
+## painter's "shine" would land outside a curved or pointed thing).
+static func _glint(x: float, y: float, rx: float = 0.16, ry: float = 0.09, deg: float = -32.0) -> Dictionary:
+	return Art.fill(Color(1, 1, 1, Style.SHINE_ALPHA), Art.ellipse(Vector2(x, y), rx, ry, deg, 24), BARE)
+
+
+static func _smile(x: float, y: float, r: float) -> Dictionary:
+	return Art.stroke(DARK, Art.arc(Vector2(x, y), r, 25.0, 155.0, 10), 0.045, BARE)
+
+
+# ------------------------------------------------------------ corner shop ---
+
+static func _cake() -> Array:
+	var body := Art.rrect(Vector2(0.0, 0.32), 1.72, 1.12, 0.14)
+	var icing := PackedVector2Array()
+	icing.append_array(_v([0.86, 0.02, 0.86, -0.20]))
+	icing.append_array(Art.arc(Vector2(0.72, -0.24), 0.14, 0.0, -90.0, 6))
+	icing.append_array(Art.arc(Vector2(-0.72, -0.24), 0.14, -90.0, -180.0, 6))
+	icing.append(Vector2(-0.86, 0.02))
+	var deep := [0.20, 0.34, 0.16, 0.38, 0.22]
+	for i in 5:
+		for k in range(1, 12):
+			var t := k / 12.0
+			icing.append(Vector2(-0.86 + 1.72 * (i + t) / 5.0, 0.02 + deep[i] * pow(sin(PI * t), 0.6)))
+	return [
+		Art.fill(Color(0.80, 0.86, 0.92), Art.rrect(Vector2(0.0, 0.88), 2.0, 0.16, 0.08)),
+		Art.stroke(_pal("blue").lightened(0.25), _v([0.0, -0.36, 0.0, -0.66]), 0.15),
+		Art.fill(_pal("yellow"), _blob([0.0, -1.0, 0.10, -0.80, 0.0, -0.70, -0.10, -0.80])),
+		Art.fill(CREAM, body),
+		Art.stroke(ICING, _v([-0.74, 0.56, 0.74, 0.56]), 0.09, BARE),
+		Art.fill(ICING, icing, SHINE),
+	]
+
+
+static func _hat() -> Array:
+	var cone := PackedVector2Array([Vector2(0.10, -0.74), Vector2(0.68, 0.78)])
+	cone.append_array(_curve([0.68, 0.78, 0.40, 0.90, 0.0, 0.95, -0.40, 0.90, -0.68, 0.78]).slice(1))
+	cone.append(Vector2(-0.10, -0.74))
+	var parts := [Art.fill(_pal("blue"), cone)]
+	for i in 4:
+		var y := -0.52 + i * 0.52
+		parts.append_array(_clip(_pal("yellow"), _v([-1.0, y + 0.30, 1.0, y - 0.30, 1.0, y - 0.06, -1.0, y + 0.54]), cone))
+	parts.append_array(_over(_pal("red"), Art.ellipse(Vector2(0.0, -0.76), 0.24, 0.24), SHINE))
+	return parts
+
+
+# ------------------------------------------------------------ fruit stand ---
+
+static func _banana() -> Array:
+	var body := _blob([
+		-0.95, -0.46, -0.74, -0.52, -0.62, -0.22, -0.28, 0.06, 0.20, 0.10, 0.60, -0.14, 0.76, -0.56,
+		0.94, -0.58, 1.0, -0.22, 0.78, 0.30, 0.30, 0.62, -0.24, 0.62, -0.70, 0.28, -0.94, -0.16])
+	return [
+		Art.stroke(STEM, _v([0.85, -0.56, 0.87, -0.74]), 0.15),
+		Art.fill(_pal("yellow"), body),
+		_glint(-0.62, 0.04, 0.17, 0.07, 48.0),
+		Art.fill(STEM, _blob([-0.96, -0.48, -0.74, -0.54, -0.72, -0.40, -0.94, -0.32]), BARE),
+		Art.stroke(_pal("yellow").darkened(0.20), _curve([-0.76, -0.14, -0.34, 0.30, 0.22, 0.38, 0.66, 0.08, 0.84, -0.34]), 0.05, BARE),
+	]
+
+
+static func _orange() -> Array:
+	var c := _pal("orange")
+	return [
+		Art.stroke(STEM, _v([0.0, -0.66, 0.02, -0.84]), 0.13),
+		_leaf(Vector2(0.04, -0.72), Vector2(0.62, -0.90), 0.22),
+		Art.fill(c, Art.ellipse(Vector2(0.0, 0.12), 0.84, 0.82), SHINE),
+		_dot(c.darkened(0.16), 0.34, 0.38, 0.045),
+		_dot(c.darkened(0.16), 0.50, 0.14, 0.045),
+		_dot(c.darkened(0.16), 0.10, 0.60, 0.045),
+	]
+
+
+static func _pear() -> Array:
+	return [
+		Art.stroke(STEM, _curve([0.0, -0.66, 0.02, -0.84, 0.10, -0.98]), 0.10),
+		_leaf(Vector2(0.06, -0.76), Vector2(0.60, -0.86), 0.24, LEAF.darkened(0.18)),
+		Art.fill(_pal("green"), _sym([
+			0.0, -0.74, 0.26, -0.64, 0.36, -0.36, 0.44, -0.04, 0.68, 0.30, 0.70, 0.66, 0.42, 0.94, 0.0, 0.98])),
+		_glint(-0.34, 0.28, 0.12, 0.20, 24.0),
+	]
+
+
+static func _strawberry() -> Array:
+	var parts := [
+		Art.stroke(LEAF, _v([0.0, -0.56, 0.04, -0.88]), 0.11),
+		Art.fill(_pal("red"), _sym([0.0, -0.52, 0.40, -0.62, 0.76, -0.40, 0.76, -0.02, 0.46, 0.52, 0.18, 0.88, 0.0, 0.96])),
+		_glint(-0.56, -0.12, 0.08, 0.14, 20.0),
+	]
+	for x in [-0.66, 0.66, -0.36, 0.36, 0.0]:
+		parts.append(_leaf(Vector2(0.0, -0.62), Vector2(x, -0.40 if absf(x) > 0.5 else -0.20 if absf(x) > 0.1 else -0.12), 0.20))
+	for s in [[-0.42, 0.10], [0.0, 0.10], [0.42, 0.10], [-0.22, 0.42], [0.22, 0.42], [0.0, 0.70]]:
+		parts.append(Art.fill(CREAM, Art.ellipse(Vector2(s[0], s[1]), 0.045, 0.075, 0.0, 16), BARE))
+	return parts
+
+
+static func _lemon() -> Array:
+	var c := _pal("yellow")
+	return [
+		Art.fill(c, _blob([
+			-1.0, 0.10, -0.90, -0.06, -0.72, -0.16, -0.42, -0.50, 0.02, -0.62, 0.44, -0.50, 0.72, -0.16, 0.90, -0.10,
+			1.0, 0.04, 0.90, 0.16, 0.72, 0.24, 0.42, 0.56, 0.0, 0.66, -0.44, 0.56, -0.72, 0.26, -0.90, 0.20]), SHINE),
+		_dot(c.darkened(0.16), 0.30, 0.30, 0.04),
+		_dot(c.darkened(0.16), 0.46, 0.06, 0.04),
+		_dot(c.darkened(0.16), 0.06, 0.42, 0.04),
+	]
+
+
+static func _plum() -> Array:
+	var c := _pal("purple")
+	return [
+		Art.stroke(STEM, _curve([0.0, -0.66, 0.04, -0.84, 0.14, -0.96]), 0.10),
+		Art.fill(c, _sym([0.0, -0.66, 0.34, -0.76, 0.66, -0.46, 0.76, 0.06, 0.62, 0.60, 0.30, 0.90, 0.0, 0.96]), SHINE),
+		Art.stroke(c.darkened(0.28), _curve([0.0, -0.64, 0.20, -0.30, 0.24, 0.10, 0.14, 0.50]), 0.06, BARE),
+	]
+
+
+static func _watermelon() -> Array:
+	var c := _pal("green")
+	var body := Art.ellipse(Vector2(0.0, 0.06), 0.98, 0.74)
+	var parts := [Art.stroke(STEM, _curve([0.0, -0.66, 0.02, -0.82, 0.16, -0.88]), 0.09), Art.fill(c, body, SHINE)]
+	for k in [-0.72, -0.26, 0.26, 0.72]:
+		var line := PackedVector2Array()
+		for i in 17:
+			var t := i / 16.0
+			var wob := (0.05 if i % 4 == 1 else -0.05 if i % 4 == 3 else 0.0)
+			line.append(Vector2(k * sin(PI * t) + wob * sin(PI * t), 0.06 - 0.70 * cos(PI * t)))
+		parts.append_array(_clip_line(c.darkened(0.42), line, 0.12, body))
+	return parts
+
+
+static func _pineapple() -> Array:
+	var body := Art.ellipse(Vector2(0.0, 0.34), 0.56, 0.64)
+	var gold := Color(0.95, 0.70, 0.22)
+	var parts := []
+	for l in [[-0.62, -0.62], [0.62, -0.62], [-0.38, -0.88], [0.38, -0.88], [0.0, -1.0]]:
+		parts.append(_leaf(Vector2(l[0] * 0.2, -0.14), Vector2(l[0], l[1]), 0.17, LEAF.darkened(0.08)))
+	parts.append(Art.fill(gold, body))
+	for i in range(-3, 4):
+		for s in [-1.0, 1.0]:
+			parts.append_array(_clip_line(gold.darkened(0.30), _v([i * 0.27 - s * 0.8, 0.34 - 0.8, i * 0.27 + s * 0.8, 0.34 + 0.8]), 0.05, body))
+	return parts
+
+
+static func _peach() -> Array:
+	var c := Color(0.99, 0.68, 0.46)
+	var body := _sym([0.0, -0.52, 0.36, -0.66, 0.76, -0.42, 0.88, 0.08, 0.64, 0.58, 0.26, 0.84, 0.0, 0.96])
+	var parts := [
+		Art.stroke(STEM, _v([0.0, -0.50, 0.0, -0.74]), 0.12),
+		_leaf(Vector2(0.02, -0.62), Vector2(0.78, -0.84), 0.22),
+		Art.fill(c, body, SHINE)]
+	parts.append_array(_clip(Color(0.95, 0.40, 0.42, 0.45), Art.ellipse(Vector2(0.52, 0.24), 0.42, 0.50), body))
+	parts.append(Art.stroke(Color(0.82, 0.40, 0.30), _curve([0.0, -0.50, -0.20, -0.16, -0.20, 0.24, -0.06, 0.56]), 0.06, BARE))
+	return parts
+
+
+# ----------------------------------------------------------------- bakery ---
+
+static func _cookie() -> Array:
+	var parts := [Art.fill(_pal("brown"), Art.ellipse(Vector2.ZERO, 0.92, 0.92))]
+	parts.append(Art.fill(_pal("brown").lightened(0.16), Art.ellipse(Vector2(-0.03, -0.04), 0.76, 0.76), BARE))
+	for c in [[-0.38, -0.36, 20.0], [0.30, -0.46, -30.0], [0.46, 0.18, 10.0], [-0.06, 0.08, 40.0], [-0.34, 0.48, -15.0]]:
+		parts.append(Art.fill(Color(0.29, 0.17, 0.13), _spin(Art.rrect(Vector2.ZERO, 0.30, 0.25, 0.10, 4), Vector2(c[0], c[1]), c[2]), BARE))
+	return parts
+
+
+static func _spin(pts: PackedVector2Array, at: Vector2, deg: float) -> PackedVector2Array:
+	return Transform2D(deg_to_rad(deg), at) * pts
+
+
+static func _cracker() -> Array:
+	var gold := Color(0.95, 0.79, 0.48)
+	var parts := [Art.fill(gold, Art.rrect(Vector2.ZERO, 1.74, 1.74, 0.16))]
+	for x in 3:
+		for y in 3:
+			parts.append(_dot(gold.darkened(0.42), (x - 1) * 0.50, (y - 1) * 0.50, 0.065))
+	return parts
+
+
+static func _cupcake() -> Array:
+	var cup := _v([-0.66, 0.16, 0.66, 0.16, 0.46, 0.94, -0.46, 0.94])
+	var parts := [
+		Art.stroke(STEM, _curve([0.02, -0.80, 0.08, -0.94, 0.20, -1.0], 5), 0.06),
+		Art.fill(_pal("red"), Art.ellipse(Vector2(0.0, -0.72), 0.19, 0.19), SHINE),
+		Art.fill(Color(0.62, 0.83, 0.94), cup)]
+	for i in 4:
+		var x := -0.42 + i * 0.28
+		parts.append(Art.stroke(Color(0.38, 0.62, 0.82), _v([x, 0.30, x * 0.74, 0.88]), 0.07, BARE))
+	var swirl := _union([
+		Art.ellipse(Vector2(0.0, 0.08), 0.84, 0.25), Art.ellipse(Vector2(0.0, -0.20), 0.64, 0.25), Art.ellipse(Vector2(0.0, -0.46), 0.40, 0.22)])
+	parts.append_array(_over(ICING, swirl))
+	for l in [[0.60, -0.04, 0.10], [0.38, -0.32, 0.08]]:
+		parts.append(Art.stroke(ICING.darkened(0.22), _curve([-l[0], l[1], 0.0, l[1] + l[2], l[0], l[1] - 0.02]), 0.05, BARE))
+	parts.append(_glint(-0.24, -0.42, 0.12, 0.07))
+	parts.append_array(_over(_pal("red"), Art.ellipse(Vector2(0.0, -0.72), 0.19, 0.19), SHINE))
+	return parts
+
+
+## A ring as one shape: out along a hair-thin slit and back round the hole.
+static func _ring(outer: PackedVector2Array, hole: PackedVector2Array) -> PackedVector2Array:
+	var out := outer.duplicate()
+	out.append(outer[0] + Vector2(0.0, -0.001))
+	for i in hole.size():
+		out.append(hole[(hole.size() - i) % hole.size()] + (Vector2(0.0, -0.001) if i == 0 else Vector2.ZERO))
+	out.append(hole[0])
+	return out
+
+
+static func _donut() -> Array:
+	var wavy := PackedVector2Array()
+	for i in 72:
+		var a := TAU * i / 72.0
+		wavy.append(Vector2.from_angle(a) * (0.75 + 0.045 * sin(a * 7.0)))
+	var parts := [
+		Art.fill(TAN, _ring(Art.ellipse(Vector2.ZERO, 0.94, 0.94, 0.0, 72), Art.ellipse(Vector2.ZERO, 0.27, 0.27, 0.0, 72))),
+		Art.fill(ICING, _ring(wavy, Art.ellipse(Vector2.ZERO, 0.36, 0.36, 0.0, 72)), {"bare": true, "shine": true})]
+	var cols := [_pal("yellow"), _pal("blue"), _pal("white"), _pal("yellow"), _pal("blue"), _pal("white"), _pal("yellow"), _pal("blue"), _pal("white")]
+	for i in cols.size():
+		var at := Vector2.from_angle(TAU * i / 9.0 + 0.35) * (0.52 if i % 2 == 0 else 0.62)
+		var d := Vector2.from_angle(i * 2.1) * 0.06
+		parts.append(Art.stroke(cols[i], [at - d, at + d], 0.06, BARE))
+	return parts
+
+
+static func _pie() -> Array:
+	var dish := Color(0.62, 0.68, 0.76)
+	var dome := _blob([-0.84, 0.20, -0.78, -0.10, -0.46, -0.44, 0.0, -0.56, 0.46, -0.44, 0.78, -0.10, 0.84, 0.20, 0.40, 0.26, -0.40, 0.26])
+	var parts := [
+		Art.fill(GOLD, dome, SHINE),
+		Art.fill(dish, _v([-0.86, 0.24, 0.86, 0.24, 0.62, 0.70, -0.62, 0.70]))]
+	for x in [-0.30, 0.0, 0.30]:
+		parts.append(Art.stroke(Color(0.55, 0.28, 0.16), _v([x, -0.30, x * 1.25, -0.08]), 0.08, BARE))
+	var crust := []
+	for i in 9:
+		crust.append(Art.ellipse(Vector2(-0.84 + i * 0.21, 0.20), 0.15, 0.14, 0.0, 20))
+	parts.append_array(_over(GOLD.lightened(0.12), _union(crust)))
+	return parts
+
+
+static func _pretzel() -> Array:
+	var c := _pal("brown")
+	var rope := _curve([
+		0.46, 0.66, 0.20, 0.22, -0.10, -0.14, -0.42, -0.58, -0.76, -0.56, -0.88, -0.12, -0.66, 0.42, 0.0, 0.70,
+		0.66, 0.42, 0.88, -0.12, 0.76, -0.56, 0.42, -0.58, 0.10, -0.14, -0.20, 0.22, -0.46, 0.66], 10)
+	var parts := [Art.stroke(c, rope, 0.24)]
+	# The second arm crosses over the first, and both ends lie on the loop.
+	var last := rope.size() - 1
+	for piece in [rope.slice(0, 13), rope.slice(last - 38, last + 1)]:
+		parts.append(Art.stroke(Style.OUTLINE, piece, 0.32, BARE))
+		parts.append(Art.stroke(c, piece, 0.24, BARE))
+	parts.append(Art.stroke(c, rope.slice(last - 60, last - 30), 0.24, BARE))
+	for run in [rope.slice(42, 58), rope.slice(82, 98)]:
+		var lit := PackedVector2Array()
+		for v in run:
+			lit.append(v + Vector2(-0.03, -0.05))
+		parts.append(Art.stroke(c.lightened(0.22), lit, 0.06, BARE))
+	for s in [[-0.80, -0.40], [-0.84, 0.06], [-0.44, 0.56], [0.0, 0.72], [0.44, 0.56], [0.84, 0.06], [0.80, -0.40], [0.0, 0.0]]:
+		parts.append(_dot(_pal("white"), s[0], s[1], 0.05))
+	return parts
+
+
+static func _croissant() -> Array:
+	var c := Color(0.91, 0.61, 0.25)
+	var lumps := []
+	for l in [[0.0, -0.24, 0.40, 0.44, 0.0], [-0.42, -0.12, 0.34, 0.40, -28.0], [0.42, -0.12, 0.34, 0.40, 28.0],
+			[-0.72, 0.18, 0.24, 0.33, -30.0], [0.72, 0.18, 0.24, 0.33, 30.0], [-0.84, 0.46, 0.13, 0.22, 0.0], [0.84, 0.46, 0.13, 0.22, 0.0]]:
+		lumps.append(Art.ellipse(Vector2(l[0], l[1]), l[2], l[3], l[4], 40))
+	var body := _union(lumps)
+	var parts := [Art.fill(c, body, SHINE)]
+	for s in [-1.0, 1.0]:
+		for l in [[0.20, -0.62, 0.30, -0.24, 0.20, 0.20], [0.60, -0.40, 0.62, -0.02, 0.44, 0.28]]:
+			parts.append_array(_clip_line(c.darkened(0.38), _curve([l[0] * s, l[1], l[2] * s, l[3], l[4] * s, l[5]]), 0.06, body))
+	return parts
+
+
+static func _bun() -> Array:
+	var c := Color(0.90, 0.62, 0.30)
+	var body := _blob([-0.92, 0.36, -0.84, -0.10, -0.48, -0.50, 0.0, -0.62, 0.48, -0.50, 0.84, -0.10, 0.92, 0.36, 0.72, 0.54, 0.0, 0.56, -0.72, 0.54])
+	var parts := [Art.fill(c, body, SHINE)]
+	for s in [[-0.10, -0.40, 10.0], [0.26, -0.34, -25.0], [0.06, -0.14, 30.0], [0.52, -0.10, -40.0], [-0.24, -0.06, -20.0], [0.30, 0.08, 15.0]]:
+		parts.append(Art.fill(CREAM, Art.ellipse(Vector2(s[0], s[1]), 0.075, 0.045, s[2], 16), BARE))
+	return parts
+
+
+# --------------------------------------------------------------- toy shop ---
+
+static func _ball() -> Array:
+	var body := Art.ellipse(Vector2.ZERO, 0.92, 0.92)
+	var parts := [Art.fill(_pal("red"), body)]
+	var band := _curve([-1.1, 0.10, -0.5, 0.34, 0.1, 0.30, 0.6, 0.02, 1.1, -0.50])
+	var low := _curve([1.1, -0.06, 0.66, 0.40, 0.14, 0.66, -0.5, 0.70, -1.1, 0.50])
+	band.append_array(low)
+	parts.append_array(_clip(_pal("white"), band, body))
+	parts.append(Art.fill(Color(1, 1, 1, Style.SHINE_ALPHA), Art.ellipse(Vector2(-0.38, -0.46), 0.22, 0.13, -32.0), BARE))
+	return parts
+
+
+static func _car() -> Array:
+	var body := _union([
+		Art.rrect(Vector2(0.0, 0.16), 1.96, 0.56, 0.24),
+		_blob([-0.62, -0.06, -0.52, -0.44, -0.34, -0.62, 0.0, -0.64, 0.28, -0.60, 0.48, -0.36, 0.62, -0.06, 0.0, 0.10])])
+	var parts := [Art.fill(_pal("orange"), body, {})]
+	parts.append(Art.fill(GLASS, _blob([-0.40, -0.12, -0.34, -0.38, -0.20, -0.46, 0.16, -0.46, 0.32, -0.34, 0.42, -0.12, 0.0, -0.10]), BARE))
+	parts.append(_dot(_pal("yellow"), 0.84, 0.10, 0.09))
+	for x in [-0.52, 0.52]:
+		parts.append_array(_over(TYRE, Art.ellipse(Vector2(x, 0.44), 0.27, 0.27)))
+		parts.append(_dot(Color(0.86, 0.87, 0.90), x, 0.44, 0.12))
+	return parts
+
+
+static func _duck() -> Array:
+	var c := _pal("yellow")
+	var body := _union([
+		_blob([-0.96, -0.16, -0.70, 0.02, -0.30, 0.06, 0.20, -0.02, 0.62, 0.10, 0.70, 0.44, 0.44, 0.78, -0.10, 0.88, -0.62, 0.74, -0.90, 0.34]),
+		Art.ellipse(Vector2(0.28, -0.38), 0.46, 0.46)])
+	return [
+		Art.fill(_pal("orange"), _blob([0.62, -0.46, 0.86, -0.42, 1.0, -0.28, 0.84, -0.16, 0.60, -0.18])),
+		Art.fill(c, body, {}),
+		Art.stroke(c.darkened(0.24), _curve([-0.52, 0.30, -0.36, 0.56, -0.02, 0.60, 0.22, 0.38, 0.16, 0.26]), 0.07, BARE),
+		_dot(DARK, 0.42, -0.48, 0.075),
+		_dot(Color.WHITE, 0.445, -0.505, 0.025),
+		Art.fill(Color(1, 1, 1, Style.SHINE_ALPHA), Art.ellipse(Vector2(0.10, -0.62), 0.13, 0.08, -32.0), BARE),
+	]
+
+
+static func _train() -> Array:
+	var c := _pal("green")
+	var parts := [
+		Art.fill(TYRE, _v([0.40, -0.20, 0.44, -0.56, 0.34, -0.78, 0.82, -0.78, 0.72, -0.56, 0.76, -0.20])),
+		Art.fill(_pal("red"), Art.rrect(Vector2(-0.52, -0.78), 1.0, 0.17, 0.08)),
+		Art.fill(TYRE, _v([0.80, 0.30, 1.0, 0.62, 0.70, 0.62])),
+		Art.fill(c, _union([
+			Art.rrect(Vector2(-0.52, -0.16), 0.80, 1.14, 0.08), Art.rrect(Vector2(0.24, 0.04), 1.36, 0.60, 0.18), Art.rrect(Vector2(-0.02, 0.32), 1.84, 0.24, 0.06)])),
+		Art.fill(Color(1.0, 0.94, 0.72), Art.rrect(Vector2(-0.52, -0.38), 0.44, 0.40, 0.07), BARE),
+		Art.stroke(_pal("yellow"), _v([0.20, -0.20, 0.20, 0.18]), 0.07, BARE),
+	]
+	for w in [[-0.56, 0.52, 0.30], [0.10, 0.60, 0.22], [0.60, 0.60, 0.22]]:
+		parts.append_array(_over(TYRE, Art.ellipse(Vector2(w[0], w[1]), w[2], w[2])))
+		parts.append(_dot(_pal("red"), w[0], w[1], w[2] * 0.42))
+	return parts
+
+
+static func _kite() -> Array:
+	var top := Vector2(0.14, -1.0)
+	var right := Vector2(0.74, -0.42)
+	var low := Vector2(0.14, 0.30)
+	var left := Vector2(-0.46, -0.42)
+	var mid := Vector2(0.14, -0.42)
+	var tail := _curve([0.14, 0.30, 0.10, 0.52, -0.14, 0.54, -0.30, 0.66, -0.46, 0.92, -0.72, 0.88])
+	var parts := [Art.stroke(STEM.lightened(0.1), tail, 0.05)]
+	for b in [[tail[14], -4.0], [tail[29], -42.0]]:
+		for s in [-1.0, 1.0]:
+			parts.append(Art.fill(_pal("red"), _spin(_v([0.0, 0.0, s * 0.17, -0.11, s * 0.17, 0.11]), b[0], b[1])))
+	parts.append_array([
+		Art.fill(_pal("red"), PackedVector2Array([top, right, low, left])),
+		Art.fill(_pal("yellow"), PackedVector2Array([top, right, mid]), BARE),
+		Art.fill(_pal("green"), PackedVector2Array([mid, right, low]), BARE),
+		Art.fill(_pal("blue"), PackedVector2Array([left, mid, low]), BARE),
+		Art.stroke(Style.OUTLINE, [top, low], 0.03, BARE),
+		Art.stroke(Style.OUTLINE, [left, right], 0.03, BARE),
+	])
+	return parts
+
+
+static func _drum() -> Array:
+	var side := PackedVector2Array([Vector2(-0.84, -0.22)])
+	for i in 25:
+		var a := PI - PI * i / 24.0
+		side.append(Vector2(cos(a) * 0.84, 0.60 + sin(a) * 0.32))
+	side.append(Vector2(0.84, -0.22))
+	var zig := PackedVector2Array()
+	for i in 9:
+		var x := -0.80 + i * 0.20
+		zig.append(Vector2(x, (0.10 if i % 2 == 0 else 0.56) + 0.24 * sqrt(1.0 - x * x)))
+	var parts := [Art.fill(_pal("red"), side), Art.stroke(_pal("white"), zig, 0.07, BARE)]
+	parts.append_array(_over(_pal("yellow"), Art.ellipse(Vector2(0.0, -0.20), 0.86, 0.35)))
+	parts.append(Art.fill(CREAM, Art.ellipse(Vector2(0.0, -0.22), 0.74, 0.27), BARE))
+	for s in [-1.0, 1.0]:
+		var stick := _v([s * 0.78, -0.86, -s * 0.24, -0.24])
+		parts.append(Art.stroke(Style.OUTLINE, stick, 0.17, BARE))
+		parts.append(Art.stroke(Style.OUTLINE, stick.slice(1).duplicate() + stick.slice(1), 0.27, BARE))
+		parts.append(Art.stroke(WOOD, stick, 0.09, BARE))
+		parts.append(_dot(WOOD, -s * 0.24, -0.24, 0.095))
+	return parts
+
+
+## A plain wooden square reads as a picture frame; the painted face with a star
+## is what makes it a toy block. The outline stays a true square.
+static func _block() -> Array:
+	var panel := Art.rrect(Vector2.ZERO, 1.22, 1.22, 0.12)
+	var star := PackedVector2Array()
+	for i in 10:
+		star.append(Vector2(0.0, 0.03) + Vector2.from_angle(-PI * 0.5 + PI * i / 5.0) * (0.50 if i % 2 == 0 else 0.25))
+	var parts := [Art.fill(WOOD, Art.rrect(Vector2.ZERO, 1.76, 1.76, 0.18))]
+	parts.append(Art.fill(_pal("blue").lightened(0.12), panel, BARE))
+	panel.append(panel[0])
+	parts.append(Art.stroke(WOOD.darkened(0.42), panel, 0.05, BARE))
+	parts.append_array(_over(_pal("yellow"), star))
+	return parts
+
+
+# --------------------------------------------------------------- pet shop ---
+
+static func _bird() -> Array:
+	var c := _pal("blue")
+	var body := _union([
+		Art.ellipse(Vector2(0.06, -0.06), 0.68, 0.70),
+		_blob([-0.40, 0.02, -0.98, -0.12, -1.0, 0.10, -0.80, 0.26, -0.36, 0.42])])
+	return [
+		Art.stroke(_pal("orange"), _v([-0.12, 0.56, -0.12, 0.90, 0.06, 0.92]), 0.075),
+		Art.stroke(_pal("orange"), _v([0.24, 0.56, 0.24, 0.90, 0.42, 0.92]), 0.075),
+		Art.fill(_pal("orange"), _v([0.66, -0.34, 1.0, -0.16, 0.66, -0.02])),
+		Art.fill(c, body, {}),
+		Art.fill(c.lightened(0.62), Art.ellipse(Vector2(0.24, 0.26), 0.38, 0.34), BARE),
+		Art.fill(c.darkened(0.24), _blob([-0.62, 0.06, -0.24, -0.16, 0.10, -0.02, 0.02, 0.28, -0.30, 0.36]), BARE),
+		_dot(DARK, 0.40, -0.30, 0.08),
+		_dot(Color.WHITE, 0.43, -0.33, 0.028),
+		Art.fill(Color(1, 1, 1, Style.SHINE_ALPHA), Art.ellipse(Vector2(-0.12, -0.54), 0.16, 0.09, -32.0), BARE),
+	]
+
+
+static func _turtle() -> Array:
+	var c := _pal("green")
+	var skin := Color(0.72, 0.84, 0.42)
+	var shell := _blob([-0.80, 0.28, -0.72, -0.18, -0.40, -0.56, -0.08, -0.66, 0.26, -0.54, 0.54, -0.18, 0.60, 0.28, 0.20, 0.36, -0.40, 0.36])
+	var parts := [
+		Art.fill(skin, Art.ellipse(Vector2(0.70, -0.06), 0.30, 0.28)),
+		Art.fill(skin, _v([-0.74, 0.16, -1.0, 0.34, -0.70, 0.36])),
+	]
+	for x in [-0.56, -0.26, 0.14, 0.42]:
+		parts.append(Art.fill(skin, Art.rrect(Vector2(x, 0.42), 0.24, 0.40, 0.11)))
+	parts.append_array(_over(c, shell, SHINE))
+	parts.append_array(_clip(c.darkened(0.30), Art.ellipse(Vector2(-0.10, -0.18), 0.21, 0.19, 0.0, 6), shell))
+	parts.append_array(_clip(c.darkened(0.30), Art.ellipse(Vector2(-0.54, 0.08), 0.16, 0.15, 0.0, 6), shell))
+	parts.append_array(_clip(c.darkened(0.30), Art.ellipse(Vector2(0.34, 0.08), 0.16, 0.15, 0.0, 6), shell))
+	parts.append(_dot(DARK, 0.78, -0.14, 0.055))
+	parts.append(_smile(0.80, -0.04, 0.13))
+	return parts
+
+
+static func _hamster() -> Array:
+	var pink := Color(0.95, 0.62, 0.62)
+	var parts := []
+	for s in [-1.0, 1.0]:
+		parts.append(Art.fill(TAN, Art.ellipse(Vector2(s * 0.50, -0.68), 0.21, 0.21)))
+		parts.append(Art.fill(pink, Art.ellipse(Vector2(s * 0.30, 0.86), 0.20, 0.10)))
+	parts.append(Art.fill(TAN, _sym([0.0, -0.78, 0.44, -0.68, 0.72, -0.30, 0.84, 0.18, 0.74, 0.64, 0.40, 0.86, 0.0, 0.90]), {}))
+	for s in [-1.0, 1.0]:
+		parts.append(_dot(pink, s * 0.50, -0.68, 0.11))
+	parts.append(Art.fill(CREAM, Art.ellipse(Vector2(0.0, 0.46), 0.46, 0.38), BARE))
+	for s in [-1.0, 1.0]:
+		parts.append(Art.fill(CREAM, Art.ellipse(Vector2(s * 0.28, -0.12), 0.34, 0.25), BARE))
+		parts.append(_dot(DARK, s * 0.32, -0.40, 0.085))
+		parts.append(_dot(Color.WHITE, s * 0.32 - 0.025, -0.43, 0.03))
+		parts.append(Art.fill(TAN.darkened(0.14), Art.ellipse(Vector2(s * 0.22, 0.32), 0.12, 0.09, s * 25.0), BARE))
+	parts.append(Art.fill(pink, Art.ellipse(Vector2(0.0, -0.24), 0.08, 0.06), BARE))
+	parts.append(_smile(-0.075, -0.14, 0.08))
+	parts.append(_smile(0.075, -0.14, 0.08))
+	return parts
+
+
+static func _snail() -> Array:
+	var skin := Color(0.95, 0.80, 0.58)
+	var shell := Color(0.80, 0.45, 0.42)
+	var body := _blob([-0.98, 0.72, -0.60, 0.50, 0.10, 0.44, 0.40, 0.16, 0.48, -0.16, 0.72, -0.28, 0.94, -0.10, 0.92, 0.26, 0.72, 0.62, 0.36, 0.78, -0.40, 0.80])
+	var parts := [
+		Art.stroke(skin, _v([0.62, -0.14, 0.54, -0.60]), 0.08),
+		Art.stroke(skin, _v([0.80, -0.14, 0.90, -0.58]), 0.08),
+		Art.fill(skin, Art.ellipse(Vector2(0.54, -0.62), 0.10, 0.10)),
+		Art.fill(skin, Art.ellipse(Vector2(0.90, -0.60), 0.10, 0.10)),
+		Art.fill(skin, body)]
+	parts.append_array(_over(shell, Art.ellipse(Vector2(-0.22, -0.02), 0.62, 0.60)))
+	var spiral := PackedVector2Array()
+	for i in 57:
+		var a := 0.6 + i * 0.22
+		spiral.append(Vector2(-0.22, -0.02) + Vector2.from_angle(a) * (0.03 + 0.0088 * i))
+	parts.append(Art.stroke(shell.darkened(0.42), spiral, 0.06, BARE))
+	parts.append(_dot(DARK, 0.55, -0.63, 0.05))
+	parts.append(_dot(DARK, 0.91, -0.61, 0.05))
+	parts.append(_smile(0.76, 0.02, 0.12))
+	return parts
+
+
+static func _bone() -> Array:
+	var shapes := [Art.rrect(Vector2.ZERO, 1.40, 0.38, 0.10)]
+	for x in [-0.70, 0.70]:
+		for y in [-0.22, 0.22]:
+			shapes.append(Art.ellipse(Vector2(x, y), 0.28, 0.27))
+	return [Art.fill(_pal("white"), _union(shapes))]
+
+
+static func _bowl() -> Array:
+	var c := _pal("red")
+	var body := _v([-0.72, -0.16, 0.72, -0.16, 0.96, 0.44, 0.90, 0.54, -0.90, 0.54, -0.96, 0.44])
+	var parts := [Art.fill(c, body)]
+	parts.append_array(_over(c.lightened(0.30), Art.ellipse(Vector2(0.0, -0.18), 0.76, 0.24)))
+	var kibble := Color(0.60, 0.36, 0.20)
+	parts.append(Art.fill(c.darkened(0.45), Art.ellipse(Vector2(0.0, -0.16), 0.62, 0.15), BARE))
+	for k in [[-0.40, -0.18], [-0.14, -0.22], [0.14, -0.22], [0.40, -0.18], [-0.26, -0.12], [0.02, -0.11], [0.28, -0.12]]:
+		parts.append(Art.fill(kibble, Art.ellipse(Vector2(k[0], k[1]), 0.12, 0.08), BARE))
+	# A paw print says whose bowl it is.
+	parts.append(Art.fill(_pal("white"), Art.ellipse(Vector2(0.0, 0.34), 0.13, 0.10), BARE))
+	for t in [[-0.17, 0.22], [-0.06, 0.15], [0.06, 0.15], [0.17, 0.22]]:
+		parts.append(_dot(_pal("white"), t[0], t[1], 0.045))
+	return parts
+
+
+static func _yarn() -> Array:
+	var c := _pal("purple")
+	var body := Art.ellipse(Vector2(-0.08, -0.10), 0.80, 0.80)
+	var parts := [Art.stroke(c, _curve([0.20, 0.62, 0.50, 0.80, 0.78, 0.66, 0.70, 0.46, 0.60, 0.68, 0.76, 0.90, 0.98, 0.86]), 0.09), Art.fill(c, body)]
+	var strands := []
+	for i in 4:
+		var o := i * 0.24
+		strands.append(_curve([-1.0, -0.36 + o, -0.40, -0.52 + o * 1.1, 0.10, -0.94 + o * 1.4]))
+	for i in 3:
+		var o := i * 0.24
+		strands.append(_curve([0.10 + o * 0.7, -1.0 + o, 0.34 + o * 0.3, -0.30 + o * 0.5, 0.24 + o * 0.1, 0.90]))
+	for i in 2:
+		strands.append(_curve([-0.80, 0.36 + i * 0.22, -0.30, 0.48 + i * 0.16, 0.24, 0.34 + i * 0.22]))
+	for s in strands:
+		parts.append_array(_clip_line(c.darkened(0.34), s, 0.05, body))
+	return parts
+
+
+static func _carrot() -> Array:
+	var c := _pal("orange")
+	var body := _blob([0.20, -0.52, 0.44, -0.44, 0.52, -0.20, 0.30, 0.12, -0.20, 0.56, -0.74, 0.92, -0.94, 0.94, -0.92, 0.74, -0.56, 0.20, -0.12, -0.30])
+	var parts := []
+	for l in [[0.50, -1.0], [0.98, -0.52], [0.92, -0.92]]:
+		parts.append(_leaf(Vector2(0.30, -0.32), Vector2(l[0], l[1]), 0.18))
+	parts.append(Art.fill(c, body))
+	parts.append(_glint(-0.02, -0.20, 0.17, 0.07, -46.0))
+	for l in [[-0.06, -0.34, 0.14, -0.14], [0.40, 0.04, 0.16, -0.10], [-0.52, 0.18, -0.30, 0.34], [0.00, 0.40, -0.18, 0.26], [-0.62, 0.84, -0.72, 0.68]]:
+		parts.append_array(_clip_line(c.darkened(0.30), _v([l[0], l[1], l[2], l[3]]), 0.05, body))
+	return parts
+
+
+static func _bell() -> Array:
+	var c := _pal("yellow")
+	var ring := Art.ellipse(Vector2(0.0, -0.80), 0.15, 0.15, 0.0, 24)
+	ring.append(ring[0])
+	return [
+		Art.stroke(c.darkened(0.14), ring, 0.09),
+		Art.fill(c.darkened(0.30), Art.ellipse(Vector2(0.0, 0.76), 0.20, 0.20)),
+		Art.fill(c, _sym([0.0, -0.66, 0.34, -0.54, 0.50, -0.14, 0.58, 0.28, 0.84, 0.54, 0.78, 0.70, 0.40, 0.72, 0.0, 0.72])),
+		_glint(-0.24, -0.20, 0.10, 0.20, 14.0),
+		Art.stroke(c.darkened(0.26), _curve([-0.60, 0.40, 0.0, 0.48, 0.60, 0.40]), 0.06, BARE),
+	]
