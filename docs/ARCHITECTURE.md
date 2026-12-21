@@ -24,7 +24,7 @@ hardware ─► game/input/        the only code that sees InputEvent or pixels
 | File | Kind | Owns | Does not know |
 | --- | --- | --- | --- |
 | `input/input_provider.gd` | seam | the `Pointer` sample and the `start/poll/stop` contract | the game |
-| `input/touch_provider.gd` | seam | finger/mouse to `Pointer`; first finger wins; clamps to 0..1 | the SceneTree (events are pushed in with `feed_event`) |
+| `input/touch_provider.gd` | seam | finger/mouse to `Pointer`; first finger wins; every press and lift is queued (moves between two frames fold into the newest); clamps to 0..1 | the SceneTree (events are pushed in with `feed_event`) |
 | `input/replay_provider.gd` | seam | JSONL playback, deterministic or clocked | — |
 | `input/recorder.gd` | seam | wraps a provider, writes JSONL to `user://` | — |
 | `scripts/game_config.gd` | rules | every knob, typed, clamped, defaulted; `set_overrides` for tests | the screen |
@@ -77,8 +77,10 @@ These are the debts the next items pay. None is visible to a child yet.
 | D5 | `ShopAudio` applied `voice_speed` as `pitch_scale`, so slower also meant lower | — | fixed 2026-12-11 (M0-3: clips play at pitch 1.0) |
 | D6 | Idle bob and pulses read the wall clock (`Time.get_ticks_msec`), so two screenshots of one state differ | run rules, visual work | fixed 2026-12-12, M0-5 (`ViewClock`) |
 | D7 | Pacing lives in the view as tween lengths and a bare `0.5 s` timer | boundary 7 | M4-2 (animation pass moves them to named constants in one place) |
-| D8 | `export_presets.cfg` is in `game/.gitignore`, and plain data files are not exported unless a preset's include filter names them | design §3.8 | M2-7 checkpoint, M5-2 |
+| D8 | `export_presets.cfg` is in `game/.gitignore`, and plain data files are not exported unless a preset's include filter names them | design §3.8 | M2-7 checkpoint, M5-2b (commits the presets; every preset carries `include_filter="data/*.json,config.cfg"`; `tools/pack_check.sh` already fails when the filter is missing) |
 | D10 | Views draw a fixed 1920x1080 stage at the top-left while touches are normalized against the whole window. On a 16:10 tablet (checked at 1280x800) the bottom tenth of the screen is an empty grey band and touch `y` drifts up to 10% from what is drawn | boundary 10, design §3.8 | fixed 2026-12-15 (M0-9) |
+| D11 | `TouchProvider` kept only its newest sample between two polls, so a press and lift inside one frame reached the game as a lone lift: a quick tap did nothing | boundary 10 (a target that ignores a touch is not a big target) | fixed 2026-12-21 (queue; found while speccing M5) |
+| D12 | `AssetLibrary.resolve` asked whether the source file exists. An exported build packs only the imported form, so every picture and sound was "missing" there and the game drew empty placeholders, with tests and bot green | boundary 5, design §3.8 | fixed 2026-12-21 (`is_there` also asks `ResourceLoader`; `tools/pack_check.sh` in `tools/run_tests.sh`) |
 | D9 | `tools/voice_lines.csv` and `tools/assets.csv` had unquoted commas in their last column, which Python's `csv.DictReader` splits into extra fields; the Mac tools would have stopped on the first row | — | fixed 2026-12-11 (fields quoted) |
 
 ## Part 2 — what v1.0 needs
@@ -218,6 +220,18 @@ Knob layering, lowest to highest: defaults in `GameConfig` → `res://config.cfg
 - **Bot.** `--bot` installs a `BotProvider` in the `InputHub` and plays title → session → closing by reading what a child would have to perceive (the prompt and the layout), with `Engine.time_scale` raised. It prints one line. Checked: a root-level node survives `change_scene_to_file`, and timers honor `time_scale` headless.
 - **Speech.** The cloud has no voices: headless reports no TTS feature; under xvfb the voice list is empty. `ShopAudio` must check for voices once and never call the device when there are none.
 
+### 2.9 Android tablet (M5; specced 2026-12-21)
+
+Four specs: `docs/specs/M5-2a.md` (how the game behaves as a tablet app), `M5-2b.md` (the APK and its workflow), `M5-3.md` (touch), `M5-4.md` (performance). What they add to the picture above:
+
+- **One renderer everywhere:** `gl_compatibility`, the one the cloud screenshots have always used. Sensor landscape. Back does nothing; `quit_on_go_back` is off.
+- **`InputHub` also hears the window.** It turns Android's pause, focus and Back notifications into three signals (`went_away`, `came_back`, `back_pressed`); scenes hear them from the hub only. On `went_away` speech stops (the device voice is a separate Android service and would talk on over the home screen) and a carried thing goes home. The hub also lets the screen sleep after three quiet minutes (`AwakeClock`).
+- **`DeviceSpeech` looks for a voice again** if the engine was not ready (Android starts it in the background), and picks an offline English voice, the same one every launch.
+- **The APK is a Gradle build** so that a small export plugin (`game/addons/shopkeeper_android/`) can add the one manifest line Android 11+ needs before an app may see the speech engine. It asks for no permission; the workflow fails the build if the APK declares any. A debug key kept on `playtest-builds` lets each build update the last, so her stickers survive an update. The package name `io.github.bjharbison.shopkeeper` never changes.
+- **Touch rules live under the seam** (`TouchProvider`): a resting finger gives way to a new one, a travelling finger does not; a lift waits 0.09 s so a blip in contact does not drop what she carries; a hold zone keeps the grown-up corner a grown-up's. `Pointer` does not change. `TouchAudit` holds every target to 15 mm on an 8-inch tablet and clear of the edges, over every fixture. `ScreenFit.stage_in_safe` shrinks the stage only when a camera hole or rounded corner would cover it.
+- **Performance is held by counting,** because the cloud cannot time a tablet: budgets on nodes, canvas items, tweens and texture memory over every fixture and a bot session (`tools/perf.sh`), everything loaded before the shop opens (`Warmup`), ten sessions leaving nothing behind, and one line on the grown-up panel (`PerfMeter`) that tells Brian the real frame rate.
+- **Exported builds are checked without export templates** by `tools/pack_check.sh` (since 2026-12-21, debt D12).
+
 ### 2.8 Order of work
 
 | Step | Item | Touches |
@@ -238,4 +252,4 @@ Knob layering, lowest to highest: defaults in `GameConfig` → `res://config.cfg
 - `Pointer` stays `{t, x, y, down, present}` and normalized; `present=false` still pauses. That is the door for the camera provider after v1.0.
 - Slugs in `docs/DESIGN.md` stay valid forever. New content adds rows; it never renames.
 - No class under "rules" may extend `Node` or touch a texture.
-- The game requests no Android permission. Device speech and local saves need none.
+- The game requests no Android permission. Device speech and local saves need none. (The `<queries>` line of M5-2b is a visibility declaration, not a permission.)

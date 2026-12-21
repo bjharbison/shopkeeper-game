@@ -42,7 +42,8 @@ A provider emits a stream of `Pointer` samples: `t` (seconds), `x`/`y`
 future attract loop). Three providers, swapped by a project setting or a
 `--provider` CLI arg:
 
-- `TouchProvider` — finger/mouse now. First finger wins: once a finger is down it
+- `TouchProvider` — finger/mouse now. Every press and lift reaches the game,
+  even a tap shorter than one frame. First finger wins: once a finger is down it
   owns the pointer; a second touch is ignored until it lifts.
 - `ReplayProvider` — plays a recorded JSONL file deterministically, for tests and
   tuning without a child in the loop.
@@ -100,6 +101,10 @@ Resolution rules (`AssetLibrary`):
   OGG (Kokoro voice, CC0 SFX); the Phase 2 placeholders are WAV. So a real
   `pop.ogg` dropped next to `pop.wav` wins automatically. Sprites/backgrounds are
   `.png`.
+- **Found by file or by import.** A slug counts as present when its file is on
+  disk or when Godot knows it in imported form. An exported build has only the
+  second, so both are asked (`AssetLibrary.is_there`; `tools/pack_check.sh`
+  proves a packed build finds everything the project finds).
 - **Fallback, never a crash.** A missing sprite slug yields an empty
   `PlaceholderTexture2D` (the view still lays out); a missing background yields a
   flat fill; a missing SFX slug is simply silent. Present files are always

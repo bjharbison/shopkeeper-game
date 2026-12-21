@@ -58,6 +58,7 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     dev/sync_manifests.gd # dev tool behind tools/sync_manifests.sh
     dev/sprite_art.gd # SpriteArt: every item picture as a list of drawn parts
     dev/gen_sprites.gd # dev tool behind tools/gen_sprites.sh
+    dev/asset_check.gd # AssetCheck: what the game can find, as one ASSETS line (-- --asset-check)
     dev/dev_args.gd   # DevArgs: the only parser of dev flags (--screenshot, --fixture, --bot ...)
     dev/fixtures.gd   # Fixtures: named game states (title, shop_order, shop_drag, closing ...)
     dev/screenshot.gd # ScreenshotRun: renders one fixture to a PNG and quits
@@ -89,7 +90,8 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
   bot.sh              # the bot plays one whole session headless; prints "BOT ok ..." or "BOT fail ..."
-  run_tests.sh        # the whole suite: unit tests, then a bot session in every shop
+  pack_check.sh       # pack the game as an export does and check the pack finds every picture, sound and data file
+  run_tests.sh        # the whole suite: unit tests, a bot session in every shop, then the pack check
   comfy_batch.py      # drive local ComfyUI to render sprites/backgrounds
   make_voice.py       # render Kokoro voice lines to OGG
   rembg_all.py        # strip backgrounds + trim the rendered sprites
@@ -316,9 +318,20 @@ GODOT_BIN=/path/to/godot bash tools/run_tests.sh
 ```
 
 It imports the project, runs the headless unit suite
-(`game/test/run_tests.gd`), then lets the bot play a whole session in every shop
-(see above). Exit code is `0` only when every assertion passes and every bot line
-is `BOT ok` (**785 assertions** as of M2-4a). The suite began with these
+(`game/test/run_tests.gd`), lets the bot play a whole session in every shop
+(see above), then runs the pack check (below). Exit code is `0` only when every
+assertion passes, every bot line is `BOT ok` and the last line is `PACK ok`
+(**810 assertions** as of 2026-12-21).
+
+**The pack check** (`bash tools/pack_check.sh`) is the guard for exported
+builds. It packs a copy of the game the way an export does (no export templates
+needed), runs that pack with no project folder beside it, and compares the
+game's own count of what it can find (`-- --asset-check`, one `ASSETS ...` line)
+in the project and in the pack. An exported build holds pictures and sounds only
+in their imported form and holds `data/*.json` and `config.cfg` only when the
+export preset's include filter names them; either mistake once gave a build that
+drew nothing but empty placeholders while every test was green. Every export
+preset must carry `include_filter="data/*.json,config.cfg"`. The suite began with these
 (later sections, one per backlog item, follow the same pattern):
 
 - **Phase 1 seam:** deterministic 3-point replay, recorder round-trip, the
