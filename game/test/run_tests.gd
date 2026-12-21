@@ -70,6 +70,7 @@ func _initialize() -> void:
 	_test_replay_three_points()
 	_test_recorder_round_trip()
 	_test_first_finger_wins()
+	_test_touch_keeps_every_edge()
 	_test_coords_in_range()
 
 	print("\n== Shopkeeper Phase 2 tests ==")
@@ -328,6 +329,74 @@ func _test_first_finger_wins() -> void:
 	tp.feed_event(_touch(1, Vector2(900, 900), true))
 	var p1: Variant = tp.poll()
 	_check(p1 != null and p1.down and is_equal_approx(p1.x, 0.9), "after release, the next finger wins")
+
+
+# --- touch_provider: a tap shorter than a frame is still a tap -----------------
+# Found 2026-12-21 (Design run, M5-1): the provider kept only its newest sample,
+# so a press and its lift arriving between two polls reached the game as a lone
+# "up". On a slow frame a child's quick tap did nothing at all.
+func _test_touch_keeps_every_edge() -> void:
+	print("\n[touch_provider: every press and lift reaches the game]")
+	var tp := TouchProviderCls.new(Vector2(1000, 1000))
+	tp.start()
+	tp.feed_event(_touch(0, Vector2(200, 300), true))
+	tp.feed_event(_touch(0, Vector2(200, 300), false))
+	var a: Variant = tp.poll()
+	var b: Variant = tp.poll()
+	_check(a != null and a.down and is_equal_approx(a.x, 0.2), "a tap inside one frame: the press comes first")
+	_check(b != null and not b.down, "then its lift")
+	_check(tp.poll() == null, "then nothing")
+
+	tp.feed_event(_touch(0, Vector2(100, 100), true))
+	tp.feed_event(_drag(0, Vector2(300, 300)))
+	tp.feed_event(_drag(0, Vector2(500, 500)))
+	tp.feed_event(_drag(0, Vector2(700, 700)))
+	tp.feed_event(_touch(0, Vector2(700, 700), false))
+	var got: Array = []
+	var p: Variant = tp.poll()
+	while p != null:
+		got.append(p)
+		p = tp.poll()
+	_check(got.size() == 3, "press, drags and lift inside one frame come out as press, newest drag, lift (got %d)" % got.size())
+	if got.size() == 3:
+		_check(got[0].down and is_equal_approx(got[0].x, 0.1), "the press keeps the place it happened (the grab is tried there)")
+		_check(got[1].down and is_equal_approx(got[1].x, 0.7), "drags between two polls fold into the newest one")
+		_check(not got[2].down and is_equal_approx(got[2].x, 0.7), "the lift is last")
+		_check(got[0].t <= got[1].t and got[1].t <= got[2].t, "times never run backwards")
+
+	# Two quick taps before one poll: four edges, in order.
+	tp.feed_event(_touch(0, Vector2(100, 100), true))
+	tp.feed_event(_touch(0, Vector2(100, 100), false))
+	tp.feed_event(_touch(0, Vector2(900, 100), true))
+	tp.feed_event(_touch(0, Vector2(900, 100), false))
+	var downs := ""
+	p = tp.poll()
+	while p != null:
+		downs += "d" if p.down else "u"
+		p = tp.poll()
+	_check(downs == "dudu", "two quick taps are two taps (got %s)" % downs)
+
+	# stop() and start() forget anything not yet read.
+	tp.feed_event(_touch(0, Vector2(100, 100), true))
+	tp.stop()
+	_check(tp.poll() == null, "stop() drops unread samples")
+	tp.start()
+	_check(tp.poll() == null, "start() begins empty")
+
+	# The point of it: tap-then-tap picks a thing up from a tap that began and
+	# ended between two frames.
+	var zones = ZonesCls.new(6, 0.22, 0.33)
+	var sel = SelectCls.new(zones, "tap_tap")
+	var grabbed: Array = []
+	sel.item_grabbed.connect(func(slot: int) -> void: grabbed.append(slot))
+	var c: Vector2 = zones.slot_center(2)
+	tp.feed_event(_touch(0, c * 1000.0, true))
+	tp.feed_event(_touch(0, c * 1000.0, false))
+	p = tp.poll()
+	while p != null:
+		sel.feed(p)
+		p = tp.poll()
+	_check(grabbed == [2], "a one-frame tap on a thing picks it up (got %s)" % str(grabbed))
 
 
 # --- coordinates stay within 0..1 ----------------------------------------------
