@@ -35,7 +35,9 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 - [ ] M2-4b [O] (second half) A start screen a child can use alone: one big picture button per shop, named aloud on touch; each shop's own wall, awning and shelf boards; no captioned placeholder backgrounds. Spec: `docs/specs/M2-4b.md`. Needs M2-4a, M0-8, M0-9.
 - [ ] M2-5 [O] Ten customers with their own look, voice pitch and small reactions. Spec: `docs/specs/M2-5.md`. Needs M2-2, M2-3, M2-4a.
 - [ ] M2-6 [O] Help inside a turn, per `docs/LEARNING.md` §3: after a quiet spell the customer repeats the order, then the right item wiggles; after wrong tries the hint grows, the other items dim, and on the third only the right one is left. Never a visible timer. Spec: `docs/specs/M2-6.md`. Needs M2-3, M0-4, M0-6.
-- [ ] M2-7 [O-free] Checkpoint build for M2.
+- [x] M2-8 [F] Bug: an exported build drew no pictures and played no sounds. `AssetLibrary` asked whether the PNG or WAV file exists, and a build packs only the imported form, so everything fell back to a placeholder while tests and bot stayed green. Fixed, with `tools/pack_check.sh` (in `tools/run_tests.sh`) as the guard. Found while speccing M5. (2026-12-21, 9356425)
+- [x] M2-9 [F] Bug: a tap shorter than one frame was lost (the touch provider kept only its newest sample between two frames), so a quick tap on the start target or in tap-then-tap did nothing. Fixed: presses and lifts are queued. (2026-12-21, c518fa9)
+- [ ] M2-7 [O-free] Checkpoint build for M2. Every export preset must carry `include_filter="data/*.json,config.cfg"` and `exclude_filter="test/*"` (without the first the build has no shops); `bash tools/pack_check.sh` must print `PACK ok` before exporting, and the smoke test should run the exported Linux build with `-- --asset-check` and compare its `ASSETS` line with the project's.
 
 ## M3 — Learning
 
@@ -65,11 +67,12 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 
 ## M5 — Android tablet
 
-- [ ] M5-1 [F] Spec the Android target: export preset, Mobile renderer, landscape lock, safe areas and system gesture edges (the parent corner must not collide with them), palm and second-finger handling, text-to-speech on Android, no network permission.
-- [ ] M5-2 [O] Android export preset and a GitHub Actions workflow that builds a debug APK and puts it on `playtest-builds`. If pushing a workflow file is refused, write `docs/INSTALL.md` steps for exporting from the Godot editor and mark the workflow part `[BRIAN]`.
-- [ ] M5-3 [O] Tablet touch tuning: target sizes at 8 to 11 inches, edge margins, drag smoothing, accidental-touch tolerance.
-- [ ] M5-4 [O] Performance pass for mid-range Android tablets.
-- [ ] M5-5 [BRIAN] Install the APK on a tablet, play a session with your child, write what happened in `docs/PLAYTEST_NOTES.md`.
+- [x] M5-1 [F] Spec the Android target: export preset, renderer, landscape lock, safe areas and system gesture edges, palm and second-finger handling, text-to-speech on Android, no network permission. Four specs (M5-2 split in two), read by a separate agent with the Godot Android sources: four blockers and seventeen more fixed. The renderer is OpenGL ("Compatibility"), not Vulkan "Mobile": see the run log. (2026-12-21, d02b42a)
+- [ ] M5-2a [O] (M5-2 split on 2026-12-21, first half) The game behaves like a tablet app: one renderer everywhere, either landscape way up, Back does nothing, Home silences the voice and sends a carried thing home, the screen may sleep after three quiet minutes, the device voice is looked for again and is always the same offline English one. All testable in the cloud. Spec: `docs/specs/M5-2a.md`. Needs M4-4, M3-10, M0-8.
+- [ ] M5-2b [O] (second half) Android export preset, a small export plugin so the build may see the speech engine, an app icon, and a GitHub Actions workflow that builds a debug APK, checks it asks for no permission, and puts it on `playtest-builds` when asked. If the Gradle build will not go green, or pushing a workflow file is refused, the spec says what to ship instead (the second leaves a `[BRIAN]` item). Spec: `docs/specs/M5-2b.md`. Needs M5-2a.
+- [ ] M5-3 [O] Tablet touch tuning: a resting thumb or palm gives way to her pointing finger without delivering anything, a carried thing survives a blip in contact, every target at least 15 mm on an 8-inch tablet and clear of the edges (checked over every fixture), the stage inside a camera hole or rounded corners. No drag smoothing, on purpose. Spec: `docs/specs/M5-3.md`. Needs M5-2a, M4-4, M3-10, M0-9.
+- [ ] M5-4 [O] Performance pass for mid-range Android tablets: everything loaded before the shop opens, budgets on what the cloud can count (`tools/perf.sh`), ten sessions leaving nothing behind, and one line on the grown-up panel that tells Brian the real frame rate. Spec: `docs/specs/M5-4.md`. Needs M5-2a, M4-2a, M4-3, M4-4, M3-9, M0-6.
+- [ ] M5-5 [BRIAN] Install the APK on a tablet (`docs/INSTALL.md`, written by M5-2b), play a session with your child, write what happened in `docs/PLAYTEST_NOTES.md`: the tablet's make, size and Android version, the checks in `docs/INSTALL.md`, and the line at the bottom of the grown-up corner.
 
 ## M6 — v1.0
 
