@@ -12,3 +12,6 @@ for theme in fruit_stand bakery toy_shop pet_shop; do
   GODOT_BIN="$GODOT" bash "$ROOT/tools/bot.sh" --theme="$theme" --bot-seed=1
 done
 GODOT_BIN="$GODOT" bash "$ROOT/tools/bot.sh" --theme=corner_shop --bot-seed=2 --mode=tap_tap
+# A packed build must find every picture, sound and data file the project finds
+# (an exported build once drew nothing but placeholders; tools/pack_check.sh).
+GODOT_BIN="$GODOT" bash "$ROOT/tools/pack_check.sh"

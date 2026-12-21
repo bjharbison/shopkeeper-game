@@ -39,15 +39,24 @@ static var _warned_missing: Dictionary = {}
 
 
 ## First existing "<dir><slug><ext>" among `exts`, or "" if none exists.
-## Pure path logic (FileAccess existence only, no resource import), so a dropped-in
-## file is detected immediately and so the resolver is unit-testable on user://
-## without the Godot import step.
+## Path logic only (nothing is loaded), so a dropped-in file is detected
+## immediately and the resolver is unit-testable on user:// without the Godot
+## import step.
 static func resolve(dir: String, slug: String, exts: Array) -> String:
 	for ext in exts:
 		var path: String = dir + slug + ext
-		if FileAccess.file_exists(path):
+		if is_there(path):
 			return path
 	return ""
+
+
+## Is there an asset at `path`? True for a file on disk, and true for a file
+## that exists only in its imported form. The second half is what an exported
+## build needs: the PNG and WAV sources are not packed, only what Godot made of
+## them, so asking for the file alone found nothing and every picture came out
+## as a placeholder (found 2026-12-21, tools/pack_check.sh guards it).
+static func is_there(path: String) -> bool:
+	return FileAccess.file_exists(path) or ResourceLoader.exists(path)
 
 
 static func sprite_path(slug: String) -> String:

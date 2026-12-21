@@ -16,6 +16,8 @@ extends RefCounted
 ##   --bot-max-seconds=S game-time limit, default 600
 ##   --theme=ID          open this shop, whatever the theme knob says (docs/specs/M2-4a.md)
 ##   --mode=drag|tap_tap overrides interaction_mode for this run
+##   --asset-check       print what the game can find as one ASSETS line and quit
+##                       (tools/pack_check.sh compares the project with a packed build)
 ##
 ## Provider flags (--provider, --replay, --record) are parsed where the provider
 ## is made and are ignored here, as is anything unknown.
@@ -46,6 +48,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["fixtures"] = true
 		elif a == "--bot":
 			o["bot"] = true
+		elif a == "--asset-check":
+			o["asset_check"] = true
 		elif a.begins_with("--bot-seed="):
 			o["bot_seed"] = int(a.substr(11))
 		elif a.begins_with("--bot-pace="):

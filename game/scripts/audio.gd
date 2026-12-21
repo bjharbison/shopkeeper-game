@@ -115,6 +115,15 @@ const _CUES := {
 	"till": "till",       # till counter ticks up
 }
 
+## Every sound slug a cue can ask for (the asset check counts them).
+static func cue_slugs() -> Array:
+	var out: Array = []
+	for slug in _CUES.values():
+		if not out.has(slug):
+			out.append(slug)
+	return out
+
+
 const _SFX_VOICES := 6   # small pool so overlapping cues don't cut each other off
 
 ## Device-speech pitch per customer, so each one keeps one voice for the whole

@@ -28,6 +28,7 @@ const AttractCls := preload("res://scripts/attract.gd")
 const CornerHoldCls := preload("res://scripts/corner_hold.gd")
 
 const LinesCls := preload("res://scripts/lines.gd")
+const AssetCheckCls := preload("res://scripts/dev/asset_check.gd")
 const ShopAudioCls := preload("res://scripts/audio.gd")
 
 # M1-1 art bake-off (dev-only fixtures).
@@ -123,6 +124,7 @@ func _initialize() -> void:
 	await _test_fixture_states()
 	await _test_fixture_determinism()
 	await _test_boot_routes()
+	_test_asset_check()
 
 	print("\n== M0-10 start and replay targets ==")
 	await _test_targets_not_hidden_by_background()
@@ -1444,6 +1446,34 @@ func _test_boot_routes() -> void:
 	if is_instance_valid(boot):
 		boot.queue_free()
 	await process_frame
+
+
+# --- the packed-build check (found 2026-12-21) ----------------------------------
+# In an exported build the source PNG and WAV files are not there, only their
+# imported form, so "does the file exist" said no to every picture and sound and
+# the whole game drew empty placeholders. AssetCheck counts what AssetLibrary can
+# find; tools/pack_check.sh compares that count in the project and in a pack.
+func _test_asset_check() -> void:
+	print("\n[asset check: what the game can find, as one line]")
+	_check(DevArgsCls.parse(PackedStringArray(["--asset-check"])).get("asset_check", false) == true, "--asset-check is read")
+	_check(BootCls.route({"asset_check": true}) == "asset_check", "--asset-check: count the assets and quit")
+	var content = Content.from_dir(Content.DIR)
+	var r: Dictionary = AssetCheckCls.report(content)
+	_check(r.get("data") == "files", "the tables come from the data files")
+	_check(r.get("themes") == content.theme_ids().size(), "every theme is counted")
+	var want_sprites: int = content.item_ids().size() + content.customer_ids().size() + 2
+	_check(r.get("sprites_wanted") == want_sprites, "sprites wanted: every thing, every customer, the shopkeeper and the coin (got %s)" % str(r.get("sprites_wanted")))
+	_check(r.get("sprites_found") == want_sprites, "every one of them has a picture today (got %s)" % str(r.get("sprites_found")))
+	_check(r.get("sfx_found") == r.get("sfx_wanted") and r.get("sfx_wanted") == 6, "all six sounds are found")
+	_check(r.get("voice_wanted") == LinesCls.slugs().size(), "a clip is looked for for every line")
+	var line: String = AssetCheckCls.line(r)
+	_check(line.begins_with("ASSETS data=files themes=%d sprites=%d/%d " % [r["themes"], want_sprites, want_sprites]), "the line: %s" % line)
+	_check(AssetCheckCls.line(r) == AssetCheckCls.line(AssetCheckCls.report(content)), "the same project gives the same line twice")
+	# A picture known only in its imported form still counts as there.
+	_check(AssetLibraryCls.is_there("res://assets/sprites/coin.png"), "a file on disk is there")
+	_check(not AssetLibraryCls.is_there("res://assets/sprites/no_such_thing.png"), "a file nobody has is not")
+	var src := FileAccess.get_file_as_string("res://scripts/assets.gd")
+	_check(src.contains("ResourceLoader.exists(path)") and src.contains("func is_there"), "is_there also asks the resource loader, which is all an exported build has")
 
 
 # --- M0-10: the start and replay targets must be visible -----------------------
