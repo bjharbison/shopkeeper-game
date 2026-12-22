@@ -85,3 +85,4 @@ Already built before this backlog (Phases 1-3): input seam, the one-item serving
 - Camera / motion play through a pose provider on the input seam, in the style of Nex Playground.
 - iPad build.
 - Kokoro voice clips and ComfyUI art from Brian's Mac for the new lines and items.
+- Public release, so other families can install it (Brian, 2026-12-21; one family per tablet, no per-child profiles): a private signing key kept out of the repo (a GitHub secret) instead of the public debug key; a way to get it (GitHub Releases and/or Google Play, which needs a privacy policy and its families rules for young children's apps). The app ID `io.github.bjharbison.shopkeeper` stays.
