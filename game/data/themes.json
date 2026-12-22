@@ -17,6 +17,11 @@
 			"cake",
 			"hat"
 		],
+		"icon_items": [
+			"flower",
+			"apple",
+			"hat"
+		],
 		"customers": [
 			1,
 			2,
@@ -30,9 +35,9 @@
 		"name": "fruit stand",
 		"listed": true,
 		"color": "#58B04A",
-		"background": "shop",
+		"background": "shop_fruit_stand",
 		"closing_background": "shop_sunset",
-		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"background_subject": "a bright market fruit stand with a green striped awning, empty wooden shelves and a counter",
 		"items": [
 			"apple",
 			"banana",
@@ -44,6 +49,11 @@
 			"watermelon",
 			"pineapple",
 			"peach"
+		],
+		"icon_items": [
+			"banana",
+			"apple",
+			"strawberry"
 		],
 		"customers": [
 			1,
@@ -58,9 +68,9 @@
 		"name": "bakery",
 		"listed": true,
 		"color": "#EE8FA8",
-		"background": "shop",
+		"background": "shop_bakery",
 		"closing_background": "shop_sunset",
-		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"background_subject": "a cosy bakery with a pink striped awning, empty wooden shelves and a counter",
 		"items": [
 			"bread",
 			"cake",
@@ -72,6 +82,11 @@
 			"pretzel",
 			"croissant",
 			"bun"
+		],
+		"icon_items": [
+			"cupcake",
+			"bread",
+			"cookie"
 		],
 		"customers": [
 			1,
@@ -86,9 +101,9 @@
 		"name": "toy shop",
 		"listed": true,
 		"color": "#4C8FE0",
-		"background": "shop",
+		"background": "shop_toy_shop",
 		"closing_background": "shop_sunset",
-		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"background_subject": "a cheerful toy shop with a blue striped awning, empty wooden shelves and a counter",
 		"items": [
 			"teddy",
 			"balloon",
@@ -100,6 +115,11 @@
 			"kite",
 			"drum",
 			"block"
+		],
+		"icon_items": [
+			"ball",
+			"teddy",
+			"duck"
 		],
 		"customers": [
 			1,
@@ -114,9 +134,9 @@
 		"name": "pet shop",
 		"listed": true,
 		"color": "#F2A93B",
-		"background": "shop",
+		"background": "shop_pet_shop",
 		"closing_background": "shop_sunset",
-		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
+		"background_subject": "a friendly pet shop with an orange striped awning, empty wooden shelves and a counter",
 		"items": [
 			"fish",
 			"bird",
@@ -128,6 +148,11 @@
 			"yarn",
 			"carrot",
 			"bell"
+		],
+		"icon_items": [
+			"bird",
+			"fish",
+			"turtle"
 		],
 		"customers": [
 			1,

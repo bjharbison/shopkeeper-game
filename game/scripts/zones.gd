@@ -71,6 +71,24 @@ func _rebuild_slots() -> void:
 		_slot_centers.append(Vector2(cx, cy))
 
 
+## The distinct y of the slot centres, top to bottom (one per shelf row).
+func row_ys() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for c in _slot_centers:
+		var seen := false
+		for y in out:
+			seen = seen or is_equal_approx(y, c.y)
+		if not seen:
+			out.append(c.y)
+	out.sort()
+	return out
+
+
+## (left x, right x) of the shelf region, 0..1 of the width.
+func shelf_span() -> Vector2:
+	return Vector2(drop_zone_size + _SHELF_GAP_FROM_DROP, _SHELF_RIGHT)
+
+
 ## Center of slot i in 0..1 coordinates.
 func slot_center(i: int) -> Vector2:
 	if i < 0 or i >= _slot_centers.size():

@@ -81,5 +81,11 @@
 	"order_turtle": "Can I have a turtle, please?",
 	"order_watermelon": "Can I have a watermelon, please?",
 	"order_yarn": "Can I have some yarn, please?",
-	"thanks": "Thank you!"
+	"thanks": "Thank you!",
+	"theme_bakery": "The bakery!",
+	"theme_corner_shop": "The corner shop!",
+	"theme_fruit_stand": "The fruit stand!",
+	"theme_pet_shop": "The pet shop!",
+	"theme_toy_shop": "The toy shop!",
+	"title_pick": "Let's open a shop!"
 }

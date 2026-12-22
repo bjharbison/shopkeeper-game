@@ -11,6 +11,9 @@ const LinesCls := preload("res://scripts/lines.gd")
 
 const VOICE := "af_heart"
 const SPEED := "0.95"
+## The start screen's helper voice (M2-4b): not a customer.
+const HELPER_VOICE := "af_bella"
+const HELPER_SPEED := "1.0"
 
 
 ## { "assets": PackedStringArray, "voice": PackedStringArray } — CSV lines to
@@ -24,10 +27,10 @@ static func missing_rows(content, assets_csv: String, voice_csv: String) -> Dict
 		if not have_assets.has(slug):
 			have_assets[slug] = true
 			assets.append('%s,%s,"%s"' % [slug, dir, _q(subject)])
-	var add_line := func(slug: String, text: String) -> void:
+	var add_line := func(slug: String, text: String, who: String = VOICE, speed: String = SPEED) -> void:
 		if not have_voice.has(slug):
 			have_voice[slug] = true
-			voice.append('%s,%s,%s,"%s"' % [slug, VOICE, SPEED, _q(text)])
+			voice.append('%s,%s,%s,"%s"' % [slug, who, speed, _q(text)])
 	for id in content.item_ids():
 		var it: Dictionary = content.item(id)
 		add_asset.call("item_" + id, "sprites", "%s, one object, isolated on a plain flat background" % it.get("subject", ""))
@@ -45,6 +48,8 @@ static func missing_rows(content, assets_csv: String, voice_csv: String) -> Dict
 	for id in content.item_ids():
 		add_line.call("order_" + id, content.order_text(id))
 		add_line.call("oops_" + id, content.oops_text(id))
+	for tid in content.theme_ids():
+		add_line.call("theme_" + tid, content.theme_text(tid), HELPER_VOICE, HELPER_SPEED)
 	return {"assets": assets, "voice": voice}
 
 

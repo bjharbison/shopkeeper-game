@@ -3,6 +3,9 @@
 # game/assets/sprites/item_<id>.png. Spec: docs/specs/M2-4a.md.
 # Usage: GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh [--only=a,b] [--force]
 #        [--out=DIR] [--sheet=/abs/sheet.png]
+#        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --backgrounds [--force]
+#   --backgrounds paints each shop's wall, awning and floor to
+#   game/assets/backgrounds/<slug>.png (docs/specs/M2-4b.md).
 #   Files that exist are kept unless --force is given: never use --force over
 #   painted art that was dropped in; redraw single items with --only.
 # Needs xvfb-run (a real renderer; --headless cannot draw).

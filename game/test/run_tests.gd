@@ -238,6 +238,22 @@ func _initialize() -> void:
 		_test_themes_knobs_and_flags()
 		await _test_themes_fixtures()
 
+	print("\n== M2-4b chooser ==")
+	_test_chooser_button_rects()
+	_test_chooser_shown_themes()
+	await _test_chooser_title_speaks_and_chooses()
+	await _test_chooser_title_off_buttons()
+	await _test_chooser_title_locks()
+	await _test_chooser_title_quiet_repeats()
+	await _test_chooser_title_any()
+	_test_chooser_zones_rows()
+	await _test_chooser_shelf_boards()
+	_test_chooser_data_and_lines()
+	await _test_chooser_backgrounds()
+	_test_chooser_config()
+	await _test_chooser_bot_observe()
+	await _test_chooser_fixtures()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -841,7 +857,7 @@ func _test_lines_csv_parsing() -> void:
 
 func _test_lines_json_in_step_with_csv() -> void:
 	print("\n[lines: data/lines.json matches tools/voice_lines.csv]")
-	_check(LinesCls.load_table() == 83, "lines.json holds 83 lines (got %d)" % LinesCls.load_table())
+	_check(LinesCls.load_table() == 89, "lines.json holds 89 lines (83 + six start-screen lines, M2-4b) (got %d)" % LinesCls.load_table())
 	_check(LinesCls.text("order_apple") == "Can I have an apple, please?", "order_apple text")
 	_check(LinesCls.text("oops_bread") == "Hee hee, that's some bread!", "oops_bread text")
 	_check(LinesCls.has("thanks") and not LinesCls.has("nope"), "has() knows real slugs only")
@@ -850,7 +866,7 @@ func _test_lines_json_in_step_with_csv() -> void:
 		print("  (tools/voice_lines.csv not present; skipping the in-step check)")
 		return
 	var csv: Dictionary = LinesCls.table_from_csv_text(FileAccess.get_file_as_string(_csv_path()))
-	_check(csv.size() == 83, "the real CSV has 83 slugs (got %d)" % csv.size())
+	_check(csv.size() == 89, "the real CSV has 89 slugs (got %d)" % csv.size())
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LinesCls.PATH))
 	_check(parsed is Dictionary and parsed == csv, "lines.json equals the CSV (if not: run tools/gen_lines.sh)")
 
@@ -1259,7 +1275,8 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
 	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
 	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far",
-	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b"]
+	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b",
+	"title_chosen", "title_one", "title_any"]
 
 
 func _test_dev_args() -> void:
@@ -1299,7 +1316,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the eighteen fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the twenty-one fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1872,12 +1889,29 @@ func _drop_scene(node: Node) -> void:
 	SessionState.theme_id = ""   # a title that started the shop picked one
 
 
+## The centre of the first shop button on the start screen (M2-4b), 0..1.
+func _first_button() -> Vector2:
+	var n: int = load(THEME_PICK_PATH).shown_themes(_content_cls().shared().theme_ids(true), "choose", _content_cls().shared().theme_ids()).size()
+	return (load(THEME_PICK_PATH).button_rects(n)[0] as Rect2).get_center()
+
+
+## Since M2-4b a chosen shop opens once its name has been said and 0.6 s have
+## passed; this waits that out (the cloud has no voice, so the line ends at once).
+func _await_shop_opens(scene: Node, limit: float = 2.0) -> void:
+	var waited := 0.0
+	while scene.requested_scene == "" and waited < limit:
+		await create_timer(0.1).timeout
+		waited += 0.1
+
+
 func _test_title_starts_through_hub() -> void:
-	print("\n[title: a fresh press starts the shop, read through the hub]")
-	var title := _hub_scene("res://scenes/title.tscn", _replay_of([_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]))
+	print("\n[title: a fresh press on a shop starts it, read through the hub]")
+	var b := _first_button()
+	var title := _hub_scene("res://scenes/title.tscn", _replay_of([_pt(b.x, b.y, false), _pt(b.x, b.y, true)]))
 	await process_frame
 	await process_frame
-	_check(title.requested_scene == "res://scenes/shop.tscn", "after two frames the title asked for the shop (got '%s')" % title.requested_scene)
+	await _await_shop_opens(title)
+	_check(title.requested_scene == "res://scenes/shop.tscn", "the title asked for the shop (got '%s')" % title.requested_scene)
 	_drop_scene(title)
 
 
@@ -1902,14 +1936,17 @@ func _test_closing_replays_through_hub() -> void:
 func _test_title_ignores_carried_press() -> void:
 	print("\n[title: a finger still down from the last scene does not start the game]")
 	var sp := StepProvider.new()
-	sp.samples = [_pt(0.5, 0.6, true), _pt(0.5, 0.6, true), _pt(0.5, 0.6, true), _pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]
+	SessionState.theme_id = ""
+	var b := _first_button()
+	sp.samples = [_pt(b.x, b.y, true), _pt(b.x, b.y, true), _pt(b.x, b.y, true), _pt(b.x, b.y, false), _pt(b.x, b.y, true)]
 	InputHubCls.install(self, sp)   # the live hub, as if it came from the closing screen
 	var title := _hub_scene("res://scenes/title.tscn", null)
-	var started_after := -1   # how many samples had been handed over when the title started
+	var started_after := -1   # how many samples had been handed over when the shop was chosen
 	for i in 10:
 		await process_frame
-		if title.requested_scene != "" and started_after < 0:
+		if SessionState.theme_id != "" and started_after < 0:
 			started_after = sp._i
+	await _await_shop_opens(title)
 	_check(started_after != 1 and started_after != 2 and started_after != 3, "the carried press, its hold and the lift do not start the game")
 	_check(started_after == sp.samples.size() and title.requested_scene == "res://scenes/shop.tscn",
 		"a new press after the lift starts the game (started after sample %d of %d)" % [started_after, sp.samples.size()])
@@ -1974,8 +2011,9 @@ func _test_recording_spans_scenes() -> void:
 	print("\n[hub: one recording covers the title and the shop]")
 	var path := "user://test_hub_span.jsonl"
 	var sp := StepProvider.new()
-	sp.samples = [_pt(0.5, 0.6, false, 0.0), _pt(0.5, 0.6, true, 0.1),
-		_pt(0.5, 0.6, true, 0.2), _pt(0.5, 0.6, false, 0.3), _pt(0.4, 0.5, false, 0.4)]
+	var b := _first_button()
+	sp.samples = [_pt(b.x, b.y, false, 0.0), _pt(b.x, b.y, true, 0.1),
+		_pt(b.x, b.y, true, 0.2), _pt(b.x, b.y, false, 0.3), _pt(0.4, 0.5, false, 0.4)]
 	InputHubCls.install(self, RecorderCls.new(sp, path))
 	var title = load("res://scenes/title.tscn").instantiate()   # real scene change this time
 	get_root().add_child(title)
@@ -1984,6 +2022,7 @@ func _test_recording_spans_scenes() -> void:
 	title.tree_exiting.connect(func() -> void: asked[0] = title.requested_scene)
 	for i in 4:
 		await process_frame
+	await create_timer(0.9).timeout   # the shop's name is said, then it opens
 	_check(asked[0] == "res://scenes/shop.tscn", "the title started the shop (got '%s')" % asked[0])
 	for i in 4:
 		await process_frame
@@ -3698,10 +3737,12 @@ func _test_themes_title_to_shop() -> void:
 		var title = load("res://scenes/title.tscn").instantiate()
 		title._no_scene_change = true
 		title.set_config_override(GameConfigCls.new().set_overrides({"theme": knob}))
+		# pet_shop: its one button, in the middle; any: the single target, a tap anywhere.
 		title.set_provider_override(_replay_of([_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)]))
 		get_root().add_child(title)
 		await process_frame
 		await process_frame
+		await _await_shop_opens(title)
 		var got := SessionState.theme_id
 		_check(title.requested_scene == "res://scenes/shop.tscn", "theme %s: a tap starts the shop" % knob)
 		_check(got == "pet_shop" if knob == "pet_shop" else (got in LISTED and got != "bakery"), "theme %s after the bakery → %s" % [knob, got])
@@ -3713,8 +3754,8 @@ func _test_themes_knobs_and_flags() -> void:
 	print("\n[themes: knob and flag]")
 	_check(DevArgsCls.parse(PackedStringArray(["--theme=toy_shop"])) == {"theme": "toy_shop"}, "--theme=toy_shop")
 	_check(DevArgsCls.parse(PackedStringArray(["--theme="])).is_empty(), "an empty --theme is ignored")
-	_check(GameConfigCls.new().theme == "any", "the theme knob defaults to any")
-	_check(GameConfigCls.new().load_from("res://config.cfg").theme == "any", "config.cfg says any")
+	_check(GameConfigCls.new().theme == "choose", "the theme knob defaults to choose (M2-4b)")
+	_check(GameConfigCls.new().load_from("res://config.cfg").theme == "choose", "config.cfg says choose")
 	_check(GameConfigCls.new().set_overrides({"theme": " Bakery "}).theme == "bakery", "the knob forgives capitals and spaces")
 
 
@@ -3735,4 +3776,302 @@ func _test_themes_fixtures() -> void:
 		shelves[n] = ",".join(shop.model().shelf)
 		_drop_fixture(shop)
 	_check(shelves["shop_fruit_stand"] != shelves["shop_fruit_stand_b"], "another seed, another shelf")
+	await create_timer(0.25).timeout
+
+
+# ===================== M2-4b: pick a shop; each shop looks like itself =========
+
+func _chooser_title(cfg: Dictionary, points: Array) -> Node:
+	var title = load("res://scenes/title.tscn").instantiate()
+	title._no_scene_change = true
+	title.set_config_override(GameConfigCls.new().set_overrides(cfg))
+	var fake := FakeSpeech.new()
+	fake.is_available = false   # like the cloud: no voice, every line ends at once
+	title.set_speech_override(fake)
+	title.set_provider_override(_replay_of(points))
+	get_root().add_child(title)
+	return title
+
+
+func _log_slugs(title: Node) -> Array:
+	return title.audio().spoken_log().map(func(e): return e["slug"])
+
+
+func _test_chooser_button_rects() -> void:
+	print("\n[chooser: the shop buttons]")
+	var tp = load(THEME_PICK_PATH)
+	var ok := true
+	for n in range(1, 7):
+		var rects: Array = tp.button_rects(n)
+		if rects.size() != n:
+			ok = false
+			print("    %d buttons asked, %d made" % [n, rects.size()])
+		for i in rects.size():
+			var r: Rect2 = rects[i]
+			if r.size.x < 0.22 or r.size.y < 0.22:
+				ok = false
+				print("    n=%d button %d too small: %s" % [n, i, r])
+			if r.position.x < 0.04 or r.end.x > 0.96 or r.position.y < 0.15 or r.end.y > 0.96:
+				ok = false
+				print("    n=%d button %d too near an edge: %s" % [n, i, r])
+			if r.has_point(Vector2(0.95, 0.04)):
+				ok = false
+			for j in range(i + 1, rects.size()):
+				if r.intersects(rects[j]):
+					ok = false
+					print("    n=%d buttons %d and %d overlap" % [n, i, j])
+			if tp.button_at(rects, r.get_center()) != i:
+				ok = false
+		if tp.button_at(rects, Vector2(0.5, 0.02)) != -1:
+			ok = false
+	_check(ok, "1..6 buttons: big, apart, clear of the edges and the grown-up corner; each centre finds its button")
+	_check(tp.button_rects(0).size() == 1 and tp.button_rects(9).size() == 6, "0 is clamped to 1 and 9 to 6")
+
+
+func _test_chooser_shown_themes() -> void:
+	print("\n[chooser: which shops get a button]")
+	var tp = load(THEME_PICK_PATH)
+	var listed := PackedStringArray(LISTED)
+	var known := PackedStringArray(["corner_shop"] + LISTED)
+	_check(Array(tp.shown_themes(listed, "choose", known)) == LISTED, "choose → the four listed shops, in order")
+	_check(Array(tp.shown_themes(listed, "bakery", known)) == ["bakery"], "bakery → the bakery alone")
+	_check(Array(tp.shown_themes(listed, "corner_shop", known)) == ["corner_shop"], "an unlisted shop can be asked for")
+	_check(tp.shown_themes(listed, "any", known).is_empty(), "any → no buttons (the single start target)")
+	_check(Array(tp.shown_themes(listed, "nonsense", known)) == LISTED, "nonsense → the four")
+
+
+func _test_chooser_title_speaks_and_chooses() -> void:
+	print("\n[chooser: she touches a shop, it is named and it opens]")
+	SessionState.theme_id = ""
+	var rects: Array = load(THEME_PICK_PATH).button_rects(4)
+	var c: Vector2 = (rects[2] as Rect2).get_center()
+	var title := _chooser_title({}, [_pt(0.5, 0.02, false)])
+	await process_frame
+	_check(_log_slugs(title) == ["title_pick"], "arriving, the start screen says title_pick (log %s)" % str(_log_slugs(title)))
+	var shown: PackedStringArray = title.shown_themes()
+	_check(Array(shown) == LISTED, "four shops are shown")
+	title.set_provider_override(null)
+	InputHubCls.install(self, _replay_of([_pt(c.x, c.y, false), _pt(c.x, c.y, true)]))
+	title._hub = InputHubCls.ensure(self)
+	await process_frame
+	await process_frame
+	await process_frame
+	_check(SessionState.theme_id == shown[2], "the third button chose %s (got '%s')" % [shown[2], SessionState.theme_id])
+	var log := _log_slugs(title)
+	_check(not log.is_empty() and log[-1] == "theme_" + shown[2], "and named it (log %s)" % str(log))
+	_check(title.requested_scene == "", "the shop does not open before 0.6 s")
+	await _await_shop_opens(title)
+	_check(title.requested_scene == "res://scenes/shop.tscn", "after the line ends and 0.6 s, the shop opens")
+	_drop_scene(title)
+
+
+func _test_chooser_title_off_buttons() -> void:
+	print("\n[chooser: a touch between the shops, or in the grown-up corner, chooses nothing]")
+	SessionState.theme_id = ""
+	var title := _chooser_title({}, [_pt(0.5, 0.02, false), _pt(0.5, 0.02, true), _pt(0.5, 0.02, false)])
+	for i in 4:
+		await process_frame
+	_check(SessionState.theme_id == "" and title.requested_scene == "", "a tap at the top: nothing chosen")
+	_check(_log_slugs(title) == ["title_pick"], "and nothing said (log %s)" % str(_log_slugs(title)))
+	_drop_scene(title)
+	var t2 := _chooser_title({}, [_pt(0.95, 0.04, false), _pt(0.95, 0.04, true), _pt(0.95, 0.04, true), _pt(0.95, 0.04, true)])
+	for i in 5:
+		await process_frame
+	_check(SessionState.theme_id == "" and t2.requested_scene == "", "a press held in the grown-up corner chooses nothing")
+	_drop_scene(t2)
+
+
+func _test_chooser_title_locks() -> void:
+	print("\n[chooser: two quick taps on two shops choose only the first]")
+	SessionState.theme_id = ""
+	var rects: Array = load(THEME_PICK_PATH).button_rects(4)
+	var a: Vector2 = (rects[0] as Rect2).get_center()
+	var b: Vector2 = (rects[3] as Rect2).get_center()
+	var title := _chooser_title({}, [_pt(a.x, a.y, false), _pt(a.x, a.y, true), _pt(a.x, a.y, false), _pt(b.x, b.y, true), _pt(b.x, b.y, false)])
+	for i in 6:
+		await process_frame
+	var shown: PackedStringArray = title.shown_themes()
+	_check(SessionState.theme_id == shown[0], "the first shop stays chosen (got '%s')" % SessionState.theme_id)
+	_check(not _log_slugs(title).has("theme_" + shown[3]), "the second is never named")
+	_drop_scene(title)
+
+
+func _test_chooser_title_quiet_repeats() -> void:
+	print("\n[chooser: after a quiet spell the invitation is said again, never stacked]")
+	SessionState.theme_id = ""
+	var title := _chooser_title({"idle_repeat_seconds": 5}, [_pt(0.5, 0.02, false)])
+	await process_frame
+	await process_frame   # the first line ends (no voice)
+	title.set_process(false)
+	var count := func() -> int: return _log_slugs(title).count("title_pick")
+	for i in 52:
+		title._process(0.1)
+	_check(count.call() == 2, "5 quiet seconds: title_pick said twice (%d)" % count.call())
+	# The voice is still saying it (nothing has ended it): another quiet spell does not stack it.
+	var fake := FakeSpeech.new()
+	title.audio().set_speech_backend(fake)
+	title.audio().stop_speech()
+	title._process(5.1)   # one more spell: said, and still being said
+	var after_one: int = count.call()
+	title._process(5.1)
+	_check(title.audio().is_speaking() and count.call() == after_one, "while it is still being said, a second spell adds nothing (%d → %d)" % [after_one, count.call()])
+	title.set_process(true)
+	_drop_scene(title)
+
+
+func _test_chooser_title_any() -> void:
+	print("\n[chooser: theme any keeps the single start target]")
+	SessionState.theme_id = ""
+	var title := _chooser_title({"theme": "any"}, [_pt(0.5, 0.6, false), _pt(0.5, 0.6, true)])
+	await process_frame
+	await process_frame
+	_check(title.buttons().is_empty() and title.shown_themes().is_empty(), "no shop buttons")
+	_check(title.requested_scene == "res://scenes/shop.tscn" and SessionState.theme_id in LISTED, "a tap starts a listed shop (%s)" % SessionState.theme_id)
+	_drop_scene(title)
+
+
+func _test_chooser_zones_rows() -> void:
+	print("\n[zones: shelf rows and span]")
+	var ok := true
+	for case in [[6, 2], [3, 1], [8, 2]]:
+		var z = ZonesCls.new(case[0], 0.22, 0.33)
+		var ys: PackedFloat32Array = z.row_ys()
+		ok = ok and ys.size() == case[1]
+		for i in range(1, ys.size()):
+			ok = ok and ys[i] > ys[i - 1]
+	_check(ok, "6 items → 2 rows, 3 → 1, 8 → 2, top to bottom")
+	var z2 = ZonesCls.new(6, 0.22, 0.33)
+	_check(z2.shelf_span().x > z2.drop_zone_size and z2.shelf_span().y <= 1.0, "the shelf starts right of the customer strip")
+
+
+func _test_chooser_shelf_boards() -> void:
+	print("\n[shelf boards: under every row, clear of the customer]")
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_provider_override(ReplayProviderCls.new())
+	shop.set_model_seed(SEED)
+	get_root().add_child(shop)
+	await process_frame
+	var boards = shop.shelf_boards()
+	var rects: Array = boards.board_rects() if boards != null else []
+	_check(rects.size() == 3, "6 items: two shelves and the counter (%d)" % rects.size())
+	var z = shop._zones
+	var strip: float = z.drop_zone_size * 1920.0
+	var left_ok := true
+	for r in rects:
+		left_ok = left_ok and (r as Rect2).position.x > strip
+	_check(left_ok, "every board and the counter start right of the customer strip")
+	var under := true
+	for i in z.slot_count:
+		var c: Vector2 = z.slot_center(i) * Vector2(1920, 1080)
+		var found := false
+		for k in rects.size() - 1:
+			var r: Rect2 = rects[k]
+			var below := r.position.y - c.y
+			found = found or (below >= 80.0 and below <= 120.0 and c.x >= r.position.x and c.x <= r.end.x)
+		under = under and found
+	_check(under, "every slot centre has a board 80 to 120 px below it")
+	_drop_scene(shop)
+
+
+func _test_chooser_data_and_lines() -> void:
+	print("\n[chooser: data and spoken lines]")
+	var c = _content_cls().shared()
+	var ok := true
+	for id in c.theme_ids():
+		var icons: PackedStringArray = c.theme_icons(id)
+		ok = ok and icons.size() == 3
+		for it in icons:
+			ok = ok and c.theme_items(id).has(it)
+	_check(ok and c.problems().is_empty(), "every shop has three icons from its own things")
+	var lines_ok := true
+	for id in c.theme_ids():
+		lines_ok = lines_ok and LinesCls.text("theme_" + id) == c.theme_text(id)
+	_check(lines_ok, "theme_<id> says the shop's name for all five")
+	_check(c.theme_text("bakery") == "The bakery!", "\"The bakery!\"")
+	_check(LinesCls.text("title_pick") == "Let's open a shop!", "title_pick exists")
+	var t := _sound_tables()
+	t["themes"][0]["icon_items"] = ["apple", "bread"]
+	_check(_content_cls().from_tables(t["items"], t["customers"], t["themes"]).problems().size() == 1, "two icons is a problem")
+	t = _sound_tables()
+	t["themes"][0]["icon_items"] = ["apple", "bread", "rocket"]
+	_check(_content_cls().from_tables(t["items"], t["customers"], t["themes"]).problems().size() == 1, "an icon the shop does not sell is a problem")
+
+
+func _test_chooser_backgrounds() -> void:
+	print("\n[chooser: each shop's background, with a fallback]")
+	_check(AssetLibraryCls.has_background("shop_bakery") and not AssetLibraryCls.has_background("nope"), "has_background finds shop_bakery, not nope")
+	_check(AssetLibraryCls.has_sprite("item_apple") and not AssetLibraryCls.has_sprite("theme_nope"), "has_sprite")
+	var c = _content_cls().shared()
+	var ok := true
+	for id in c.theme_ids():
+		ok = ok and AssetLibraryCls.has_background(str(c.theme(id)["background"]))
+	_check(ok, "every shop's background file is there")
+	var t := _sound_tables()
+	t["themes"][0]["background"] = "nope"
+	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_provider_override(ReplayProviderCls.new())
+	var saved = _content_cls()._shared
+	_content_cls()._shared = _content_cls().from_tables(t["items"], t["customers"], t["themes"])
+	get_root().add_child(shop)
+	await process_frame
+	_check(shop.is_node_ready() and shop._background_slug() == "shop", "a shop whose background is missing still builds, on the corner shop's wall")
+	_drop_scene(shop)
+	_content_cls()._shared = saved
+	var bshop = load("res://scenes/shop.tscn").instantiate()
+	bshop.set_provider_override(ReplayProviderCls.new())
+	bshop.set_theme_override("bakery")
+	get_root().add_child(bshop)
+	await process_frame
+	_check(bshop._background_slug() == "shop_bakery", "the bakery opens on its own wall")
+	_drop_scene(bshop)
+	var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/backgrounds/shop.png"))
+	_check(img != null and img.get_size() == Vector2i(1920, 1080), "shop.png is 1920x1080")
+
+
+func _test_chooser_config() -> void:
+	print("\n[chooser: knobs]")
+	_check(GameConfigCls.new().theme == "choose" and is_equal_approx(GameConfigCls.new().idle_repeat_seconds, 8.0), "theme choose, idle_repeat_seconds 8")
+	_check(is_equal_approx(GameConfigCls.new().load_from("res://config.cfg").idle_repeat_seconds, 8.0), "config.cfg says 8")
+	_check(is_equal_approx(GameConfigCls.new().set_overrides({"idle_repeat_seconds": 1}).idle_repeat_seconds, 3.0)
+		and is_equal_approx(GameConfigCls.new().set_overrides({"idle_repeat_seconds": 99}).idle_repeat_seconds, 60.0), "clamped to 3..60")
+
+
+func _test_chooser_bot_observe() -> void:
+	print("\n[chooser: what the bot sees]")
+	var title := _chooser_title({}, [_pt(0.5, 0.02, false)])
+	await process_frame
+	var o: Dictionary = title.bot_observe()
+	var r0: Rect2 = load(THEME_PICK_PATH).button_rects(4)[0]
+	_check(r0.has_point(o.get("start_at", Vector2(-1, -1))) and o.get("themes", []).size() == 4, "start_at is inside button 0; four themes")
+	_drop_scene(title)
+	var t2 := _chooser_title({"theme": "pet_shop"}, [_pt(0.5, 0.02, false)])
+	await process_frame
+	var o2: Dictionary = t2.bot_observe()
+	var th: Array = o2.get("themes", [])
+	_check(th.size() == 1 and th[0]["id"] == "pet_shop", "with theme pet_shop the only entry is pet_shop")
+	_drop_scene(t2)
+
+
+func _test_chooser_fixtures() -> void:
+	print("\n[chooser: fixtures]")
+	ViewClockCls.freeze(0.0)
+	var t := _add_fixture("title")
+	await process_frame
+	_check(t.buttons().size() == 4, "title: four cards")
+	_drop_fixture(t)
+	var ch := _add_fixture("title_chosen")
+	await process_frame
+	var bs: Array = ch.buttons()
+	_check(bs.size() == 4 and bs[2].scale.is_equal_approx(Vector2.ONE * 1.15) and is_equal_approx(bs[0].modulate.a, 0.4), "title_chosen: the third card is big, the others faded")
+	_check(SessionState.theme_id == "" and ch.requested_scene == "", "title_chosen chooses nothing for real")
+	_drop_fixture(ch)
+	var one := _add_fixture("title_one")
+	await process_frame
+	_check(Array(one.shown_themes()) == ["bakery"], "title_one: the bakery alone")
+	_drop_fixture(one)
+	var any := _add_fixture("title_any")
+	await process_frame
+	_check(any.buttons().is_empty(), "title_any: the single start target")
+	_drop_fixture(any)
+	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout

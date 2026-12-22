@@ -67,6 +67,7 @@ static func builtin() -> Content:
 		"background": "shop", "closing_background": "shop_sunset",
 		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
 		"items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
+		"icon_items": ["flower", "apple", "hat"],
 		"customers": [1, 2, 3, 4, 5],
 	}]
 	var c := from_tables(items, customers, themes)
@@ -207,6 +208,17 @@ func problems() -> PackedStringArray:
 			listed[s] = true
 		if th["items"].size() < 2:
 			out.append("theme %s has fewer than 2 items" % tid)
+		# The start-screen icons (M2-4b); not checked on a shop already faulted
+		# for too few things, so each fault is named once.
+		var icons = th.get("icon_items", [])
+		if th["items"].size() < 2:
+			pass
+		elif not icons is Array or icons.size() != 3:
+			out.append("theme %s needs exactly three icon_items" % tid)
+		else:
+			for icon in icons:
+				if not th["items"].has(str(icon)):
+					out.append("theme %s has icon %s, which it does not sell" % [tid, str(icon)])
 		if th["customers"].is_empty():
 			out.append("theme %s has no customer" % tid)
 		for cid in th["customers"]:
@@ -287,6 +299,16 @@ func phrase(item_id: String) -> String:
 	return "%s %s" % [it.get("article", ""), it.get("name", "")]
 
 
+## What the start screen says when she touches a shop: "The bakery!"
+func theme_text(id: String) -> String:
+	return "The %s!" % str(_theme_by_id.get(id, {}).get("name", "shop"))
+
+
+## The three things drawn on a shop's start-screen button.
+func theme_icons(id: String) -> PackedStringArray:
+	return PackedStringArray(_theme_by_id.get(id, {}).get("icon_items", []))
+
+
 func order_text(item_id: String) -> String:
 	return "Can I have %s, please?" % phrase(item_id)
 
@@ -332,6 +354,8 @@ static func _norm_theme(row: Dictionary) -> Dictionary:
 	var out := row.duplicate(true)
 	if out.has("items"):
 		out["items"] = Array(out["items"]).map(func(v): return str(v)) if out["items"] is Array else []
+	if out.has("icon_items"):
+		out["icon_items"] = Array(out["icon_items"]).map(func(v): return str(v)) if out["icon_items"] is Array else []
 	if out.has("customers"):
 		out["customers"] = Array(out["customers"]).map(func(v): return _whole(v)) if out["customers"] is Array else []
 	if out.has("listed"):

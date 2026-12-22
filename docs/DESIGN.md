@@ -12,8 +12,13 @@ five-minute session. v1 is built and played on a touchscreen laptop; it ships as
 an Android app later.
 
 There are four shops (fruit stand, bakery, toy shop, pet shop) with ten things
-each, and a different one opens each session (`game/data/themes.json`, knob
-`theme`). The first corner shop is kept, unlisted, as the fallback.
+each (`game/data/themes.json`). The start screen shows one big picture button
+per shop, three of its things on a card in its colour; she touches one, a voice
+names it ("The bakery!") and that shop opens. There is no wrong choice. Each
+shop has its own wall, striped awning and shelf boards. Knob `theme`: `choose`
+(the buttons), one shop's id (only its button), or `any` (one start button and a
+different shop each session). The first corner shop is kept, unlisted, as the
+fallback.
 
 ## Rules for a 4-year-old
 
@@ -88,8 +93,12 @@ these names.
 | `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (today 1..5); the file is the customer's `slug` |
 | `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave) |
 | `sprites/` | `coin.png` | the till coin |
-| `backgrounds/` | `shop.png` | shop interior (title + play) |
+| `backgrounds/` | `shop.png` | shop interior (title, and the corner shop) |
+| `backgrounds/` | `shop_<theme id>.png` | that shop's interior; missing → `shop.png` → flat fill. Wall, awning and floor only: the shelf boards and counter are drawn by the game, because they move with the knobs |
 | `backgrounds/` | `shop_sunset.png` | sunset interior (closing screen) |
+| `sprites/` | `theme_<theme id>.png` | optional picture for that shop's button on the start screen; missing → three of its things drawn on a card |
+| `voice/` | `theme_<theme id>.ogg` | the shop's name, said when she touches its button ("The bakery!") |
+| `voice/` | `title_pick.ogg` | the start screen's invitation ("Let's open a shop!") |
 | `voice/` | `order_<id>.ogg` | the customer asking for `item_<id>` |
 | `voice/` | `oops_<id>.ogg` | the customer naming `item_<id>` when it was handed over by mistake ("Hee hee, that's a teddy!") |
 | `voice/` | `thanks.ogg` | the thank-you after a correct delivery |

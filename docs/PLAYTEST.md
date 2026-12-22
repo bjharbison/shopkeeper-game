@@ -37,7 +37,8 @@ it.
 | Frustrated, too hard | `items_on_shelf` **down** (→ 3), `hit_box_size` **up** | fewer, bigger targets |
 | Loses interest before the end | `rounds_per_session` | **down** (→ 5 or 6) |
 | "Again! Again!" | `rounds_per_session` | **up** |
-| Wants the same shop again | `theme` | set to that shop, e.g. `"pet_shop"` |
+| Wants the same shop again | `theme` | set to that shop, e.g. `"pet_shop"` (only its button shows) |
+| Stuck on the start screen, can't choose | `theme` | `"any"` (one button, a shop picked for her) |
 | Memorizes positions, goes robotic | `shuffle_every` | **down** (shuffle more often; 1 = every round) |
 
 ## Knob reference
@@ -81,9 +82,15 @@ lasts before the training wheels come off. Raise it if she needs the hint longer
 item every N rounds, so positions don't become rote. `1` = every round; `0` =
 never shuffle.
 
-**`theme`** — default `"any"`: a different shop each session, never the same one
-twice running. Or always the same shop: `"fruit_stand"`, `"bakery"`,
-`"toy_shop"`, `"pet_shop"`, `"corner_shop"`. Use it when she asks for one again.
+**`theme`** — default `"choose"`: the start screen shows a picture button per
+shop and she picks one herself. A shop's id (`"fruit_stand"`, `"bakery"`,
+`"toy_shop"`, `"pet_shop"`, `"corner_shop"`) shows only that shop's button. `"any"`
+shows one green start button and opens a different shop each session, never the
+same one twice running.
+
+**`idle_repeat_seconds`** — default `8`, range `3`–`60`. On the start screen, how
+long it waits without a touch before saying "Let's open a shop!" again (the
+buttons hop as it does). Raise it if the repeats annoy her.
 
 **`voice_speed`** — default `0.9`, range `0.5`–`2.0`. How fast the device's
 built-in speech talks. Customers now speak every line: the order ("Can I have an

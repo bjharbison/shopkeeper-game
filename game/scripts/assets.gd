@@ -13,7 +13,8 @@ extends RefCounted
 ## The naming contract (authoritative copy in docs/DESIGN.md "Asset naming
 ## contract"):
 ##   sprites/      item_<id>.png   customer_<n>.png   shopkeeper.png   coin.png
-##   backgrounds/  shop.png        shop_sunset.png
+##   sprites/      theme_<id>.png (optional start-screen button picture)
+##   backgrounds/  shop.png        shop_sunset.png   shop_<theme id>.png
 ##   voice/        order_<id>.ogg  thanks.ogg  (optionally *_c<n> per customer)
 ##   sfx/          pop / boing / cheer / giggle / coin / till  (.ogg)
 ##
@@ -61,6 +62,16 @@ static func is_there(path: String) -> bool:
 
 static func sprite_path(slug: String) -> String:
 	return resolve(SPRITES_DIR, slug, SPRITE_EXTS)
+
+
+## Is there a sprite / background file for this slug (M2-4b)? A view asks before
+## it chooses between a picture and its fallback.
+static func has_sprite(slug: String) -> bool:
+	return sprite_path(slug) != ""
+
+
+static func has_background(slug: String) -> bool:
+	return resolve(BACKGROUNDS_DIR, slug, BACKGROUND_EXTS) != ""
 
 
 ## A sprite by slug. Returns the committed/real texture when present, otherwise a

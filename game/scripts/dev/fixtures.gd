@@ -15,7 +15,10 @@ const SEED := 20261025
 
 ## In "held", slot -1 means "the item the customer asked for".
 const TABLE := {
-	"title": {"scene": TITLE},
+	"title": {"scene": TITLE, "state": {"still": true}},
+	"title_chosen": {"scene": TITLE, "state": {"chosen": 2}},
+	"title_one": {"scene": TITLE, "config": {"theme": "bakery"}, "state": {"still": true}},
+	"title_any": {"scene": TITLE, "config": {"theme": "any"}, "state": {"still": true}},
 	"shop_order": {"scene": SHOP, "seed": SEED},
 	"shop_hint_strong": {"scene": SHOP, "seed": SEED, "state": {"wrong_attempts": 1}},
 	"shop_drag": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.45, 0.5], "tilt_deg": 7}}},

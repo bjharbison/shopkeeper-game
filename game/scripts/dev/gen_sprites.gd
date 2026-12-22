@@ -9,6 +9,10 @@ extends SceneTree
 ##                  listed, so art Brian has dropped in is safe)
 ##   --out=DIR      default res://assets/sprites
 ##   --sheet=PATH   also save one contact sheet of every item asked for
+##   --backgrounds  paint the shop backgrounds instead (docs/specs/M2-4b.md):
+##                  each theme's `background` in its colour and its
+##                  `closing_background` at sunset, to res://assets/backgrounds
+##                  unless --out is given
 ##
 ## Prints SPRITES wrote=N skipped=M, or SPRITES fail ... and exit 1.
 
@@ -17,6 +21,15 @@ const SpriteArtCls := preload("res://scripts/dev/sprite_art.gd")
 const DRAW_PX := 512
 const SHEET_TAN := Color(0.76, 0.66, 0.53)
 const SHEET_COLUMNS := 10
+
+
+class BackgroundPainter extends Node2D:
+	var color := Color.WHITE
+	var sunset := false
+	var lift := 0.0
+
+	func _draw() -> void:
+		SpriteArtCls.paint_background(self, color, sunset, lift)
 
 
 class Painter extends Node2D:
@@ -28,7 +41,7 @@ class Painter extends Node2D:
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "res://assets/sprites", "sheet": ""}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -38,6 +51,10 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["out"] = a.substr(6)
 		elif a.begins_with("--sheet="):
 			o["sheet"] = a.substr(8)
+		elif a == "--backgrounds":
+			o["backgrounds"] = true
+	if o["out"] == "":
+		o["out"] = "res://assets/backgrounds" if o["backgrounds"] else "res://assets/sprites"
 	return o
 
 
@@ -47,6 +64,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var o := parse(OS.get_cmdline_user_args())
+	if o["backgrounds"]:
+		await _run_backgrounds(o)
+		return
 	var ids: PackedStringArray = SpriteArtCls.item_ids()
 	if not o["only"].is_empty():
 		for id in o["only"]:
@@ -74,6 +94,57 @@ func _run() -> void:
 	if o["sheet"] != "":
 		if _sheet(pictures).save_png(o["sheet"]) != OK:
 			return _fail("could not save %s" % o["sheet"])
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
+
+
+## Every background the themes name: { slug: [colour, sunset, wall lift] }, first theme
+## wins a shared slug, so "shop" and "shop_sunset" take the corner shop's colour.
+static func background_jobs(content) -> Dictionary:
+	var jobs := {}
+	for tid in content.theme_ids():
+		var th: Dictionary = content.theme(tid)
+		var col := Color.from_string(str(th.get("color", "#C98B4A")), Color("#C98B4A"))
+		var bg := str(th.get("background", ""))
+		var closing := str(th.get("closing_background", ""))
+		if bg != "" and not jobs.has(bg):
+			jobs[bg] = [col, false, float(SpriteArtCls.WALL_LIFT.get(tid, 0.0))]
+		if closing != "" and not jobs.has(closing):
+			jobs[closing] = [col, true, 0.0]
+	return jobs
+
+
+func _run_backgrounds(o: Dictionary) -> void:
+	var jobs := background_jobs(Content.from_dir(Content.DIR))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var wrote := 0
+	var skipped := PackedStringArray()
+	for slug in jobs:
+		var path := str(o["out"]).path_join("%s.png" % slug)
+		if FileAccess.file_exists(path) and not o["force"]:
+			skipped.append(slug)
+			continue
+		var vp := SubViewport.new()
+		vp.size = Style.BACKGROUND_PX
+		vp.transparent_bg = false
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var painter := BackgroundPainter.new()
+		painter.color = jobs[slug][0]
+		painter.sunset = jobs[slug][1]
+		painter.lift = jobs[slug][2]
+		vp.add_child(painter)
+		root.add_child(vp)
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var img := vp.get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		vp.queue_free()
+		if img.save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
 	if not skipped.is_empty():
 		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
 	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])

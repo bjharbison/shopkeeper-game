@@ -50,7 +50,8 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     audio.gd          # SFX by cue; speech by line slug: clip, else device speech, queued
     lines.gd          # Lines: the words of every spoken line (reads data/lines.json)
     palette.gd        # Palette: the ten learning colours, by the names the game says
-    theme_pick.gd     # ThemePick: which shop opens this session (pure)
+    theme_pick.gd     # ThemePick: which shop opens; where the start screen's buttons go (pure)
+    shelf_boards.gd   # ShelfBoards: each shop's boards and counter, drawn where the rows are (view)
     content.gd        # Content: items, customers and themes from data/*.json (falls back to built-in tables)
     boot.gd           # the main scene: opens the title, or a dev mode when a dev flag is given
     view_clock.gd     # ViewClock: the one clock looks animate from (frozen for screenshots)
@@ -68,7 +69,7 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     title.gd / closing.gd / session_state.gd
   scenes/
     boot.tscn         # main scene; draws nothing, routes to the title (or a dev mode)
-    title.tscn        # shop name + big start target
+    title.tscn        # start screen: a picture button per shop
     shop.tscn         # the game loop
     closing.tscn      # "closing time" wrap-up + replay target
     main.tscn/.gd     # Phase 1 input-seam demo (kept; no longer the entry point)
@@ -122,8 +123,8 @@ docs/
 2. **Open the project.** Launch Godot, in the Project Manager click **Import**,
    pick this repo's **`game/`** folder (the one with `project.godot`), and open
    it. Let it finish importing assets the first time.
-3. **Press Play (F5).** The title screen appears; tap the big green target (or
-   anywhere) to start. Drag an item off the shelf onto the customer on the left
+3. **Press Play (F5).** The start screen appears with a picture button per
+   shop; tap one to open that shop. Drag an item off the shelf onto the customer on the left
    to serve them. Mouse input is emulated as touch, so the exact code path runs
    on the desktop and on the Spectre's touchscreen.
 4. **Full-screen for the real thing.** For a play session, run full-screen
@@ -161,7 +162,8 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `hint_glow` | `on` | glow the correct item as a hint… |
 | `[session]` | `hint_rounds` | `3` | …but only for this many opening rounds |
 | `[session]` | `shuffle_every` | `3` | reshuffle shelf positions every N rounds |
-| `[session]` | `theme` | `any` | which shop opens: `any` = a different one each session, or `fruit_stand`, `bakery`, `toy_shop`, `pet_shop`, `corner_shop` |
+| `[session]` | `theme` | `choose` | which shop opens: `choose` = she picks from a picture button per shop; a shop's id (`fruit_stand`, `bakery`, `toy_shop`, `pet_shop`, `corner_shop`) = only that button; `any` = one start button, a different shop each session |
+| `[session]` | `idle_repeat_seconds` | `8` | quiet seconds before the start screen says "Let's open a shop!" again (3..60) |
 | `[session]` | `attract_idle_seconds` | `20` | idle seconds before the attract pause |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
 | `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
@@ -270,7 +272,8 @@ Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
 `shop_mid_session`, `shop_three_items`, `shop_eight_items`, `shop_attract`,
 `closing`, `shop_bubble_pulse`, `shop_bubble_narrow`, `shop_bubble_wide`,
 `shop_carry_far`, `shop_fruit_stand`, `shop_bakery`, `shop_toy_shop`,
-`shop_pet_shop`, `shop_fruit_stand_b`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`shop_pet_shop`, `shop_fruit_stand_b`, `title_chosen`, `title_one`,
+`title_any`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
@@ -293,7 +296,7 @@ a share of kind mistakes so the hint path gets used too.
 export GODOT_BIN=/path/to/godot
 bash tools/bot.sh                                    # seed 1, drag
 bash tools/bot.sh --bot-seed=2 --mode=tap_tap        # another seed, tap-then-tap
-bash tools/bot.sh --theme=bakery                     # that shop (else one picked by the seed)
+bash tools/bot.sh --theme=bakery                     # that shop (else the first button: the fruit stand)
 bash tools/bot.sh --bot-pace=3.5 --bot-mistakes=0.3  # roughly a child's pace
 ```
 

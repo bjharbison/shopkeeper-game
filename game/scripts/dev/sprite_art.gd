@@ -767,3 +767,83 @@ static func _bell() -> Array:
 		_glint(-0.24, -0.20, 0.10, 0.20, 14.0),
 		Art.stroke(c.darkened(0.26), _curve([-0.60, 0.40, 0.0, 0.48, 0.60, 0.40]), 0.06, BARE),
 	]
+
+
+# ---------------------------------------------------------------- backgrounds
+# docs/specs/M2-4b.md, "Style": a shop's wall, awning and floor, in style B.
+# No shelf, no counter, no window: those move with the knobs and are drawn by
+# the scene (ShelfBoards). The left third stays plain for the customer.
+
+const WALL_TO_WHITE := 0.72
+const WALL_SHADE := Color("#A66B3D")
+const SUNSET_TOP := Color("#F9D9A0")
+const SUNSET_BOTTOM := Color("#F2A65A")
+const FLOOR_TOP := Color("#DBA36B")
+const FLOOR_BOTTOM := Color("#B8804F")
+const PLANK := Color(0.45, 0.28, 0.18, 0.22)
+const AWNING_PX := 80.0
+const AWNING_STRIPE_PX := 120.0
+const SCALLOP_R := 60.0
+
+## A wall that fights the things in front of it is lifted toward white
+## (docs/STYLE_GUIDE.md §11 squint test): its top goes up to 85% white and its
+## foot is lightened to match. Found by looking at the shop fixtures, 2026-12-21:
+## the fruit stand's green wall swallowed the pear and the pineapple's leaves.
+const WALL_LIFT := {"fruit_stand": 0.13}
+
+
+static func wall_colours(col: Color, lift: float = 0.0) -> Array:
+	var top := col.lerp(Color.WHITE, WALL_TO_WHITE + lift)
+	var foot := col.lerp(WALL_SHADE, 0.12).lerp(Color.WHITE, lift * 2.5)
+	return [top, foot]
+
+
+## Paint one background onto `ci`, 1920x1080 stage pixels.
+static func paint_background(ci: CanvasItem, col: Color, sunset: bool, lift: float = 0.0) -> void:
+	var w := float(Style.BACKGROUND_PX.x)
+	var h := float(Style.BACKGROUND_PX.y)
+	var wall_end := h * 0.80
+	var wc := wall_colours(col, lift)
+	if sunset:
+		wc = [SUNSET_TOP, SUNSET_BOTTOM]
+	_bg_vgrad(ci, Rect2(0, 0, w, wall_end), wc[0], wc[1])
+	var x := 0.0
+	while x < w:
+		ci.draw_rect(Rect2(x, 0, 34.0, wall_end), Color(1, 1, 1, 0.07))
+		x += 96.0
+	# Floor, planks wider apart toward the front.
+	_bg_vgrad(ci, Rect2(0, wall_end, w, h - wall_end), FLOOR_TOP, FLOOR_BOTTOM)
+	for k in 5:
+		var fy := wall_end + 12.0 + float(k * k) * 7.0 + float(k) * 16.0
+		ci.draw_rect(Rect2(0, fy, w, 3.0), PLANK)
+	# Skirting, and the soft shadow where the wall meets the floor.
+	ci.draw_rect(Rect2(0, h * 0.78, w, 22.0), col.darkened(0.2))
+	_bg_vgrad(ci, Rect2(0, h * 0.78 + 22.0, w, 26.0), Color(0.30, 0.16, 0.12, 0.30), Color(0.30, 0.16, 0.12, 0.0))
+	# The awning: its shadow on the wall first, then the stripes.
+	_bg_vgrad(ci, Rect2(0, AWNING_PX + SCALLOP_R - 6.0, w, 46.0), Color(0.30, 0.16, 0.12, 0.26), Color(0.30, 0.16, 0.12, 0.0))
+	var i := 0
+	var sx := 0.0
+	var edge := PackedVector2Array()
+	while sx < w:
+		var stripe := col if i % 2 == 0 else Color.WHITE
+		var pts := PackedVector2Array([Vector2(sx, 0), Vector2(sx + AWNING_STRIPE_PX, 0)])
+		var arc := PackedVector2Array()
+		for s in 13:
+			var a := PI * float(s) / 12.0   # right to left along the bottom
+			arc.append(Vector2(sx + AWNING_STRIPE_PX * 0.5 + cos(a) * SCALLOP_R, AWNING_PX + sin(a) * SCALLOP_R))
+		pts.append_array(arc)
+		var cols := PackedColorArray()
+		for v in pts:
+			cols.append(Style.lit(stripe).lerp(Style.shaded(stripe), v.y / (AWNING_PX + SCALLOP_R)))
+		ci.draw_polygon(pts, cols)
+		var rev := arc.duplicate()
+		rev.reverse()
+		edge.append_array(rev)
+		sx += AWNING_STRIPE_PX
+		i += 1
+	ci.draw_polyline(edge, Style.OUTLINE, 4.0, true)
+
+
+static func _bg_vgrad(ci: CanvasItem, r: Rect2, top: Color, bottom: Color) -> void:
+	var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	ci.draw_polygon(pts, PackedColorArray([top, top, bottom, bottom]))

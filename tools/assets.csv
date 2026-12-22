@@ -60,3 +60,7 @@ item_bowl,sprites,"a red pet food bowl, one object, isolated on a plain flat bac
 item_yarn,sprites,"a ball of purple yarn, one object, isolated on a plain flat background"
 item_carrot,sprites,"a single orange carrot, one object, isolated on a plain flat background"
 item_bell,sprites,"a small golden bell, one object, isolated on a plain flat background"
+shop_fruit_stand,backgrounds,"a bright market fruit stand with a green striped awning, empty wooden shelves and a counter, soft painterly background, no characters"
+shop_bakery,backgrounds,"a cosy bakery with a pink striped awning, empty wooden shelves and a counter, soft painterly background, no characters"
+shop_toy_shop,backgrounds,"a cheerful toy shop with a blue striped awning, empty wooden shelves and a counter, soft painterly background, no characters"
+shop_pet_shop,backgrounds,"a friendly pet shop with an orange striped awning, empty wooden shelves and a counter, soft painterly background, no characters"

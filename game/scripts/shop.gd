@@ -59,6 +59,7 @@ var _audio: ShopAudio
 var _content: Content
 var _bg: Sprite2D
 var _fill: ColorRect
+var _boards: ShelfBoards
 var _customer: Sprite2D
 var _bubble: OrderBubble
 var _prompt: Prompt = Prompt.new()   ## what the customer at the counter is asking for
@@ -120,6 +121,7 @@ func session() -> Session: return _session
 func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
 func bubble() -> OrderBubble: return _bubble
 func shelf_shadow(slot: int) -> Sprite2D: return _shadows[slot]
+func shelf_boards() -> ShelfBoards: return _boards
 func customer_shadow() -> Sprite2D: return _customer_shadow
 func glow() -> Sprite2D: return _glow
 func carry_pose() -> CarryPose: return _carry
@@ -175,6 +177,20 @@ func _wanted_theme() -> String:
 	if _theme_override != "":
 		return _theme_override
 	return SessionState.theme_id if SessionState.theme_id != "" else ThemePick.FALLBACK
+
+
+## The open shop's wall: its own picture when the file is there, else the
+## corner shop's (and with neither, StageBackdrop's flat fill).
+func _background_slug() -> String:
+	var want := str(_content.theme(_session.theme_id()).get("background", ""))
+	if want != "" and AssetLibrary.has_background(want):
+		return want
+	return "shop"
+
+
+func _theme_color() -> Color:
+	var hex := str(_content.theme(_session.theme_id()).get("color", "#C98B4A"))
+	return Color.from_string(hex, Color("#C98B4A"))
 
 
 ## Center the 16:9 stage in whatever the screen shows and stretch the
@@ -401,9 +417,16 @@ func _update_attract(delta: float) -> void:
 # ---------------------------------------------------------------- view building
 func _build_view() -> void:
 	# The backdrop covers the whole screen, not just the stage (M0-9).
-	var backdrop := StageBackdrop.build(self, AssetLibrary.background("shop"), false)
+	var backdrop := StageBackdrop.build(self, AssetLibrary.background(_background_slug()), false)
 	_fill = backdrop[0]
 	_bg = backdrop[1]
+
+	# Each shop's own boards and counter, in its colour, where the rows are
+	# (docs/specs/M2-4b.md). Above the wall, below everything else.
+	_boards = ShelfBoards.new()
+	_boards.name = "ShelfBoards"
+	_boards.setup(_zones, _theme_color(), DESIGN)
+	add_child(_boards)
 
 	# The layers follow docs/STYLE_GUIDE.md §7. The customer's strip is shown by
 	# a warm pool of light behind her that brightens as a thing comes near.
@@ -686,6 +709,8 @@ func _layout_for(act: Activity) -> void:
 		if (d as Dictionary).has("rect"):
 			rects.append(d["rect"])
 	_zones.set_dests(rects if not rects.is_empty() and rects.size() == act.dests().size() else [])
+	if _boards != null:
+		_boards.queue_redraw()   # the rows may have moved
 
 
 ## A tap on the customer with empty hands: she says it again, the bubble pulses,
