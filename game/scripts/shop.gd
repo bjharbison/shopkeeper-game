@@ -338,7 +338,9 @@ func _animate_idle(_delta: float) -> void:
 	# Gentle bob on shelf items that are sitting in their slots.
 	var t := ViewClock.now()
 	for i in _shelf_sprites.size():
-		if i == _held_slot:
+		# Not the thing in her hand, and not the one handed over: that one is
+		# with the customer until the shelf is refreshed.
+		if i == _held_slot or i == _delivered_slot:
 			continue
 		var spr := _shelf_sprites[i]
 		var home := _slot_home(i)

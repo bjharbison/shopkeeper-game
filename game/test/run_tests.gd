@@ -3405,6 +3405,11 @@ func _test_depth_right_answer() -> void:
 		guard += 1
 	_check(shop._coins_root.get_child_count() == 1 and absf(spr.rotation) < 0.0001, "when the delivery lands it is upright (rotation %.4f)" % spr.rotation)
 	_check(shop._shadow_fade[slot] < 0.05, "its shadow has faded out on the way")
+	# It stays in the customer's hands: the shelf bob must not pull it back up to its row.
+	for i in 3:
+		await process_frame
+	_check(shop._busy and spr.position.distance_to(shop._customer_pos()) < 1.0,
+		"after it lands the thing stays with the customer (at %s, customer %s)" % [str(spr.position), str(shop._customer_pos())])
 	guard = 0
 	while shop._busy and guard < 600:
 		await process_frame
