@@ -334,9 +334,14 @@ func _pump_provider(delta: float) -> void:
 			_attract.notice_absent()           # camera: room empty → attract now
 		else:
 			var resumed := _attract.notice_activity()
+			# The touch that wakes the shop from the attract pause does nothing
+			# else: the rest of that press is skipped until she lifts, so a
+			# finger resting on a thing picks nothing up.
+			if resumed:
+				_ignore_until_up = p.down
 			# Feed the gesture machine only during live play: not while the
 			# success celebration runs, not while attracting, and not on the
-			# single sample that just woke us from attract.
+			# sample that just woke us from attract.
 			if not _busy and not _attract.is_attracting() and not resumed:
 				_select.feed(p)
 	var last := _hub.last()

@@ -136,6 +136,7 @@ func _initialize() -> void:
 	_test_select_customer_tap_drag()
 	_test_select_customer_tap_tap_tap()
 	await _test_shop_bubble_and_tap_to_repeat()
+	await _test_shop_wake_touch_grabs_nothing()
 	await _test_shop_bubble_follows_the_next_order()
 	await _test_bubble_fixtures()
 
@@ -1727,6 +1728,42 @@ func _test_shop_bubble_and_tap_to_repeat() -> void:
 	get_root().remove_child(shop)
 	shop.free()
 	await create_timer(0.25).timeout
+
+
+func _test_shop_wake_touch_grabs_nothing() -> void:
+	print("\n[shop: the touch that wakes the shop picks nothing up, however long it rests]")
+	for mode in ["drag", "tap_tap"]:
+		var ctx: Dictionary = await _bubble_shop()
+		var shop = ctx["shop"]
+		var rp = ctx["rp"]
+		shop._select = Select.new(shop._zones, mode)
+		shop._select.item_grabbed.connect(shop._on_item_grabbed)
+		shop._select.item_moved.connect(shop._on_item_moved)
+		shop._select.item_released.connect(shop._on_item_released)
+		var grabs := [0]
+		shop._select.item_grabbed.connect(func(_s: int) -> void: grabs[0] += 1)
+		var at: Vector2 = shop._zones.slot_center(shop.model().order_slot())
+		shop._attract.notice_absent()
+		# A real finger: many samples with the finger down, then the lift.
+		var lines := PackedStringArray()
+		for i in 6:
+			lines.append(JSON.stringify({"t": 0.02 * i, "x": at.x, "y": at.y, "down": true, "present": true}))
+		lines.append(JSON.stringify({"t": 0.2, "x": at.x, "y": at.y, "down": false, "present": true}))
+		rp.load_lines(lines)
+		for i in 10:
+			await process_frame
+		_check(not shop._attract.is_attracting(), "%s: the touch wakes the shop" % mode)
+		_check(grabs[0] == 0 and shop._held_slot == -1 and shop._select.held_slot() == -1,
+			"%s: a finger that rests on a thing while waking the shop picks nothing up" % mode)
+		_check(shop.model().wrong_attempts() == 0 and shop.model().till == 0, "%s: and nothing is handed over" % mode)
+		# The next touch works as always.
+		rp.load_lines(lines)
+		for i in 10:
+			await process_frame
+		_check(grabs[0] == 1, "%s: her next touch picks the thing up as always" % mode)
+		get_root().remove_child(shop)
+		shop.free()
+		await create_timer(0.1).timeout
 
 
 func _test_shop_bubble_follows_the_next_order() -> void:
