@@ -4,6 +4,7 @@
 		"slug": "customer_1",
 		"name": "child",
 		"tts_pitch": 1.25,
+		"move": "hop",
 		"subject": "a friendly cartoon child shop customer"
 	},
 	{
@@ -11,6 +12,7 @@
 		"slug": "customer_2",
 		"name": "grandma",
 		"tts_pitch": 0.95,
+		"move": "sway",
 		"subject": "a friendly cartoon grandma shop customer"
 	},
 	{
@@ -18,6 +20,7 @@
 		"slug": "customer_3",
 		"name": "dog",
 		"tts_pitch": 1.1,
+		"move": "wiggle",
 		"subject": "a friendly cartoon dog shop customer standing on two legs"
 	},
 	{
@@ -25,6 +28,7 @@
 		"slug": "customer_4",
 		"name": "robot",
 		"tts_pitch": 0.8,
+		"move": "spin",
 		"subject": "a friendly cartoon robot shop customer"
 	},
 	{
@@ -32,6 +36,47 @@
 		"slug": "customer_5",
 		"name": "rabbit",
 		"tts_pitch": 1.35,
+		"move": "bounce",
 		"subject": "a friendly cartoon rabbit shop customer"
+	},
+	{
+		"id": 6,
+		"slug": "customer_6",
+		"name": "grandpa",
+		"tts_pitch": 0.85,
+		"move": "sway",
+		"subject": "a friendly cartoon grandpa shop customer"
+	},
+	{
+		"id": 7,
+		"slug": "customer_7",
+		"name": "cat",
+		"tts_pitch": 1.2,
+		"move": "stretch",
+		"subject": "a friendly cartoon cat shop customer standing on two legs"
+	},
+	{
+		"id": 8,
+		"slug": "customer_8",
+		"name": "penguin",
+		"tts_pitch": 1.05,
+		"move": "wiggle",
+		"subject": "a friendly cartoon penguin shop customer"
+	},
+	{
+		"id": 9,
+		"slug": "customer_9",
+		"name": "astronaut",
+		"tts_pitch": 1.0,
+		"move": "spin",
+		"subject": "a friendly cartoon astronaut shop customer with an open helmet"
+	},
+	{
+		"id": 10,
+		"slug": "customer_10",
+		"name": "farmer",
+		"tts_pitch": 0.9,
+		"move": "hop",
+		"subject": "a friendly cartoon farmer shop customer"
 	}
 ]

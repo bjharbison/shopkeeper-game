@@ -254,6 +254,21 @@ func _initialize() -> void:
 	await _test_chooser_bot_observe()
 	await _test_chooser_fixtures()
 
+	print("\n== M2-5 customers ==")
+	_test_customers_data()
+	_test_customers_queue()
+	_test_customers_model()
+	_test_customers_moves()
+	_test_customers_drawings()
+	_test_customers_gen_args()
+	_test_customers_pictures()
+	await _test_customers_pitches_in_shop()
+	await _test_customers_hand_over()
+	await _test_customers_stand_on_the_floor()
+	await _test_customers_last_one_stays()
+	await _test_customers_giggle()
+	await _test_customers_fixtures()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -1276,7 +1291,8 @@ const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", 
 	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
 	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far",
 	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b",
-	"title_chosen", "title_one", "title_any"]
+	"title_chosen", "title_one", "title_any",
+	"customers_all", "shop_customer_6", "shop_customer_9", "shop_move_stretch", "shop_move_hop"]
 
 
 func _test_dev_args() -> void:
@@ -1316,12 +1332,14 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the twenty-one fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the twenty-six fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
 		var f: Dictionary = FixturesCls.get_fixture(n)
-		_check(f.has("scene") and ResourceLoader.exists(f["scene"]), "%s: scene %s exists" % [n, f.get("scene", "?")])
+		# A dev picture that is not a play state names a node script instead (M2-5).
+		var path: String = f.get("scene", f.get("node", "?"))
+		_check(ResourceLoader.exists(path), "%s: scene %s exists" % [n, path])
 
 
 func _add_fixture(name: String) -> Node:
@@ -1360,7 +1378,7 @@ func _test_fixture_states() -> void:
 	await process_frame
 	_check(mid.model().round_index == 5 and mid.model().till == 5, "shop_mid_session: five rounds done, five coins in the till")
 	_check(mid._coins_root.get_child_count() == 5, "shop_mid_session: five coins drawn on the counter")
-	_check(mid._customer_no == 1, "shop_mid_session: customer 1 is back")
+	_check(mid._customer_no == mid.model().customer_id(), "shop_mid_session: the customer at the counter is the one asking")
 	var said: Array = mid.audio().spoken_log()
 	var only_orders := true
 	for line in said:
@@ -1404,7 +1422,7 @@ func _test_fixture_states() -> void:
 
 	var order := _add_fixture("shop_order")
 	await process_frame
-	_check(order.model().round_index == 0 and order._held_slot == -1 and order._customer_no == 1, "shop_order: first customer asking, nothing held")
+	_check(order.model().round_index == 0 and order._held_slot == -1 and order._customer_no == order.model().customer_id(), "shop_order: first customer asking, nothing held")
 	_check(order.model().items_on_shelf == 6, "shop_order: six items on the shelf")
 	_drop_fixture(order)
 
@@ -1717,15 +1735,21 @@ func _test_shop_bubble_follows_the_next_order() -> void:
 	var shop = ctx["shop"]
 	var bubble = ctx["shop"].bubble()
 	var first: String = shop.model().order_item()
+	var first_customer: int = shop.model().customer_id()
 	shop._on_item_released(shop.model().order_slot(), 0)
 	_check(shop._busy and bubble.shown_sprites() == ["item_" + first], "while the item flies over, the bubble stays")
 	await create_timer(0.55).timeout    # the flight is 0.35 s; the next customer comes 0.5 s after it lands
 	_check(bubble.shown_sprites().is_empty() and not bubble.visible, "when it lands the bubble is cleared")
-	await create_timer(0.8).timeout
+	# The happy move, the slide out and the slide in (M2-5): wait until she is in.
+	var waited := 0.0
+	while shop._busy and waited < 3.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
 	_check(not shop._busy and shop.model().round_index == 1, "the next customer has come")
 	_check(bubble.visible and bubble.shown_sprites() == ["item_" + shop.model().order_item()],
 		"the bubble shows the new order (item_%s)" % shop.model().order_item())
-	_check(shop._customer_no == 2 and shop._prompt.speaker == 2, "and it is the new customer's")
+	var next_customer: int = shop.model().customer_id()
+	_check(shop._customer_no == next_customer and shop._prompt.speaker == next_customer and next_customer != first_customer, "and it is the new customer's")
 	get_root().remove_child(shop)
 	shop.free()
 	await create_timer(0.25).timeout
@@ -2525,7 +2549,7 @@ func _test_content_files_load() -> void:
 	_check(c.source() == "files", "source is files (got %s)" % c.source())
 	_check(c.problems().is_empty(), "no problems: %s" % ", ".join(c.problems()))
 	_check(c.item_ids().size() == 41, "41 items")
-	_check(c.customer_ids().size() == 5, "5 customers")
+	_check(c.customer_ids().size() == 10, "10 customers")
 	_check(c.theme_ids().size() == 5, "5 themes")
 	_check(_content_cls().shared().source() == "files", "shared() reads the files")
 
@@ -2595,11 +2619,11 @@ func _test_content_problems() -> void:
 		["empty plural", func(x): x["items"][4]["plural"] = "", "flower"],
 		["bad color", func(x): x["items"][5]["color"] = "plaid", "fish"],
 		["bad shape", func(x): x["items"][6]["shape"] = "blob", "cake"],
-		["customer id below 1", func(x): x["customers"].append({"id": 0, "slug": "customer_0", "name": "nobody", "tts_pitch": 1.0, "subject": "x"}), "0"],
+		["customer id below 1", func(x): x["customers"].append({"id": 0, "slug": "customer_0", "name": "nobody", "tts_pitch": 1.0, "move": "hop", "subject": "x"}), "0"],
 		["bad slug", func(x): x["customers"][1]["slug"] = "grandma", "2"],
 		["pitch out of range", func(x): x["customers"][2]["tts_pitch"] = 3.0, "3"],
 		["theme names an unknown item", func(x): x["themes"][0]["items"].append("rocket"), "rocket"],
-		["theme names an unknown customer", func(x): x["themes"][0]["customers"].append(9), "9"],
+		["theme names an unknown customer", func(x): x["themes"][0]["customers"].append(99), "99"],
 		["theme lists an item twice", func(x): x["themes"][0]["items"].append("apple"), "apple"],
 		["theme with fewer than 2 items", func(x): x["themes"][0]["items"] = ["apple"], "corner_shop"],
 		["theme with no customer", func(x): x["themes"][0]["customers"] = [], "corner_shop"],
@@ -2694,17 +2718,24 @@ func _test_content_customer_ids() -> void:
 	cfg.set_overrides({"rounds_per_session": 20})
 	var m = ShopModelCls.new(cfg, 1, _content_cls().shared(), "corner_shop")
 	m.start()
+	# Who comes in order is CustomerQueue's rule now (M2-5, tested there): ten
+	# different faces in the first ten rounds, never the same twice running.
 	var ids := []
 	for i in 12:
 		ids.append(m.customer_id())
 		m.deliver(m.order_slot())
-	_check(ids == [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2], "customer_id over 12 rounds: %s" % str(ids))
+	var first_ten := ids.slice(0, 10)
+	first_ten.sort()
+	var neighbours_differ := true
+	for i in range(1, ids.size()):
+		neighbours_differ = neighbours_differ and ids[i] != ids[i - 1]
+	_check(first_ten == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] and neighbours_differ, "customer_id over 12 rounds: %s" % str(ids))
 	_check(m.theme_id() == "corner_shop", "theme_id")
 	var odd = ShopModelCls.new(cfg, 1, _content_cls().shared(), "moon_base")
 	_check(odd.theme_id() == "corner_shop", "an unknown theme → the first theme")
 	var plain = ShopModelCls.new(cfg, 1)
 	plain.start()
-	_check(plain.customer_id() == 1 and plain.theme_id() == "corner_shop", "no content → builtin corner shop")
+	_check(plain.customer_id() in Array(_content_cls().builtin().customer_ids()) and plain.theme_id() == "corner_shop", "no content → builtin corner shop")
 
 
 func _test_content_audio_pitches() -> void:
@@ -3259,10 +3290,11 @@ func _test_depth_customer_shadow_and_glow() -> void:
 	_check(g != null and g.get_index() < shop.shelf_shadow(0).get_index() and g.get_index() < cs.get_index(), "the light is behind the shadows")
 	# A hop shrinks her shadow but leaves it on the floor.
 	var rest_half := cs.scale
-	shop._customer.position.y = cpos.y - 80.0
+	# Since M2-5 the sprite stands at its feet, _stand_pos(); the shadow has not moved.
+	shop._customer.position.y = shop._stand_pos().y - 80.0
 	shop._animate_depth(0.0)
 	_check(cs.scale.x < rest_half.x and is_equal_approx(cs.position.y, cpos.y + 186.0), "a hop shrinks her shadow; it stays on the floor")
-	shop._customer.position = cpos
+	shop._customer.position = shop._stand_pos()
 	_drop_scene(shop)
 	await _idle(0.25)
 
@@ -4080,3 +4112,362 @@ func _test_chooser_fixtures() -> void:
 	_drop_fixture(any)
 	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout
+
+
+# ---------------------------------------------------------- M2-5 customers ---
+# docs/specs/M2-5.md. The golden-file test (M2-2 test 8) is spec test 3: it runs
+# above, untouched.
+
+func _test_customers_data() -> void:
+	print("\n[customers: ten of them in the data]")
+	var c = _content_cls().from_dir("res://data/")
+	var ids: PackedInt32Array = c.customer_ids()
+	_check(ids == PackedInt32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), "ids 1..10 (got %s)" % str(ids))
+	var pitches := {}
+	var slugs_ok := true
+	var moves_ok := true
+	var in_range := true
+	for id in ids:
+		var cu: Dictionary = c.customer(id)
+		slugs_ok = slugs_ok and cu.get("slug") == "customer_%d" % id
+		moves_ok = moves_ok and str(cu.get("move", "")) in CustomerMoves.KINDS
+		var p := float(cu.get("tts_pitch", 0.0))
+		in_range = in_range and p >= 0.5 and p <= 2.0
+		pitches[p] = true
+	_check(slugs_ok, "slugs are customer_<id>")
+	_check(pitches.size() == 10 and in_range, "ten different pitches inside 0.5..2.0")
+	_check(moves_ok, "every move is one of %s" % str(CustomerMoves.KINDS))
+	var every := true
+	for tid in c.theme_ids():
+		every = every and c.theme_customers(tid) == ids
+	_check(every, "every theme lists all ten")
+	_check(c.problems().is_empty(), "no problems: %s" % ", ".join(c.problems()))
+	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/customers.json"))
+	var keys_ok := raw is Array
+	if keys_ok:
+		for row in raw:
+			var k: Array = (row as Dictionary).keys()
+			k.sort()
+			keys_ok = keys_ok and k == ["id", "move", "name", "slug", "subject", "tts_pitch"]
+	_check(keys_ok, "each row has exactly id, slug, name, tts_pitch, move, subject")
+	var x: Dictionary = _sound_tables()
+	x["customers"][0]["move"] = "cartwheel"
+	var bad = _content_cls().from_tables(x["items"], x["customers"], x["themes"])
+	var p: PackedStringArray = bad.problems()
+	_check(p.size() == 1 and p[0].find("move \"cartwheel\"") >= 0, "a move that is not a kind is a problem (got %s)" % " | ".join(p))
+	x = _sound_tables()
+	x["customers"][0].erase("move")
+	p = _content_cls().from_tables(x["items"], x["customers"], x["themes"]).problems()
+	_check(p.size() == 1 and p[0].find("move") >= 0, "a row without a move is a problem (got %s)" % " | ".join(p))
+
+
+func _queue_run(ids: PackedInt32Array, seed_val: int, n: int) -> Array:
+	var q := CustomerQueue.new(ids, seed_val)
+	var out := [q.current()]
+	for i in n - 1:
+		out.append(q.advance())
+	return out
+
+
+func _test_customers_queue() -> void:
+	print("\n[customers: a shuffled bag, never the same one twice running]")
+	var ten := PackedInt32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+	var a := _queue_run(ten, 5, 60)
+	var neighbours := true
+	for i in range(1, a.size()):
+		neighbours = neighbours and a[i] != a[i - 1]
+	_check(neighbours, "no two neighbours are equal")
+	var bags := true
+	for b in 6:
+		var part: Array = a.slice(b * 10, b * 10 + 10)
+		part.sort()
+		bags = bags and part == Array(ten)
+	_check(bags, "every ten in a row is each customer once")
+	_check(_queue_run(ten, 5, 60) == a, "the same seed gives the same sixty")
+	_check(_queue_run(ten, 6, 60) != a, "seed 6 gives a different sixty")
+	var one := _queue_run(PackedInt32Array([4]), 3, 8)
+	_check(one == [4, 4, 4, 4, 4, 4, 4, 4], "one customer: always that one")
+	_check(CustomerQueue.new(PackedInt32Array(), 3).current() == 1, "an empty list behaves as [1]")
+	var q := CustomerQueue.new(ten, 5)
+	q.set_current(7)
+	_check(q.current() == 7, "set_current(7) puts customer 7 at the counter")
+	q.set_current(42)
+	_check(q.current() == 7, "an id outside the list changes nothing")
+
+
+func _test_customers_model() -> void:
+	print("\n[customers: the model's customer is steady through a turn]")
+	var cfg = GameConfigCls.new()
+	var m = ShopModelCls.new(cfg, SEED, _content_cls().shared(), "fruit_stand")
+	var before_start: int = m.customer_id()
+	m.start()
+	_check(before_start >= 1 and m.customer_id() == before_start, "customer_id() answers before start(), and start() keeps it")
+	var first: int = m.customer_id()
+	var wrong: int = (m.order_slot() + 1) % m.items_on_shelf
+	m.deliver(wrong)
+	m.deliver(wrong)
+	_check(m.customer_id() == first, "wrong deliveries do not change who is asking")
+	m.deliver(m.order_slot())
+	_check(m.customer_id() != first, "a correct one brings someone else")
+	m.set_customer(9)
+	_check(m.customer_id() == 9, "set_customer(9) for fixtures")
+
+
+func _test_customers_moves() -> void:
+	print("\n[customers: the happy moves are small and end at rest]")
+	var ok_rest := true
+	var ok_range := true
+	for kind in CustomerMoves.KINDS:
+		for t in [0.0, 1.0]:
+			var r: Dictionary = CustomerMoves.pose(kind, t)
+			ok_rest = ok_rest and (r["offset"] as Vector2).length() < 0.001 and absf(r["rotation"]) < 0.001 and ((r["scale"] as Vector2) - Vector2.ONE).length() < 0.001
+		for i in 21:
+			var p: Dictionary = CustomerMoves.pose(kind, i * 0.05)
+			var o: Vector2 = p["offset"]
+			var sc: Vector2 = p["scale"]
+			var fine: bool = absf(o.x) <= 10.0 and o.y >= -80.0 and o.y <= 0.0 and absf(p["rotation"]) <= 0.2 and sc.y >= 0.8 and sc.y <= 1.2 and absf(sc.x) <= 1.0001
+			if not fine:
+				print("    %s at %.2f: %s" % [kind, i * 0.05, str(p)])
+			ok_range = ok_range and fine
+	_check(ok_rest, "every kind is at rest at t = 0 and t = 1")
+	_check(ok_range, "every kind stays small: offsets, turn and stretch inside the limits")
+	var same := true
+	for i in 21:
+		same = same and CustomerMoves.pose("moonwalk", i * 0.05) == CustomerMoves.pose("hop", i * 0.05)
+	_check(same, "an unknown kind is a hop")
+	var g_ok := true
+	for i in 41:
+		g_ok = g_ok and absf(CustomerMoves.giggle(i * 0.025)["rotation"]) <= 0.06
+	var g0: Dictionary = CustomerMoves.giggle(0.0)
+	var g1: Dictionary = CustomerMoves.giggle(1.0)
+	_check(g_ok and absf(g0["rotation"]) < 0.001 and absf(g1["rotation"]) < 0.001, "the giggle is under 0.06 rad and at rest at both ends")
+	_check(is_equal_approx(CustomerMoves.SECONDS, 0.6), "a move lasts 0.6 s")
+
+
+func _test_customers_drawings() -> void:
+	print("\n[customers: ten drawings, inside the file, all different]")
+	var art = load(SPRITE_ART_PATH)
+	_check(art.customer_ids() == PackedInt32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), "customer_ids() is 1..10")
+	var inside := PackedStringArray()
+	var tall := PackedStringArray()
+	var tops := {}
+	for id in art.customer_ids():
+		var parts: Array = art.customer_parts(id)
+		if parts.is_empty():
+			inside.append("%d empty" % id)
+			continue
+		var r := Rect2()
+		var first := true
+		for p in parts:
+			var pts: PackedVector2Array = p["pts"] if p.has("pts") else p["line"]
+			var grow: float = 0.0 if p.has("pts") else float(p["w"]) * 0.5
+			for v in pts:
+				var box := Rect2(v - Vector2(grow, grow), Vector2(grow, grow) * 2.0)
+				r = box if first else r.merge(box)
+				first = false
+		if r.position.x < -0.88 - 0.0001 or r.end.x > 0.88 + 0.0001 or r.position.y < -2.50 - 0.0001 or r.end.y > 0.03 + 0.0001:
+			inside.append("%d spans %s" % [id, str(r)])
+		if r.position.y > -2.30:
+			tall.append("%d tops at %.2f" % [id, r.position.y])
+		# The three largest colours, as a set.
+		var areas: Dictionary = art.colour_areas(parts)
+		var cols: Array = areas.keys()
+		cols.sort_custom(func(a, b): return areas[a] > areas[b])
+		var three: Array = cols.slice(0, 3).map(func(c): return (c as Color).to_html())
+		three.sort()
+		tops[id] = three
+	_check(inside.is_empty(), "every part lies within x ±0.88, y -2.50..0.03 (%s)" % ", ".join(inside))
+	_check(tall.is_empty(), "everyone reaches y -2.30 or higher (%s)" % ", ".join(tall))
+	var clash := PackedStringArray()
+	var ids: Array = tops.keys()
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			if tops[ids[i]] == tops[ids[j]]:
+				clash.append("%d=%d" % [ids[i], ids[j]])
+	_check(tops.size() == 10 and clash.is_empty(), "no two share their three largest colours (%s)" % ", ".join(clash))
+	_check(art.customer_parts(99) == art.customer_parts(1), "an unknown id draws customer 1")
+
+
+func _test_customers_gen_args() -> void:
+	print("\n[customers: the painter's flags]")
+	var o: Dictionary = load("res://scripts/dev/gen_sprites.gd").parse(PackedStringArray(["--customers", "--only=3,7", "--force"]))
+	_check(o["customers"] == true and o["only"] == PackedStringArray(["3", "7"]) and o["force"] == true and o["out"] == "res://assets/sprites",
+		"--customers --only=3,7 --force (got %s)" % str(o))
+
+
+func _test_customers_pictures() -> void:
+	print("\n[customers: a whole picture for each]")
+	var bad := PackedStringArray()
+	for id in range(1, 11):
+		var tex: Texture2D = AssetLibraryCls.texture("customer_%d" % id)
+		if tex == null:
+			bad.append("%d missing" % id)
+			continue
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		if img.get_size() != Vector2i(300, 420):
+			bad.append("%d is %s" % [id, str(img.get_size())])
+			continue
+		var edge := false
+		for y in img.get_height():
+			edge = edge or img.get_pixel(0, y).a > 0.0 or img.get_pixel(img.get_width() - 1, y).a > 0.0
+		var top := false
+		for y in 40:
+			for x in img.get_width():
+				top = top or img.get_pixel(x, y).a > 0.5
+		var bottom := false
+		for x in img.get_width():
+			bottom = bottom or img.get_pixel(x, img.get_height() - 1).a > 0.5
+		if edge:
+			bad.append("%d touches a side" % id)
+		if not top:
+			bad.append("%d does not fill its top" % id)
+		if bottom:
+			bad.append("%d is cut at the bottom" % id)
+	_check(bad.is_empty(), "customer_1..10: 300x420, nothing cut off, filling the file (%s)" % ", ".join(bad))
+	var csv := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/assets.csv"))
+	var rows := true
+	for id in range(1, 11):
+		rows = rows and csv.find("customer_%d," % id) >= 0
+	_check(rows, "tools/assets.csv has a row for each")
+	var sync = load("res://scripts/dev/sync_manifests.gd")
+	var voice := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/voice_lines.csv"))
+	var m: Dictionary = sync.missing_rows(_content_cls().from_dir("res://data/"), csv, voice)
+	var none := true
+	for k in m:
+		none = none and (m[k] as Array).is_empty()
+	_check(none, "nothing is missing from the manifests (%s)" % str(m))
+
+
+func _test_customers_pitches_in_shop() -> void:
+	print("\n[customers: each speaks at their own pitch]")
+	var made := await _depth_shop()
+	var shop = made[0]
+	var c = _content_cls().shared()
+	var ok := true
+	for id in range(1, 11):
+		ok = ok and is_equal_approx(ShopAudioCls.tts_pitch_for(id), float(c.customer(id)["tts_pitch"]))
+	_check(ok, "tts_pitch_for(1..10) is the data pitch once the shop is ready")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_customers_hand_over() -> void:
+	print("\n[customers: a served customer moves, slides out, and the next slides in]")
+	var made := await _depth_shop()
+	var shop = made[0]
+	var cust: Sprite2D = shop._customer
+	var rest_scale: Vector2 = cust.scale
+	var first: int = shop.model().customer_id()
+	shop._on_item_released(shop.model().order_slot(), 0)
+	var min_x := 1e9
+	var alpha_at_min := 1.0
+	var shadow_follows := true
+	var waited := 0.0
+	while shop._busy and waited < 3.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+		shop._animate_depth(0.0)
+		if absf(shop.customer_shadow().position.x - cust.position.x) > 0.5:
+			shadow_follows = false
+		if cust.position.x < min_x:
+			min_x = cust.position.x
+			alpha_at_min = cust.modulate.a
+	var next: int = shop.model().customer_id()
+	_check(not shop._busy, "the hand-over ends (%.2f s)" % waited)
+	_check(next != first and cust.texture == AssetLibraryCls.texture("customer_%d" % next), "the new customer wears their own face (%d after %d)" % [next, first])
+	_check(cust.position.distance_to(shop._stand_pos()) < 0.5 and absf(cust.rotation) < 0.001 and cust.scale.is_equal_approx(rest_scale) and is_equal_approx(cust.modulate.a, 1.0),
+		"she stands at rest on her spot")
+	shop._animate_depth(0.0)
+	_check(absf(shop.customer_shadow().position.x - cust.position.x) <= 0.5, "her shadow is under her")
+	_check(min_x < shop.SLIDE_OFF_X + 60.0, "the one served slid off to the left (min x %.0f)" % min_x)
+	_check(shadow_follows, "the shadow went with her on every frame")
+	_check(alpha_at_min < 0.2, "and she faded as she went (alpha %.2f)" % alpha_at_min)
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_customers_stand_on_the_floor() -> void:
+	print("\n[customers: any picture stands on its bottom edge]")
+	var made := await _depth_shop()
+	var shop = made[0]
+	var cust: Sprite2D = shop._customer
+	var ok := true
+	for size in [Vector2i(300, 420), Vector2i(150, 210)]:
+		var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		shop._show_customer(ImageTexture.create_from_image(img))
+		var bottom: float = cust.position.y + (cust.offset.y + size.y * 0.5) * cust.scale.y
+		if absf(bottom - shop._stand_pos().y) > 0.5:
+			ok = false
+			print("    %s: bottom at %.1f, floor at %.1f" % [str(size), bottom, shop._stand_pos().y])
+	_check(ok, "300x420 and 150x210 both stand at _stand_pos()")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_customers_last_one_stays() -> void:
+	print("\n[customers: the last customer moves and stays]")
+	var made := await _depth_shop("drag", {"rounds_per_session": 3})
+	var shop = made[0]
+	SessionState.last_till = 0
+	for i in 3:
+		var waited := 0.0
+		while shop._busy and waited < 3.0:
+			await process_frame
+			waited += get_root().get_process_delta_time()
+		shop._on_item_released(shop.model().order_slot(), 0)
+	await _idle(0.45)
+	_check(SessionState.last_till == 3, "last_till is 3 as soon as the item lands")
+	await _idle(1.5)
+	_check(shop._customer.position.distance_to(shop._stand_pos()) < 1.0 and is_equal_approx(shop._customer.modulate.a, 1.0), "she has not slid away 1.5 s later")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_customers_giggle() -> void:
+	print("\n[customers: a wrong thing gets a giggle, nothing else]")
+	var made := await _depth_shop()
+	var shop = made[0]
+	var cust: Sprite2D = shop._customer
+	var who: int = shop.model().customer_id()
+	var tex: Texture2D = cust.texture
+	var rest_scale: Vector2 = cust.scale
+	var wrong: int = (shop.model().order_slot() + 1) % shop.model().items_on_shelf
+	shop._on_item_released(wrong, 0)
+	await _idle(0.1)
+	var turned := absf(cust.rotation) > 0.0
+	await _idle(0.4)
+	_check(turned, "she shakes a little")
+	_check(shop.model().customer_id() == who and cust.texture == tex, "the same customer is still asking")
+	_check(cust.position.distance_to(shop._stand_pos()) < 0.5 and absf(cust.rotation) < 0.001 and cust.scale.is_equal_approx(rest_scale), "and is back at rest within 0.5 s")
+	_drop_scene(shop)
+	await _idle(0.25)
+
+
+func _test_customers_fixtures() -> void:
+	print("\n[customers: the fixtures]")
+	ViewClockCls.freeze(0.0)
+	for id in [6, 9]:
+		var f := _add_fixture("shop_customer_%d" % id)
+		await process_frame
+		_check(f.model().customer_id() == id and f._customer.texture == AssetLibraryCls.texture("customer_%d" % id), "shop_customer_%d: customer %d at the counter" % [id, id])
+		_drop_fixture(f)
+	var st := _add_fixture("shop_move_stretch")
+	await process_frame
+	_check(st.model().customer_id() == 7 and st._customer.scale.y > st._customer_base.y * 1.1, "shop_move_stretch: the cat at the top of her stretch")
+	_drop_fixture(st)
+	var hop := _add_fixture("shop_move_hop")
+	await process_frame
+	_check(hop.model().customer_id() == 1 and hop._customer.position.y < hop._stand_pos().y - 50.0, "shop_move_hop: the child in the air")
+	_drop_fixture(hop)
+	var sheet := _add_fixture("customers_all")
+	await process_frame
+	var sprites := 0
+	for ch in sheet.get_children():
+		if ch is Sprite2D and (ch as Sprite2D).texture != null:
+			sprites += 1
+	_check(sprites == 10, "customers_all: all ten on the sheet")
+	_drop_fixture(sheet)
+	ViewClockCls.unfreeze()

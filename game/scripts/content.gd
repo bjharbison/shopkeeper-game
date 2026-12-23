@@ -16,7 +16,9 @@ const SHAPES := ["circle", "square", "triangle", "star", "heart", "rectangle"]
 const ARTICLES := ["a", "an", "some"]
 
 const ITEM_KEYS := ["id", "name", "plural", "article", "color", "shape", "subject"]
-const CUSTOMER_KEYS := ["id", "slug", "name", "tts_pitch", "subject"]
+const CUSTOMER_KEYS := ["id", "slug", "name", "tts_pitch", "move", "subject"]
+## The happy moves a customer may make (M2-5); the curves are CustomerMoves.KINDS.
+const MOVES := CustomerMoves.KINDS
 const THEME_KEYS := ["id", "name", "listed", "color", "background", "closing_background", "background_subject", "items", "customers"]
 
 static var _shared: Content = null
@@ -56,11 +58,16 @@ static func builtin() -> Content:
 		_item("hat", "hat", "hats", "a", "", "", "a colourful party hat"),
 	]
 	var customers := [
-		_customer(1, "child", 1.25, "a friendly cartoon child shop customer"),
-		_customer(2, "grandma", 0.95, "a friendly cartoon grandma shop customer"),
-		_customer(3, "dog", 1.10, "a friendly cartoon dog shop customer standing on two legs"),
-		_customer(4, "robot", 0.80, "a friendly cartoon robot shop customer"),
-		_customer(5, "rabbit", 1.35, "a friendly cartoon rabbit shop customer"),
+		_customer(1, "child", 1.25, "hop", "a friendly cartoon child shop customer"),
+		_customer(2, "grandma", 0.95, "sway", "a friendly cartoon grandma shop customer"),
+		_customer(3, "dog", 1.10, "wiggle", "a friendly cartoon dog shop customer standing on two legs"),
+		_customer(4, "robot", 0.80, "spin", "a friendly cartoon robot shop customer"),
+		_customer(5, "rabbit", 1.35, "bounce", "a friendly cartoon rabbit shop customer"),
+		_customer(6, "grandpa", 0.85, "sway", "a friendly cartoon grandpa shop customer"),
+		_customer(7, "cat", 1.20, "stretch", "a friendly cartoon cat shop customer standing on two legs"),
+		_customer(8, "penguin", 1.05, "wiggle", "a friendly cartoon penguin shop customer"),
+		_customer(9, "astronaut", 1.00, "spin", "a friendly cartoon astronaut shop customer with an open helmet"),
+		_customer(10, "farmer", 0.90, "hop", "a friendly cartoon farmer shop customer"),
 	]
 	var themes := [{
 		"id": "corner_shop", "name": "corner shop", "listed": false, "color": "#C98B4A",
@@ -68,7 +75,7 @@ static func builtin() -> Content:
 		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
 		"items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
 		"icon_items": ["flower", "apple", "hat"],
-		"customers": [1, 2, 3, 4, 5],
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
 	}]
 	var c := from_tables(items, customers, themes)
 	c._source = "builtin"
@@ -181,6 +188,8 @@ func problems() -> PackedStringArray:
 		var pitch := float(cu["tts_pitch"])
 		if pitch < 0.5 or pitch > 2.0:
 			out.append("customer %d has pitch %s, outside 0.5..2.0" % [cid, str(pitch)])
+		if not str(cu["move"]) in MOVES:
+			out.append("customer %d has move \"%s\", not one of %s" % [cid, str(cu["move"]), MOVES])
 	if _themes.is_empty():
 		out.append("there is no theme at all")
 	var seen_t := {}
@@ -323,8 +332,8 @@ static func _item(id: String, name: String, plural: String, article: String, col
 	return {"id": id, "name": name, "plural": plural, "article": article, "color": color, "shape": shape, "subject": subject}
 
 
-static func _customer(id: int, name: String, pitch: float, subject: String) -> Dictionary:
-	return {"id": id, "slug": "customer_%d" % id, "name": name, "tts_pitch": pitch, "subject": subject}
+static func _customer(id: int, name: String, pitch: float, move: String, subject: String) -> Dictionary:
+	return {"id": id, "slug": "customer_%d" % id, "name": name, "tts_pitch": pitch, "move": move, "subject": subject}
 
 
 ## JSON numbers arrive as floats; whole ones become ints so ids compare.

@@ -36,6 +36,11 @@ const TABLE := {
 	"shop_toy_shop": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "config": {"items_on_shelf": 8}},
 	"shop_pet_shop": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "config": {"items_on_shelf": 8}},
 	"shop_fruit_stand_b": {"scene": SHOP, "seed": SEED + 1, "theme": "fruit_stand", "config": {"items_on_shelf": 8}},
+	"customers_all": {"node": "res://scripts/dev/customers_sheet.gd"},
+	"shop_customer_6": {"scene": SHOP, "seed": SEED, "state": {"customer": 6}},
+	"shop_customer_9": {"scene": SHOP, "seed": SEED, "state": {"customer": 9}},
+	"shop_move_stretch": {"scene": SHOP, "seed": SEED, "state": {"customer": 7, "move_t": 0.5}},
+	"shop_move_hop": {"scene": SHOP, "seed": SEED, "state": {"customer": 1, "move_t": 0.5}},
 }
 
 
@@ -43,7 +48,8 @@ static func names() -> PackedStringArray:
 	return PackedStringArray(TABLE.keys())
 
 
-## {} when unknown. Shape: { "scene": path, "seed": int, "config": Dictionary of
+## {} when unknown. Shape: { "scene": path (or "node": a script path, built with
+## new() and given nothing else, for a dev picture that is not a play state), "seed": int, "config": Dictionary of
 ## GameConfig overrides, "theme": theme id (default corner_shop), "state": Dictionary for the scene's apply_fixture,
 ## "till": int (closing only) }. Every key but "scene" is optional.
 static func get_fixture(name: String) -> Dictionary:
@@ -59,6 +65,9 @@ static func instantiate(name: String) -> Node:
 	var f := get_fixture(name)
 	if f.is_empty():
 		return null
+	if f.has("node"):
+		var script: Script = load(f["node"])
+		return script.new() if script != null else null
 	var packed: PackedScene = load(f["scene"])
 	if packed == null:
 		return null

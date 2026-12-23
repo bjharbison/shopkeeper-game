@@ -847,3 +847,360 @@ static func paint_background(ci: CanvasItem, col: Color, sunset: bool, lift: flo
 static func _bg_vgrad(ci: CanvasItem, r: Rect2, top: Color, bottom: Color) -> void:
 	var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	ci.draw_polygon(pts, PackedColorArray([top, top, bottom, bottom]))
+
+
+# ------------------------------------------------------------- customers ---
+# docs/specs/M2-5.md. The unit space of the bake-off customer: feet at (0, 0),
+# about 2.4 units tall, y up is negative. Every point stays within x ±0.88 and
+# y -2.50..0.03 (a stroke counted grown by half its width), so nothing is cut by
+# the file's edge at 320 px per unit. Arms hang at the sides.
+
+const CUSTOMER_IDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const SKIN := Color(0.90, 0.69, 0.52)
+const SKIN_DEEP := Color(0.55, 0.36, 0.24)
+const CHEEK := Color(0.98, 0.52, 0.52, 0.55)
+const HEAD := Vector2(0.0, -1.86)
+const SHOULDER := Vector2(0.44, -1.16)
+const HAND := Vector2(0.66, -0.62)
+
+
+static func customer_ids() -> PackedInt32Array:
+	return PackedInt32Array(CUSTOMER_IDS)
+
+
+## Parts for one customer; an unknown id draws customer 1.
+static func customer_parts(id: int) -> Array:
+	match id:
+		2: return _grandma()
+		3: return _dog()
+		4: return _robot()
+		5: return _rabbit()
+		6: return _grandpa()
+		7: return _cat()
+		8: return _penguin()
+		9: return _astronaut()
+		10: return _farmer()
+	return _child()
+
+
+## { colour: area }, a fill counted by its box and a stroke by what it paints,
+## as main_color counts (the "three largest colours" test of M2-5).
+static func colour_areas(parts: Array) -> Dictionary:
+	var area := {}
+	for p in parts:
+		var a := 0.0
+		if p.has("pts"):
+			a = Art.bounds(p["pts"]).get_area()
+		else:
+			var line: PackedVector2Array = p["line"]
+			for i in range(1, line.size()):
+				a += line[i].distance_to(line[i - 1])
+			a *= float(p["w"])
+		area[p["col"]] = float(area.get(p["col"], 0.0)) + a
+	return area
+
+
+## The legs, shoes, sleeves, hands and a body shape: the frame most customers share.
+static func _frame(legs: Color, shoes: Color, sleeves: Color, hands: Color, body: Color) -> Array:
+	return [
+		Art.fill(legs, Art.rrect(Vector2(-0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(legs, Art.rrect(Vector2(0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(shoes, Art.ellipse(Vector2(-0.25, -0.09), 0.23, 0.11)),
+		Art.fill(shoes, Art.ellipse(Vector2(0.25, -0.09), 0.23, 0.11)),
+		Art.stroke(sleeves, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.22),
+		Art.stroke(sleeves, _v([SHOULDER.x, SHOULDER.y, 0.605, -0.755]), 0.22),
+		Art.fill(hands, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.fill(hands, Art.ellipse(HAND, 0.14, 0.14)),
+		Art.fill(body, Art.rrect(Vector2(0.0, -0.88), 1.02, 1.02, 0.36), SHINE),
+	]
+
+
+## Dot eyes, round cheeks and a small closed smile around a head centre.
+static func _face(c: Vector2, cheeks: bool = true) -> Array:
+	var out := []
+	if cheeks:
+		out.append(Art.fill(CHEEK, Art.ellipse(c + Vector2(-0.33, 0.16), 0.09, 0.07), BARE))
+		out.append(Art.fill(CHEEK, Art.ellipse(c + Vector2(0.33, 0.16), 0.09, 0.07), BARE))
+	out.append(Art.fill(DARK, Art.ellipse(c + Vector2(-0.19, 0.02), 0.065, 0.075), BARE))
+	out.append(Art.fill(DARK, Art.ellipse(c + Vector2(0.19, 0.02), 0.065, 0.075), BARE))
+	out.append(Art.stroke(DARK, Art.arc(c + Vector2(0.0, 0.10), 0.19, 25.0, 155.0, 12), 0.05, BARE))
+	return out
+
+
+## 1 — the bake-off child, arms down and shoes a step higher.
+static func _child() -> Array:
+	var parts := _frame(Art.TROUSERS, Art.SHOES, Art.SHIRT, SKIN, Art.SHIRT)
+	parts.append(Art.fill(SKIN, Art.ellipse(HEAD, 0.52, 0.50)))
+	var hair := Art.arc(HEAD, 0.58, 188.0, 352.0, 20)
+	hair.append_array(_v([0.40, -2.04, 0.14, -2.12, -0.12, -2.02, -0.40, -2.06]))
+	parts.append(Art.fill(Art.HAIR, hair))
+	parts.append_array(_face(HEAD))
+	return parts
+
+
+## 2 — grandma: grey bun, round glasses, teal cardigan, long plum skirt, handbag.
+static func _grandma() -> Array:
+	var teal := Color(0.18, 0.62, 0.62)
+	var plum := Color(0.55, 0.24, 0.47)
+	var grey := Color(0.80, 0.80, 0.84)
+	var bag := Color(0.93, 0.70, 0.30)
+	var parts := [
+		Art.fill(DARK.lightened(0.25), Art.ellipse(Vector2(-0.22, -0.09), 0.20, 0.10)),
+		Art.fill(DARK.lightened(0.25), Art.ellipse(Vector2(0.22, -0.09), 0.20, 0.10)),
+		Art.fill(plum, _v([-0.40, -0.80, 0.40, -0.80, 0.56, -0.14, -0.56, -0.14])),
+		Art.stroke(teal, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.22),
+		Art.stroke(teal, _v([SHOULDER.x, SHOULDER.y, 0.605, -0.755]), 0.22),
+		Art.stroke(bag.darkened(0.3), Art.arc(Vector2(0.66, -0.50), 0.13, 180.0, 360.0, 10), 0.04),
+		Art.fill(bag, Art.rrect(Vector2(0.66, -0.36), 0.34, 0.26, 0.07)),
+		Art.fill(SKIN, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.fill(SKIN, Art.ellipse(HAND, 0.14, 0.14)),
+		Art.fill(teal, Art.rrect(Vector2(0.0, -1.0), 0.98, 0.82, 0.32), SHINE),
+		Art.stroke(teal.darkened(0.25), _v([0.0, -1.36, 0.0, -0.66]), 0.04, BARE),
+		_dot(Color(0.98, 0.92, 0.80), 0.09, -1.18, 0.04),
+		_dot(Color(0.98, 0.92, 0.80), 0.09, -0.92, 0.04),
+		Art.fill(grey, Art.ellipse(Vector2(0.0, -2.36), 0.20, 0.13)),
+		Art.fill(SKIN, Art.ellipse(HEAD, 0.50, 0.48)),
+	]
+	var hair := Art.arc(HEAD, 0.55, 190.0, 350.0, 20)
+	hair.append_array(_v([0.36, -2.06, 0.0, -2.14, -0.36, -2.06]))
+	parts.append(Art.fill(grey, hair))
+	parts.append_array(_face(HEAD))
+	for x in [-0.19, 0.19]:
+		parts.append(Art.stroke(DARK, Art.arc(HEAD + Vector2(x, 0.02), 0.14, 0.0, 360.0, 20), 0.035, BARE))
+	parts.append(Art.stroke(DARK, _v([-0.05, -1.84, 0.05, -1.84]), 0.035, BARE))
+	return parts
+
+
+## 3 — a tan dog on two legs: floppy darker ears, cream muzzle, red collar, tail.
+static func _dog() -> Array:
+	var tan := Color(0.84, 0.62, 0.38)
+	var ear := Color(0.58, 0.38, 0.22)
+	var cream := Color(0.98, 0.90, 0.76)
+	var red := Color(0.88, 0.24, 0.24)
+	var parts := [
+		Art.stroke(tan, _curve([0.36, -0.50, 0.62, -0.62, 0.74, -0.92, 0.70, -1.12]), 0.14),
+		Art.fill(tan, Art.rrect(Vector2(-0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(tan, Art.rrect(Vector2(0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(cream, Art.ellipse(Vector2(-0.25, -0.09), 0.22, 0.11)),
+		Art.fill(cream, Art.ellipse(Vector2(0.25, -0.09), 0.22, 0.11)),
+		Art.stroke(tan, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.22),
+		Art.stroke(tan, _v([SHOULDER.x, SHOULDER.y, 0.605, -0.755]), 0.22),
+		Art.fill(cream, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.fill(cream, Art.ellipse(HAND, 0.14, 0.14)),
+		Art.fill(tan, Art.rrect(Vector2(0.0, -0.88), 1.0, 1.02, 0.40), SHINE),
+		Art.fill(cream, Art.ellipse(Vector2(0.0, -0.80), 0.30, 0.38), BARE),
+		Art.stroke(red, _v([-0.34, -1.38, 0.34, -1.38]), 0.14),
+		_dot(Color(0.99, 0.80, 0.22), 0.0, -1.28, 0.07),
+		Art.fill(tan, Art.ellipse(HEAD, 0.50, 0.48)),
+		Art.fill(ear, Art.ellipse(Vector2(-0.50, -1.84), 0.15, 0.32, 14.0)),
+		Art.fill(ear, Art.ellipse(Vector2(0.50, -1.84), 0.15, 0.32, -14.0)),
+		Art.fill(cream, Art.ellipse(Vector2(0.0, -1.68), 0.26, 0.19), BARE),
+		_dot(DARK, -0.19, -1.90, 0.065),
+		_dot(DARK, 0.19, -1.90, 0.065),
+		Art.fill(DARK, Art.ellipse(Vector2(0.0, -1.76), 0.09, 0.065), BARE),
+		Art.stroke(DARK, Art.arc(Vector2(-0.07, -1.68), 0.07, 20.0, 160.0, 8), 0.035, BARE),
+		Art.stroke(DARK, Art.arc(Vector2(0.07, -1.68), 0.07, 20.0, 160.0, 8), 0.035, BARE),
+	]
+	return parts
+
+
+## 4 — a light-blue robot: square head, round yellow eyes, antenna with a red ball.
+static func _robot() -> Array:
+	var blue := Color(0.55, 0.78, 0.95)
+	var grey := Color(0.62, 0.64, 0.70)
+	var yellow := Color(0.99, 0.84, 0.25)
+	var parts := [
+		Art.fill(grey, Art.rrect(Vector2(-0.22, -0.28), 0.22, 0.52, 0.06)),
+		Art.fill(grey, Art.rrect(Vector2(0.22, -0.28), 0.22, 0.52, 0.06)),
+		Art.fill(grey.darkened(0.3), Art.rrect(Vector2(-0.25, -0.09), 0.40, 0.18, 0.06)),
+		Art.fill(grey.darkened(0.3), Art.rrect(Vector2(0.25, -0.09), 0.40, 0.18, 0.06)),
+		Art.stroke(grey, _v([-0.46, -1.16, -0.62, -0.74]), 0.14),
+		Art.stroke(grey, _v([0.46, -1.16, 0.62, -0.74]), 0.14),
+		Art.fill(grey.darkened(0.3), Art.ellipse(Vector2(-0.66, -0.62), 0.14, 0.14)),
+		Art.fill(grey.darkened(0.3), Art.ellipse(Vector2(0.66, -0.62), 0.14, 0.14)),
+		Art.fill(blue, Art.rrect(Vector2(0.0, -0.88), 1.04, 0.98, 0.10), SHINE),
+		Art.fill(blue.darkened(0.2), Art.rrect(Vector2(0.0, -0.86), 0.54, 0.40, 0.06), BARE),
+		_dot(Color(0.95, 0.36, 0.30), -0.12, -0.86, 0.07),
+		_dot(Color(0.36, 0.78, 0.40), 0.12, -0.86, 0.07),
+		Art.stroke(grey, _v([0.0, -2.26, 0.0, -2.38]), 0.06),
+		_dot(Color(0.92, 0.25, 0.25), 0.0, -2.40, 0.08),
+		Art.fill(grey, Art.rrect(Vector2(0.0, -1.42), 0.30, 0.14, 0.04)),
+		Art.fill(blue, Art.rrect(Vector2(0.0, -1.84), 1.00, 0.84, 0.14), SHINE),
+		_dot(yellow, -0.22, -1.90, 0.13),
+		_dot(yellow, 0.22, -1.90, 0.13),
+		_dot(DARK, -0.22, -1.90, 0.06),
+		_dot(DARK, 0.22, -1.90, 0.06),
+		Art.stroke(DARK, Art.arc(Vector2(0.0, -1.70), 0.14, 25.0, 155.0, 10), 0.05, BARE),
+	]
+	return parts
+
+
+## 5 — a white rabbit: long ears with pink inside, pink nose, green dungarees.
+static func _rabbit() -> Array:
+	var white := Color(0.97, 0.96, 0.94)
+	var pink := Color(0.97, 0.64, 0.72)
+	var green := Color(0.30, 0.66, 0.36)
+	var c := Vector2(0.0, -1.78)
+	var parts := [
+		Art.fill(green, Art.rrect(Vector2(-0.22, -0.28), 0.28, 0.52, 0.12)),
+		Art.fill(green, Art.rrect(Vector2(0.22, -0.28), 0.28, 0.52, 0.12)),
+		Art.fill(white, Art.ellipse(Vector2(-0.25, -0.09), 0.23, 0.11)),
+		Art.fill(white, Art.ellipse(Vector2(0.25, -0.09), 0.23, 0.11)),
+		Art.stroke(white, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.22),
+		Art.stroke(white, _v([SHOULDER.x, SHOULDER.y, 0.605, -0.755]), 0.22),
+		Art.fill(white, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.fill(white, Art.ellipse(HAND, 0.14, 0.14)),
+		Art.fill(white, Art.rrect(Vector2(0.0, -0.92), 0.98, 0.96, 0.38)),
+		Art.fill(green, Art.rrect(Vector2(0.0, -0.66), 0.98, 0.52, 0.20), SHINE),
+		Art.fill(green, Art.rrect(Vector2(0.0, -0.98), 0.54, 0.40, 0.08)),
+		Art.stroke(green, _v([-0.24, -1.14, -0.36, -1.34]), 0.08),
+		Art.stroke(green, _v([0.24, -1.14, 0.36, -1.34]), 0.08),
+		_dot(Color(0.99, 0.84, 0.25), -0.18, -1.08, 0.05),
+		_dot(Color(0.99, 0.84, 0.25), 0.18, -1.08, 0.05),
+		Art.fill(white, Art.ellipse(Vector2(-0.20, -2.18), 0.13, 0.30, -8.0)),
+		Art.fill(white, Art.ellipse(Vector2(0.20, -2.18), 0.13, 0.30, 8.0)),
+		Art.fill(pink, Art.ellipse(Vector2(-0.20, -2.18), 0.06, 0.21, -8.0), BARE),
+		Art.fill(pink, Art.ellipse(Vector2(0.20, -2.18), 0.06, 0.21, 8.0), BARE),
+		Art.fill(white, Art.ellipse(c, 0.48, 0.44), SHINE),
+	]
+	parts.append_array(_face(c))
+	parts.append(Art.fill(pink, Art.ellipse(c + Vector2(0.0, 0.07), 0.07, 0.05), BARE))
+	return parts
+
+
+## 6 — grandpa: white side hair and moustache, mustard jumper, brown trousers, green flat cap.
+static func _grandpa() -> Array:
+	var mustard := Color(0.89, 0.70, 0.22)
+	var brown := Color(0.50, 0.34, 0.22)
+	var cap := Color(0.34, 0.56, 0.32)
+	var white := Color(0.96, 0.96, 0.95)
+	var parts := _frame(brown, DARK.lightened(0.2), mustard, SKIN, mustard)
+	parts.append(Art.stroke(mustard.darkened(0.2), _v([-0.46, -0.42, 0.46, -0.42]), 0.08, BARE))
+	parts.append(Art.fill(white, Art.ellipse(Vector2(-0.48, -1.86), 0.13, 0.20)))
+	parts.append(Art.fill(white, Art.ellipse(Vector2(0.48, -1.86), 0.13, 0.20)))
+	parts.append(Art.fill(SKIN, Art.ellipse(HEAD, 0.50, 0.48)))
+	parts.append_array(_face(HEAD))
+	parts.append(Art.fill(white, _blob([-0.24, -1.74, 0.0, -1.80, 0.24, -1.74, 0.12, -1.69, 0.0, -1.72, -0.12, -1.69]), BARE))
+	parts.append(Art.fill(cap, Art.arc(HEAD + Vector2(0.0, -0.02), 0.54, 192.0, 348.0, 18), SHINE))
+	parts.append(Art.fill(cap.darkened(0.15), Art.ellipse(Vector2(0.0, -1.98), 0.58, 0.07)))
+	return parts
+
+
+## 7 — an orange tabby: pointed ears, white muzzle and paws, curled tail, blue scarf.
+static func _cat() -> Array:
+	var orange := Color(0.96, 0.60, 0.24)
+	var stripe := Color(0.80, 0.42, 0.14)
+	var white := Color(0.98, 0.96, 0.92)
+	var blue := Color(0.28, 0.48, 0.88)
+	var parts := [
+		Art.stroke(orange, _curve([0.30, -0.42, 0.66, -0.50, 0.78, -0.82, 0.64, -1.06, 0.50, -0.94]), 0.13),
+		Art.fill(orange, Art.rrect(Vector2(-0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(orange, Art.rrect(Vector2(0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(white, Art.ellipse(Vector2(-0.25, -0.09), 0.22, 0.11)),
+		Art.fill(white, Art.ellipse(Vector2(0.25, -0.09), 0.22, 0.11)),
+		Art.stroke(orange, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.22),
+		Art.stroke(orange, _v([SHOULDER.x, SHOULDER.y, 0.605, -0.755]), 0.22),
+		Art.fill(white, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.fill(white, Art.ellipse(HAND, 0.14, 0.14)),
+		Art.fill(orange, Art.rrect(Vector2(0.0, -0.88), 0.98, 1.02, 0.40), SHINE),
+		Art.fill(white, Art.ellipse(Vector2(0.0, -0.78), 0.26, 0.34), BARE),
+		Art.fill(orange, _v([-0.46, -2.06, -0.40, -2.44, -0.12, -2.24])),
+		Art.fill(orange, _v([0.46, -2.06, 0.40, -2.44, 0.12, -2.24])),
+		Art.fill(orange, Art.ellipse(HEAD, 0.50, 0.44), SHINE),
+		Art.fill(Color(0.97, 0.64, 0.72), _v([-0.38, -2.10, -0.36, -2.32, -0.20, -2.20]), BARE),
+		Art.fill(Color(0.97, 0.64, 0.72), _v([0.38, -2.10, 0.36, -2.32, 0.20, -2.20]), BARE),
+		Art.stroke(stripe, _v([0.0, -2.26, 0.0, -2.12]), 0.05, BARE),
+		Art.stroke(stripe, _v([-0.12, -2.24, -0.10, -2.12]), 0.04, BARE),
+		Art.stroke(stripe, _v([0.12, -2.24, 0.10, -2.12]), 0.04, BARE),
+		Art.fill(white, Art.ellipse(Vector2(0.0, -1.68), 0.24, 0.16), BARE),
+		_dot(DARK, -0.19, -1.88, 0.065),
+		_dot(DARK, 0.19, -1.88, 0.065),
+		Art.fill(Color(0.97, 0.56, 0.64), _v([-0.06, -1.78, 0.06, -1.78, 0.0, -1.72]), BARE),
+		Art.stroke(DARK, Art.arc(Vector2(-0.06, -1.68), 0.06, 20.0, 160.0, 8), 0.03, BARE),
+		Art.stroke(DARK, Art.arc(Vector2(0.06, -1.68), 0.06, 20.0, 160.0, 8), 0.03, BARE),
+		Art.stroke(blue, _v([-0.40, -1.40, 0.40, -1.40]), 0.16),
+		Art.fill(blue, _v([0.14, -1.42, 0.34, -1.42, 0.30, -1.00, 0.16, -1.02])),
+	]
+	return parts
+
+
+## 8 — a penguin: black body, white belly and face, orange beak and feet, red bobble hat.
+static func _penguin() -> Array:
+	var black := Color(0.18, 0.18, 0.24)
+	var white := Color(0.98, 0.98, 0.97)
+	var orange := Color(0.98, 0.62, 0.18)
+	var red := Color(0.90, 0.24, 0.26)
+	var parts := [
+		Art.fill(orange, Art.ellipse(Vector2(-0.26, -0.08), 0.22, 0.10)),
+		Art.fill(orange, Art.ellipse(Vector2(0.26, -0.08), 0.22, 0.10)),
+		Art.fill(black, Art.ellipse(Vector2(-0.62, -0.96), 0.13, 0.40, 18.0)),
+		Art.fill(black, Art.ellipse(Vector2(0.62, -0.96), 0.13, 0.40, -18.0)),
+		Art.fill(black, Art.ellipse(Vector2(0.0, -1.12), 0.66, 1.06)),
+		Art.fill(white, Art.ellipse(Vector2(0.0, -0.78), 0.46, 0.66), BARE),
+		Art.fill(white, Art.ellipse(Vector2(-0.16, -1.72), 0.23, 0.25), BARE),
+		Art.fill(white, Art.ellipse(Vector2(0.16, -1.72), 0.23, 0.25), BARE),
+		_glint(-0.36, -1.40, 0.10, 0.06),
+		_dot(DARK, -0.17, -1.80, 0.065),
+		_dot(DARK, 0.17, -1.80, 0.065),
+		Art.fill(CHEEK, Art.ellipse(Vector2(-0.30, -1.62), 0.08, 0.06), BARE),
+		Art.fill(CHEEK, Art.ellipse(Vector2(0.30, -1.62), 0.08, 0.06), BARE),
+		Art.fill(orange, _v([-0.12, -1.70, 0.12, -1.70, 0.0, -1.56])),
+		Art.fill(red, Art.arc(Vector2(0.0, -2.02), 0.40, 195.0, 345.0, 16)),
+		Art.fill(white.darkened(0.06), Art.rrect(Vector2(0.0, -2.08), 0.78, 0.10, 0.05)),
+		Art.fill(red, Art.ellipse(Vector2(0.0, -2.38), 0.09, 0.09)),
+	]
+	return parts
+
+
+## 9 — an astronaut: white suit with blue trim, round helmet with the visor open
+## on a smiling face, a little pennant patch (no real flag).
+static func _astronaut() -> Array:
+	var suit := Color(0.95, 0.95, 0.97)
+	var trim := Color(0.26, 0.46, 0.86)
+	var boots := Color(0.50, 0.54, 0.62)
+	var visor := Color(0.40, 0.56, 0.78)
+	var parts := _frame(suit, boots, suit, suit, suit)
+	parts.append(Art.stroke(trim, _v([-0.46, -0.46, 0.46, -0.46]), 0.09, BARE))
+	parts.append(Art.stroke(trim, _v([-0.06, -1.20, -0.06, -0.52]), 0.05, BARE))
+	parts.append(Art.fill(Color(0.98, 0.62, 0.18), _v([0.14, -1.18, 0.40, -1.08, 0.14, -0.98]), BARE))
+	parts.append(Art.stroke(trim, _v([-0.66, -0.80, -0.56, -0.80]), 0.06, BARE))
+	parts.append(Art.stroke(trim, _v([0.56, -0.80, 0.66, -0.80]), 0.06, BARE))
+	parts.append(Art.fill(suit, Art.ellipse(HEAD, 0.58, 0.56), SHINE))
+	parts.append(Art.fill(visor, Art.arc(HEAD + Vector2(0, -0.02), 0.50, 200.0, 340.0, 14), BARE))
+	parts.append(Art.fill(SKIN_DEEP, Art.ellipse(HEAD + Vector2(0, 0.08), 0.38, 0.34), BARE))
+	parts.append(Art.fill(DARK.lightened(0.1), Art.arc(HEAD + Vector2(0, 0.02), 0.36, 200.0, 340.0, 12), BARE))
+	parts.append(Art.fill(CHEEK, Art.ellipse(HEAD + Vector2(-0.23, 0.20), 0.07, 0.05), BARE))
+	parts.append(Art.fill(CHEEK, Art.ellipse(HEAD + Vector2(0.23, 0.20), 0.07, 0.05), BARE))
+	parts.append(_dot(DARK, -0.14, -1.76, 0.06))
+	parts.append(_dot(DARK, 0.14, -1.76, 0.06))
+	parts.append(Art.stroke(DARK, Art.arc(HEAD + Vector2(0, 0.18), 0.14, 25.0, 155.0, 10), 0.045, BARE))
+	return parts
+
+
+## 10 — a farmer: straw hat, red checked shirt, blue dungarees, brown boots, freckles.
+static func _farmer() -> Array:
+	var red := Color(0.86, 0.26, 0.24)
+	var check := Color(0.66, 0.14, 0.16)
+	var denim := Color(0.30, 0.46, 0.76)
+	var boots := Color(0.48, 0.30, 0.18)
+	var straw := Color(0.96, 0.84, 0.48)
+	var parts := _frame(denim, boots, red, SKIN, red)
+	var torso := Art.rrect(Vector2(0.0, -0.88), 1.02, 1.02, 0.36)
+	for x in [-0.30, -0.10, 0.10, 0.30]:
+		parts.append_array(_clip_line(check, _v([x, -1.40, x, -0.36]), 0.04, torso))
+	for y in [-1.20, -1.00]:
+		parts.append_array(_clip_line(check, _v([-0.52, y, 0.52, y]), 0.04, torso))
+	parts.append(Art.fill(denim, Art.rrect(Vector2(0.0, -0.60), 1.02, 0.48, 0.18)))
+	parts.append(Art.fill(denim, Art.rrect(Vector2(0.0, -0.92), 0.56, 0.40, 0.08), SHINE))
+	parts.append(Art.stroke(denim, _v([-0.24, -1.10, -0.36, -1.34]), 0.08))
+	parts.append(Art.stroke(denim, _v([0.24, -1.10, 0.36, -1.34]), 0.08))
+	parts.append(_dot(Color(0.99, 0.84, 0.25), -0.18, -1.04, 0.05))
+	parts.append(_dot(Color(0.99, 0.84, 0.25), 0.18, -1.04, 0.05))
+	parts.append(Art.fill(SKIN, Art.ellipse(HEAD, 0.50, 0.48)))
+	parts.append_array(_face(HEAD))
+	for f in [[-0.30, -1.76], [-0.38, -1.72], [-0.28, -1.68], [0.30, -1.76], [0.38, -1.72], [0.28, -1.68]]:
+		parts.append(_dot(Color(0.66, 0.40, 0.24), f[0], f[1], 0.022))
+	parts.append(Art.fill(straw, Art.rrect(Vector2(0.0, -2.30), 0.66, 0.34, 0.14), SHINE))
+	parts.append(Art.fill(red, Art.rrect(Vector2(0.0, -2.17), 0.66, 0.08, 0.03), BARE))
+	parts.append(Art.fill(straw, Art.ellipse(Vector2(0.0, -2.12), 0.84, 0.11)))
+	return parts

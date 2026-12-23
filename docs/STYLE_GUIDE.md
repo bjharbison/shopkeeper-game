@@ -122,6 +122,9 @@ A's motion ideas, kept gentle. The rule for all of it: **movement answers her, i
 | let go on nothing, or a wrong thing | the thing | floats home, settles upright, shadow returns | 0.4 s |
 | hand over | the thing | shrinks into the customer's hands, shadow fades | 0.35 s |
 | asking, or tapped | the customer | squash, hop 24 px, land; the shadow shrinks under the hop | 0.3 s |
+| the right thing arrives | the customer | their own happy move: hop, bounce, sway, wiggle, spin or stretch; the shadow stays on the floor | 0.6 s |
+| after it | the customer | slides out to the left and fades; the next one slides in | 0.3 s, then 0.35 s |
+| a wrong thing | the customer | a small giggle shake, under 3° each way | 0.4 s |
 | waiting on the shelf | each thing | bobs 6 px, each a little out of step | slow, always |
 
 `CarryPose` (`game/scripts/carry_pose.gd`) owns pick up, carry and release. It is tuned for a four-year-old's hand and tested for it: a trembling finger does not rock the thing, a slow drift does not tilt it, a jump across the stage (tap-tap) cannot swing it past the cap, and it behaves the same at any frame rate.

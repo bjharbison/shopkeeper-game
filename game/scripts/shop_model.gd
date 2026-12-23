@@ -32,6 +32,7 @@ var _wrong_attempts: int = 0         ## wrong tries on the CURRENT customer
 var _rng := RandomNumberGenerator.new()
 var _content: Content
 var _theme_id := ""
+var _customers: CustomerQueue        ## who is at the counter (M2-5); its own RNG
 
 
 ## seed_val > 0 makes item choice deterministic (tests pass a fixed seed); 0 means
@@ -51,6 +52,7 @@ func _init(config: GameConfig = null, seed_val: int = 0, content: Content = null
 		_rng.seed = seed_val
 	else:
 		_rng.randomize()
+	_customers = CustomerQueue.new(_content.theme_customers(_theme_id), seed_val + 101 if seed_val > 0 else 0)
 
 
 ## Stock the shelf with distinct items and bring in the first customer.
@@ -89,6 +91,7 @@ func deliver(slot_index: int) -> String:
 		if not is_closing():
 			if _shuffle_every > 0 and round_index % _shuffle_every == 0:
 				_reshuffle_shelf()
+			_customers.advance()
 			new_customer()
 		return "correct"
 	else:
@@ -100,12 +103,16 @@ func theme_id() -> String:
 	return _theme_id
 
 
-## Who is at the counter: the theme's customers in turn, one per round.
+## Who is at the counter: the theme's customers from a shuffled bag
+## (CustomerQueue), never the same one twice running. Steady through wrong tries;
+## the next one comes after a correct delivery that is not the last.
 func customer_id() -> int:
-	var ids := _content.theme_customers(_theme_id)
-	if ids.is_empty():
-		return 1
-	return ids[round_index % ids.size()]
+	return _customers.current()
+
+
+## Fixtures and tests only: that customer is at the counter now.
+func set_customer(id: int) -> void:
+	_customers.set_current(id)
 
 
 func is_closing() -> bool:

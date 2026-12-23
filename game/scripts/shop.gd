@@ -34,6 +34,12 @@ const BUBBLE_Z := 5                  ## above the customer, below a held item (1
 const CUSTOMER_HEAD_UP := 200.0      ## the tail points this far above the customer's middle
 const HOP_PX := 24.0
 
+# Customers coming and going (docs/specs/M2-5.md). M4-2a moves these to Pace.
+const SLIDE_OFF_X := -300.0          ## where a served customer slides out to
+const SLIDE_OUT := 0.3
+const SLIDE_IN := 0.35
+const GIGGLE_SECONDS := 0.4
+
 # --- injected-before-_ready hooks (tests set these; live play leaves them null) ---
 var _provider_override: InputProvider = null
 var _config_override: GameConfig = null
@@ -63,7 +69,8 @@ var _boards: ShelfBoards
 var _customer: Sprite2D
 var _bubble: OrderBubble
 var _prompt: Prompt = Prompt.new()   ## what the customer at the counter is asking for
-var _hop: Tween = null
+var _customer_tween: Tween = null   ## the one customer motion running: hop, move, giggle or slide
+var _customer_base := Vector2.ONE   ## the customer's scale at rest
 var _till_label: Label
 var _coins_root: Node2D
 var _confetti: CPUParticles2D
@@ -217,6 +224,8 @@ func _on_screen_resized() -> void:
 ##   "order_slot": int      the customer asks for the item in this slot
 ##   "rounds_done": int     that many correct deliveries already made; coins drawn
 ##   "wrong_attempts": int  that many wrong items already offered; hint refreshed
+##   "customer": int        that customer is at the counter, asking the same order
+##   "move_t": float        the customer held at that point of their happy move
 ##   "held": { "slot": int, "at": [x, y], "tilt_deg": float }   an item shown
 ##                          lifted at a 0..1 position, leaning (frozen); slot -1
 ##                          means the item that was asked for
@@ -245,6 +254,14 @@ func apply_fixture(state: Dictionary) -> void:
 		for i in maxi(0, int(state["wrong_attempts"])):
 			m.deliver(wrong)
 		_update_hints()
+	if state.has("customer"):
+		m.set_customer(int(state["customer"]))
+		_audio.stop_speech()
+		_present_turn()
+	if state.has("move_t"):
+		var kind := str(_content.customer(m.customer_id()).get("move", "hop"))
+		_pose_customer(CustomerMoves.pose(kind, float(state["move_t"])))
+		_animate_depth(0.0)
 	if state.has("held"):
 		var held: Dictionary = state["held"]
 		var slot := int(held.get("slot", -1))
@@ -373,11 +390,13 @@ func _animate_depth(delta: float) -> void:
 			SoftBlob.place(_shadows[i], _slot_home(i) + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i] * there)
 	if _customer_shadow != null:
 		# The customer's shadow stays on the floor and shrinks under a hop.
+		# It follows her when she slides, and fades with her.
 		var h := Style.CUSTOMER_DISPLAY_PX
-		var up := maxf(0.0, _customer_pos().y - _customer.position.y)
-		SoftBlob.place(_customer_shadow, _customer_pos() + Vector2(0, h * 0.5 + 6.0),
+		var stand := _stand_pos()
+		var up := maxf(0.0, stand.y - _customer.position.y)
+		SoftBlob.place(_customer_shadow, Vector2(_customer.position.x, stand.y + 6.0),
 			Style.CUSTOMER_SHADOW_HALF * h * clampf(1.0 - up / Style.HOP_SHADOW_PX, 0.0, 1.0),
-			Style.SHADOW_REST_STRENGTH if _customer.texture != null else 0.0)
+			(Style.SHADOW_REST_STRENGTH if _customer.texture != null else 0.0) * _customer.modulate.a)
 
 
 ## The pose lets go of a sprite: upright, shelf size, shadow on the shelf layer.
@@ -457,7 +476,7 @@ func _build_view() -> void:
 	_customer_shadow = SoftBlob.make_shadow()
 	add_child(_customer_shadow)
 	_customer = Sprite2D.new()
-	_customer.position = _customer_pos()
+	_customer.position = _stand_pos()   # she turns and stretches about her feet
 	add_child(_customer)
 
 	_coins_root = Node2D.new()
@@ -611,16 +630,32 @@ func _on_delivered_landed(slot: int) -> void:
 	_audio.play("till")
 	_spawn_coin()
 	_update_till()
+	# The customer makes their own happy move (docs/specs/M2-5.md).
+	var t := _start_customer_tween()
+	var kind := str(_content.customer(_customer_no).get("move", "hop"))
+	t.tween_method(func(v: float) -> void: _pose_customer(CustomerMoves.pose(kind, v)), 0.0, 1.0, CustomerMoves.SECONDS)
 	if _session.is_closing():
+		# The last one stays at the counter; the shop closes after the move.
 		SessionState.last_till = _session.till()
 		if not _no_scene_change:
-			get_tree().change_scene_to_file(CLOSING_SCENE)
+			t.tween_callback(func() -> void: get_tree().change_scene_to_file(CLOSING_SCENE))
 		return
-	# Give the little one a beat to enjoy the coin, then bring the next customer.
-	await get_tree().create_timer(0.5).timeout
-	if not is_inside_tree():
-		return
-	_shelf_sprites[slot].z_index = 0
+	# Then slides out to the left and fades, taking the thing she gave; the next
+	# one (already named by the rules) slides in. One chain, so it stops with the
+	# scene and follows Engine.time_scale. Input stays ignored throughout.
+	var spr := _shelf_sprites[slot]
+	t.tween_property(_customer, "position:x", SLIDE_OFF_X, SLIDE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(_customer, "modulate:a", 0.0, SLIDE_OUT)
+	t.parallel().tween_property(spr, "modulate:a", 0.0, SLIDE_OUT)
+	t.tween_callback(func() -> void: _show_customer())
+	t.tween_property(_customer, "position:x", _stand_pos().x, SLIDE_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(_customer, "modulate:a", 1.0, SLIDE_IN)
+	t.tween_callback(_on_next_customer_in.bind(slot))
+
+
+func _on_next_customer_in(slot: int) -> void:
+	if slot < _shelf_sprites.size():
+		_shelf_sprites[slot].z_index = 0
 	if _session.activity_index() != _activity_index:
 		_rebuild_for_activity()
 	_refresh_shelf()
@@ -632,6 +667,7 @@ func _reject(slot: int, lines: PackedStringArray) -> void:
 	# Kind, never "wrong": a giggle, the customer names what she gave, then asks
 	# again in the same words. The lines queue, so neither cuts the other off.
 	_audio.play("giggle")
+	_giggle_customer()
 	for line in lines:
 		_audio.say(line, _customer_no)
 	_audio.say(_prompt.line_slug, _customer_no)
@@ -655,14 +691,9 @@ func _return_to_slot(slot: int, play_boing: bool) -> void:
 
 # ---------------------------------------------------------------- customer / shelf
 func _present_turn() -> void:
+	_show_customer()
 	var act := _session.current()
 	var p := act.prompt()
-	var ds := act.dests()
-	if not ds.is_empty():
-		var cust_tex := AssetLibrary.texture(String(ds[0]["sprite"]))
-		if cust_tex != null:
-			_customer.texture = cust_tex
-			_customer.scale = _fit_scale(cust_tex, Style.CUSTOMER_DISPLAY_PX)
 	# The order is said and shown: one Prompt feeds the voice and the bubble.
 	_prompt = p
 	if p.speaker > 0:
@@ -727,13 +758,58 @@ func _on_customer_tapped() -> void:
 
 
 func _hop_customer() -> void:
-	if _hop != null and _hop.is_valid():
-		_hop.kill()
-	var home := _customer_pos()
-	_customer.position = home
-	_hop = create_tween()
-	_hop.tween_property(_customer, "position:y", home.y - HOP_PX, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_hop.tween_property(_customer, "position:y", home.y, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _busy:
+		return   # never cut the hand-over chain short
+	var home := _stand_pos()
+	var t := _start_customer_tween()
+	t.tween_property(_customer, "position:y", home.y - HOP_PX, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(_customer, "position:y", home.y, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## A wrong thing: the same small shake for everyone.
+func _giggle_customer() -> void:
+	if _busy:
+		return
+	var t := _start_customer_tween()
+	t.tween_method(func(v: float) -> void: _pose_customer(CustomerMoves.giggle(v)), 0.0, 1.0, GIGGLE_SECONDS)
+
+
+## Show who is at the counter: the turn's customer, or the picture given
+## (tests). She stands on the bottom edge of her picture, whatever its size.
+func _show_customer(tex: Texture2D = null) -> void:
+	if tex == null:
+		var ds := _session.current().dests()
+		if ds.is_empty():
+			return
+		tex = AssetLibrary.texture(String(ds[0]["sprite"]))
+		if tex == null:
+			return
+	_customer.texture = tex
+	_customer_base = _fit_scale(tex, Style.CUSTOMER_DISPLAY_PX)
+	_customer.scale = _customer_base
+	_customer.offset = Vector2(0, -tex.get_height() * 0.5)
+
+
+## One customer motion at a time: kill the last and start from rest.
+func _start_customer_tween() -> Tween:
+	if _customer_tween != null and _customer_tween.is_valid():
+		_customer_tween.kill()
+	_customer_at_rest()
+	_customer_tween = create_tween()
+	return _customer_tween
+
+
+func _customer_at_rest() -> void:
+	_customer.position = _stand_pos()
+	_customer.rotation = 0.0
+	_customer.scale = _customer_base
+	_customer.modulate.a = 1.0
+
+
+func _pose_customer(pose: Dictionary) -> void:
+	_customer.position = _stand_pos() + (pose.get("offset", Vector2.ZERO) as Vector2)
+	_customer.rotation = float(pose.get("rotation", 0.0))
+	_customer.scale = _customer_base * (pose.get("scale", Vector2.ONE) as Vector2)
 
 
 func _refresh_shelf() -> void:
@@ -774,6 +850,12 @@ func _slot_home(i: int) -> Vector2:
 func _customer_pos() -> Vector2:
 	var dz := _zones.customer_zone()
 	return Vector2((dz.position.x + dz.size.x * 0.5) * DESIGN.x, DESIGN.y * 0.55)
+
+
+## Where the customer's feet stand: the bottom of the figure drawn around
+## _customer_pos(). The node rests here (it is pivoted at the feet).
+func _stand_pos() -> Vector2:
+	return _customer_pos() + Vector2(0, Style.CUSTOMER_DISPLAY_PX * 0.5)
 
 
 func _item_scale() -> Vector2:

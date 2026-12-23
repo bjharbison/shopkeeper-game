@@ -22,13 +22,7 @@
 			"apple",
 			"hat"
 		],
-		"customers": [
-			1,
-			2,
-			3,
-			4,
-			5
-		]
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
 		"id": "fruit_stand",
@@ -55,13 +49,7 @@
 			"apple",
 			"strawberry"
 		],
-		"customers": [
-			1,
-			2,
-			3,
-			4,
-			5
-		]
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
 		"id": "bakery",
@@ -88,13 +76,7 @@
 			"bread",
 			"cookie"
 		],
-		"customers": [
-			1,
-			2,
-			3,
-			4,
-			5
-		]
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
 		"id": "toy_shop",
@@ -121,13 +103,7 @@
 			"teddy",
 			"duck"
 		],
-		"customers": [
-			1,
-			2,
-			3,
-			4,
-			5
-		]
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
 		"id": "pet_shop",
@@ -154,12 +130,6 @@
 			"fish",
 			"turtle"
 		],
-		"customers": [
-			1,
-			2,
-			3,
-			4,
-			5
-		]
+		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	}
 ]

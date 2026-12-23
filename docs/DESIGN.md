@@ -90,7 +90,7 @@ these names.
 | Folder (`game/assets/…`) | Slug / filename | What it is |
 | --- | --- | --- |
 | `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (41 today; drawn by `tools/gen_sprites.sh`, and a painted file of the same name replaces a drawing) |
-| `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (today 1..5); the file is the customer's `slug` |
+| `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (1..10; drawn by `tools/gen_sprites.sh --customers`); the file is the customer's `slug` |
 | `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave) |
 | `sprites/` | `coin.png` | the till coin |
 | `backgrounds/` | `shop.png` | shop interior (title, and the corner shop) |
@@ -125,7 +125,7 @@ Resolution rules (`AssetLibrary`):
   with no voice on the device, or `tts="off"`, the line is silent. Clips play
   at their natural speed and pitch. Lines queue: one at a time, never cut off.
 - **Per-customer voice (optional).** `order_<id>_c<n>.ogg` / `thanks_c<n>.ogg`
-  (and `oops_<id>_c<n>.ogg`; customer `n` = 1..5) are preferred over the shared line when present — this is
+  (and `oops_<id>_c<n>.ogg`; customer `n` = 1..10) are preferred over the shared line when present — this is
   how "one voice per character" and name-baked lines ("thanks, Rose!") ship with
   no code change.
 

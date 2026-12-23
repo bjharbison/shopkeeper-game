@@ -9,6 +9,9 @@ extends SceneTree
 ##                  listed, so art Brian has dropped in is safe)
 ##   --out=DIR      default res://assets/sprites
 ##   --sheet=PATH   also save one contact sheet of every item asked for
+##   --customers    paint the customers instead (docs/specs/M2-5.md):
+##                  customer_<id>.png, 300x420; --only takes ids (--only=3,7)
+##                  and --sheet lays them out five to a row
 ##   --backgrounds  paint the shop backgrounds instead (docs/specs/M2-4b.md):
 ##                  each theme's `background` in its colour and its
 ##                  `closing_background` at sunset, to res://assets/backgrounds
@@ -21,6 +24,10 @@ const SpriteArtCls := preload("res://scripts/dev/sprite_art.gd")
 const DRAW_PX := 512
 const SHEET_TAN := Color(0.76, 0.66, 0.53)
 const SHEET_COLUMNS := 10
+const CUSTOMER_CANVAS := Vector2i(600, 840)
+const CUSTOMER_UNIT_PX := 320.0
+const CUSTOMER_FEET := Vector2(300, 820)
+const CUSTOMER_SHEET_COLUMNS := 5
 
 
 class BackgroundPainter extends Node2D:
@@ -32,6 +39,13 @@ class BackgroundPainter extends Node2D:
 		SpriteArtCls.paint_background(self, color, sunset, lift)
 
 
+class CustomerPainter extends Node2D:
+	var parts: Array = []
+
+	func _draw() -> void:
+		Art.paint(self, parts, Transform2D(0.0, Vector2(CUSTOMER_UNIT_PX, CUSTOMER_UNIT_PX), 0.0, CUSTOMER_FEET), Art.Mode.SHADED, Style.OUTLINE_PX_AT_512)
+
+
 class Painter extends Node2D:
 	var parts: Array = []
 
@@ -41,7 +55,7 @@ class Painter extends Node2D:
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -53,6 +67,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["sheet"] = a.substr(8)
 		elif a == "--backgrounds":
 			o["backgrounds"] = true
+		elif a == "--customers":
+			o["customers"] = true
 	if o["out"] == "":
 		o["out"] = "res://assets/backgrounds" if o["backgrounds"] else "res://assets/sprites"
 	return o
@@ -66,6 +82,9 @@ func _run() -> void:
 	var o := parse(OS.get_cmdline_user_args())
 	if o["backgrounds"]:
 		await _run_backgrounds(o)
+		return
+	if o["customers"]:
+		await _run_customers(o)
 		return
 	var ids: PackedStringArray = SpriteArtCls.item_ids()
 	if not o["only"].is_empty():
@@ -145,6 +164,63 @@ func _run_backgrounds(o: Dictionary) -> void:
 		if img.save_png(path) != OK:
 			return _fail("could not save %s" % path)
 		wrote += 1
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
+
+
+func _run_customers(o: Dictionary) -> void:
+	var ids: PackedInt32Array = SpriteArtCls.customer_ids()
+	if not o["only"].is_empty():
+		var picked := PackedInt32Array()
+		for s in o["only"]:
+			if not s.is_valid_int() or not ids.has(int(s)):
+				return _fail("unknown customer '%s'" % s)
+			picked.append(int(s))
+		ids = picked
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var wrote := 0
+	var skipped := PackedStringArray()
+	var pictures := []
+	for id in ids:
+		var path := str(o["out"]).path_join("customer_%d.png" % id)
+		var keep: bool = FileAccess.file_exists(path) and not o["force"]
+		if keep:
+			skipped.append(str(id))
+			if o["sheet"] == "":
+				continue
+		var vp := SubViewport.new()
+		vp.size = CUSTOMER_CANVAS
+		vp.transparent_bg = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var painter := CustomerPainter.new()
+		painter.parts = SpriteArtCls.customer_parts(id)
+		vp.add_child(painter)
+		root.add_child(vp)
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var img := vp.get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(Style.CUSTOMER_PX.x, Style.CUSTOMER_PX.y, Image.INTERPOLATE_LANCZOS)
+		vp.queue_free()
+		pictures.append(img)
+		if keep:
+			continue
+		if img.save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
+	if o["sheet"] != "":
+		var px := Style.CUSTOMER_PX
+		var cols := mini(CUSTOMER_SHEET_COLUMNS, pictures.size())
+		var rows := ceili(float(pictures.size()) / CUSTOMER_SHEET_COLUMNS)
+		var sheet := Image.create(px.x * cols, px.y * rows, false, Image.FORMAT_RGBA8)
+		sheet.fill(SHEET_TAN)
+		for i in pictures.size():
+			sheet.blend_rect(pictures[i], Rect2i(Vector2i.ZERO, px), Vector2i(i % CUSTOMER_SHEET_COLUMNS * px.x, i / CUSTOMER_SHEET_COLUMNS * px.y))
+		if sheet.save_png(o["sheet"]) != OK:
+			return _fail("could not save %s" % o["sheet"])
 	if not skipped.is_empty():
 		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
 	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
