@@ -525,3 +525,15 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing new. Still open: the repository secret `ANDROID_KEY_PASSWORD` before the first APK (M5-1c); say so before M5-2b if the Android package name should change; freeze the ComfyUI style stem when he first runs it.
 - **Progress:** 29 of 58 backlog items done.
 - **Next:** Tomorrow's Design run reads the playtest notes, re-reads `M1-4b` against `main` (written before M2-5's code landed), then `M3-4`, `M3-5`, `M3-6`, `M3-12` as planned. Next Build run takes M1-4b, then the M2 checkpoint build (M2-7).
+
+
+## 2026-12-23 — with Brian, in chat
+
+- **Item:** M2-12, two till fixes Brian asked for after watching a recording of the bot. On `main` (7b3c714). Suite 1033 → 1044 assertions, green.
+- **What changed:** the coin count sits on a cream plate at the right end of the counter with a small coin picture instead of "¤"; the row of ten coins ends before the plate (`_till_rect`, `_coin_pos` in `shop.gd`), whatever `drop_zone_size` is. The plate uses `AssetLibrary.texture("coin")`, so the new coin of M1-4b shows there too. New fixture `shop_full_till` (nine coins); the fixture list is 30.
+- **Not changed:** past ten coins the row still starts again on top of itself, as before (`rounds_per_session` ships as 10).
+- **Looked at:** `shop_full_till` at 1920x1080 and 1280x800, `shop_bubble_wide` at 1280x800.
+- **Bot:** all five `run_tests.sh` sessions `BOT ok`, `PACK ok`.
+- **Failed:** nothing.
+- **Progress:** 30 of 59 backlog items done.
+- **Next:** unchanged: M1-4b, then the M2 checkpoint build (M2-7).
