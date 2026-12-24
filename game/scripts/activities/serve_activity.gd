@@ -7,6 +7,7 @@ extends Activity
 
 var _model: ShopModel
 var _content: Content
+var _clear_after := 3   ## wrong tries before the other things step back (help_clear_after)
 
 
 func id() -> String:
@@ -15,7 +16,9 @@ func id() -> String:
 
 func start(ctx: Dictionary) -> void:
 	_content = ctx.get("content") if ctx.get("content") != null else Content.builtin()
-	_model = ShopModel.new(ctx.get("config"), int(ctx.get("seed", 0)), _content, String(ctx.get("theme_id", "corner_shop")))
+	var cfg: GameConfig = ctx.get("config")
+	_clear_after = cfg.help_clear_after if cfg != null else 3
+	_model = ShopModel.new(cfg, int(ctx.get("seed", 0)), _content, String(ctx.get("theme_id", "corner_shop")))
 	_model.rounds_total = int(ctx.get("turns", _model.rounds_total))
 	_model.start()
 
@@ -64,11 +67,8 @@ func thanks_line() -> String:
 func hint() -> Dictionary:
 	if _model == null:
 		return super.hint()
-	var strength := 0
-	if _model.wrong_attempts() > 0:
-		strength = 2
-	elif _model.should_hint():
-		strength = 1
+	# Help grows with each wrong try (docs/specs/M2-6.md).
+	var strength := TurnHelp.strength(_model.should_hint(), _model.wrong_attempts(), _clear_after)
 	return {"source": _model.order_slot(), "dest": 0, "strength": strength}
 
 

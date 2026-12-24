@@ -33,6 +33,8 @@ it.
 | Gets the item but it won't "arrive" at the customer | `drop_zone_size` | **up** (0.33 → 0.45) |
 | Grabs the wrong item next to the one she wanted | `hit_box_size` | **down** a little, or `items_on_shelf` **down** |
 | Can't tell which item to fetch | `hint_glow` `"on"`, `hint_rounds` | **up** (glow lasts more rounds) |
+| She seems stuck, just watches | `idle_repeat_seconds` | **down** (help comes sooner): after this many quiet seconds the customer asks again, after twice that the right thing wiggles; the attract pause never comes before the wiggle |
+| Keeps offering wrong things | `help_clear_after` | **down** (→ 2): after this many wrong tries the other things step back and only the right one is left |
 | Too easy, breezes through | `items_on_shelf` **up** (→ 8), `hint_glow` `"off"` | harder to find |
 | Frustrated, too hard | `items_on_shelf` **down** (→ 3), `hit_box_size` **up** | fewer, bigger targets |
 | Loses interest before the end | `rounds_per_session` | **down** (→ 5 or 6) |
@@ -72,7 +74,9 @@ deliveries before "closing time." This is the session-length / attention dial.
 Fewer = easier to find the right one; more = a harder search.
 
 **`hint_glow`** — default `"on"` (`"on"`/`"off"`). Whether the correct item glows
-as a hint.
+softly from the start of a turn, in the first rounds. Whatever this says, help
+grows inside a turn: one wrong try gives the soft glow, two the strong glow with
+a wiggle (the others dim), and `help_clear_after` tries leave only the right one.
 
 **`hint_rounds`** — default `3`, minimum `0`. How many opening rounds the glow
 lasts before the training wheels come off. Raise it if she needs the hint longer;
@@ -90,7 +94,16 @@ same one twice running.
 
 **`idle_repeat_seconds`** — default `8`, range `3`–`60`. On the start screen, how
 long it waits without a touch before saying "Let's open a shop!" again (the
-buttons hop as it does). Raise it if the repeats annoy her.
+buttons hop as it does). In the shop, how many quiet seconds before the customer
+asks for the order again (with a hop and the bubble's pulse); after twice that
+the right thing wiggles. Quiet counts only while she could act: not while a line
+is spoken, not while she holds something. Raise it if the repeats annoy her; the
+attract pause then waits at least two and a half times this, so the wiggle
+always comes first.
+
+**`help_clear_after`** — default `3`, range `2`–`5`. Wrong tries in one turn
+before the other things shrink, fade and cannot be picked up, so only the right
+one is left to hand over. She still makes the delivery herself.
 
 **`voice_speed`** — default `0.9`, range `0.5`–`2.0`. How fast the device's
 built-in speech talks. Customers now speak every line: the order ("Can I have an

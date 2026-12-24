@@ -49,8 +49,8 @@ func _shop(obs: Dictionary) -> Dictionary:
 	for s in sources:
 		if prompt.has((s as Dictionary).get("sprite", "")):
 			right.append(s)
-		else:
-			others.append(s)
+		elif not bool((s as Dictionary).get("blocked", false)):
+			others.append(s)   # a stepped-back thing cannot be picked (docs/specs/M2-6.md)
 	if right.is_empty():
 		return {"kind": "wait"}
 	var key := str(prompt)

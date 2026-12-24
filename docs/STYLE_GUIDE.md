@@ -125,6 +125,9 @@ A's motion ideas, kept gentle. The rule for all of it: **movement answers her, i
 | the right thing arrives | the customer | their own happy move: hop, bounce, sway, wiggle, spin or stretch; the shadow stays on the floor | 0.6 s |
 | after it | the customer | slides out to the left and fades; the next one slides in | 0.3 s, then 0.35 s |
 | a wrong thing | the customer | a small giggle shake, under 3° each way | 0.4 s |
+| quiet for `idle_repeat_seconds` | the customer | the asking hop | 0.3 s |
+| help: quiet for twice that, or two wrong tries | the right thing | rocks 7° each way, three times a second | until she touches it or the turn ends |
+| help: three wrong tries | the other things | shrink to 0.6, fade and rise 30 px; their shadows fade with them | 0.3 s |
 | waiting on the shelf | each thing | bobs 6 px, each a little out of step | slow, always |
 
 `CarryPose` (`game/scripts/carry_pose.gd`) owns pick up, carry and release. It is tuned for a four-year-old's hand and tested for it: a trembling finger does not rock the thing, a slow drift does not tilt it, a jump across the stage (tap-tap) cannot swing it past the cap, and it behaves the same at any frame rate.
@@ -132,7 +135,7 @@ A's motion ideas, kept gentle. The rule for all of it: **movement answers her, i
 Limits:
 
 - Nothing flashes or strobes. Nothing moves faster than a hand could.
-- Nothing on screen moves for more than half a second unless she caused it, except the shelf bob and the attract wave.
+- Nothing on screen moves for more than half a second unless she caused it, except the shelf bob, the attract wave and the help wiggle on the one right thing.
 - Ease in and out. No linear slides, no hard stops.
 - A lean tells her "this is moving", never "this is wrong". Wrong answers get the same float home as a miss.
 
@@ -174,7 +177,7 @@ Mixing is expected: some things painted, some drawn. Checks 2 to 4 are what keep
 - **Cover test:** cover everything but one thing and ask "what is it?". The answer is its name.
 - **Neighbour test:** look-alikes side by side differ in shape, not just colour.
 - **Layer test:** nothing in a nearer layer hides a thing she needs (the bubble's picture, any shelf thing, the customer's face).
-- **Still test:** leave the screen alone for ten seconds. Only the shelf bob moves.
+- **Still test:** leave the screen alone for seven seconds (less than `idle_repeat_seconds`). Only the shelf bob moves. After that the game is helping: the customer asks again at 8 s and the right thing rocks from 16 s.
 - Targets are unchanged: looks never move or shrink what she can touch (`docs/specs/M0-9.md`, hard boundary 10).
 
 ## 12. Where it lives

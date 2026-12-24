@@ -42,6 +42,7 @@ var _was_down: bool = false
 var _tap_down_pos: Vector2 = Vector2.ZERO
 var _press_pos: Vector2 = Vector2.ZERO      ## where this press began
 var _press_touched_item: bool = false       ## an item was held or grabbed during this press
+var _blocked := PackedInt32Array()          ## sources that cannot be picked up (docs/specs/M2-6.md)
 
 
 func _init(zones: Zones, mode: String = "drag") -> void:
@@ -62,6 +63,16 @@ func held_slot() -> int:
 func reset() -> void:
 	_held = -1
 	_was_down = false
+
+
+## These sources cannot be grabbed; [] clears. A held item is never dropped by
+## this call. A point inside only blocked hit boxes is empty space.
+func set_blocked(slots: PackedInt32Array) -> void:
+	_blocked = slots.duplicate()
+
+
+func is_blocked(slot: int) -> bool:
+	return _blocked.has(slot)
 
 
 ## Feed one Pointer sample. Safe to call every frame with the latest sample.
@@ -110,7 +121,7 @@ func _handle_tap(pos: Vector2) -> void:
 	if _zones.dest_at(pos) >= 0:
 		_release_at(pos)                       # second tap on a destination → place it
 		return
-	var j := _zones.item_at(pos)
+	var j := _zones.item_at(pos, _blocked)
 	if j >= 0 and j != _held:
 		# Tapped a different item: put the current one back, pick up the new one.
 		var old := _held
@@ -132,7 +143,7 @@ func _maybe_customer_tap(press: Vector2, release: Vector2) -> void:
 func _try_grab(pos: Vector2) -> void:
 	if _held >= 0:
 		return
-	var i := _zones.item_at(pos)
+	var i := _zones.item_at(pos, _blocked)
 	if i >= 0:
 		_grab(i, pos)
 

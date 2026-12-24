@@ -36,6 +36,10 @@ var _wrong_total := 0
 var _mode := "drag"
 var _started_ms := 0
 var _finished := false
+## --bot-log-speech: every slug the shop was asked to say, in order.
+var _speech: PackedStringArray = []
+var _speech_scene: Node = null
+var _speech_seen := 0
 
 
 func setup(args: Dictionary) -> BotRun:
@@ -79,6 +83,8 @@ func _process(delta: float) -> void:
 	if scene != null and scene.has_method("bot_observe"):
 		obs = scene.bot_observe()
 	if obs.get("screen", "") == "shop":
+		if _args.get("bot_log_speech", false):
+			_copy_speech(scene)
 		_mode = str(obs.get("mode", _mode))
 		_rounds_total = int(obs.get("rounds_total", _rounds_total))
 		_wrong_total = int(obs.get("wrong_total", _wrong_total))
@@ -108,6 +114,22 @@ func _process(delta: float) -> void:
 			_acted()
 
 
+## New entries of the shop's spoken log (the shop is gone by the closing screen).
+func _copy_speech(scene: Node) -> void:
+	if scene != _speech_scene:
+		_speech_scene = scene
+		_speech_seen = 0
+	if not scene.has_method("audio"):
+		return
+	var audio: Node = scene.audio()
+	if audio == null:
+		return
+	var log: Array = audio.spoken_log()
+	for k in range(_speech_seen, log.size()):
+		_speech.append(str((log[k] as Dictionary).get("slug", "")))
+	_speech_seen = log.size()
+
+
 func _acted() -> void:
 	actions += 1
 	_acting = true
@@ -126,6 +148,8 @@ func _finish(ok: bool, reason: String, code: int) -> void:
 	print(result_line({"ok": ok, "reason": reason, "theme": SessionState.theme_id, "seed": _seed, "mode": _mode,
 		"rounds": _till, "rounds_total": _rounds_total, "wrong": _wrong_total, "actions": actions,
 		"game_seconds": game_seconds, "max_idle": max_idle}))
+	if _args.get("bot_log_speech", false):
+		print("SPEECH " + ",".join(_speech))
 	Engine.time_scale = 1.0
 	get_tree().quit(code)
 

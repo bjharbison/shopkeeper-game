@@ -32,7 +32,11 @@ a warm pool of light behind the customer says "bring it here" and brightens as a
 carried thing comes near. Things stand on soft shadows; a picked-up thing grows a
 little, leans into its travel and its shadow drops away (style B with A's motion,
 `docs/STYLE_GUIDE.md`). No fail state: a wrong item just makes the customer giggle and ask
-again, with the right item glowing. No timer, no score that goes down. Every
+again, and the help grows one step each time: the right item glows softly, then
+strongly with a wiggle while the others dim, and on the third try the others
+step back so only the right one is left. If she is quiet, the customer asks
+again after `idle_repeat_seconds` and the right item wiggles after twice that
+(`docs/specs/M2-6.md`). No timer, no score that goes down. Every
 difficulty knob — hit-box size, round count, items on shelf, voice speed — lives
 in `config.cfg`, never in code.
 

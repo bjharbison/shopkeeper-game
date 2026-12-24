@@ -49,11 +49,11 @@ The three `.tscn` files are one root node with a script each. Every view is buil
 
 ### One round, end to end
 
-1. `shop.gd._present_customer` asks the model who is next (`ShopModel.customer_id()`, the theme's customers in turn; since M2-2) and shows that customer's sprite slug from `data/customers.json`, asks `ShopAudio.play_order(item, n)`, and lights the hint if `ShopModel.should_hint()`.
+1. `shop.gd._present_turn` sets the help's quiet clock back (`TurnHelp`, M2-6), asks the current activity for its prompt (the customer and the order; the theme's customers in turn since M2-2), shows that customer's sprite slug from `data/customers.json`, says the order line, and works out the help's look (`_update_hints`).
 2. Each frame `_pump_provider` drains `provider.poll()`. Samples go to `Attract` and, unless the celebration is running or the game is attracting, to `Select.feed`.
 3. `Select` emits `item_grabbed(slot)`, `item_moved(pos)`, `item_released(slot, delivered)`. `delivered` only means "let go over the customer strip".
-4. On a delivered release `shop.gd` calls `ShopModel.deliver(slot)`: `"correct"` → till +1, next round, maybe a reshuffle; `"wrong"` → nothing changes except `wrong_attempts`, which makes the hint stronger.
-5. The view plays it: cheer, thanks, confetti, coin, then after 0.5 s the next customer; or giggle and the item floats home.
+4. On a delivered release `shop.gd` asks the session to place it: `"correct"` → till +1, next round, maybe a reshuffle; `"wrong"` → nothing changes except `wrong_attempts`, which raises `TurnHelp.strength` one step (soft glow, strong glow and wiggle, then the others blocked in `Select`).
+5. The view plays it: cheer, thanks, confetti, coin, the customer's happy move, then M2-5's hand-over chain slides the next customer in; or giggle and the item floats home. Meanwhile `_update_help` ticks the quiet clock while she could act: the order again at `idle_repeat_seconds`, the wiggle at twice that.
 6. When `ShopModel.is_closing()` the view stores `SessionState.last_till` and changes scene.
 
 ### Seams that must stay
@@ -177,7 +177,7 @@ var wrong_total: int                                 # every "again"; nothing in
 - Destinations obey `hit_box_size` and edge margins exactly like sources.
 - The session plan is a list of entries (a constant list in M2-3). M3-9 computes it from the minutes setting and her measured pace (`SessionPlanner`, `docs/specs/M3-9.md`); there is no `data/sessions.json`.
 - The other activities (specs of 2026-12-15): `docs/specs/M3-4.md` lays their frame on this interface: `ActivityLayout` (where an activity's things and places are), `slot_centers()`, `host()`, `manners()` (quieter turns), `coins()`, a hint that can sit on a place (`"on": "dest"`), and `BinsActivity`, one set of rules for "one thing at a time into the right place" that restock (M3-4), bagging (M3-6) and the shape box (M3-12) share. Coins in the till (M3-5) is a counting `Turn` with the till as its one place.
-- A turn never ends on a timer. Idle help (M2-6) is a rule object like `Attract`: quiet → repeat the prompt → wiggle the hint.
+- A turn never ends on a timer. Idle help (M2-6, built) is a rule object like `Attract`, `TurnHelp` (`game/scripts/turn_help.gd`): quiet → repeat the prompt → wiggle the hint, and wrong tries → strength → `TurnHelp.shown()`, the look. Every activity's `hint()` feeds the same `shown()`.
 
 ### 2.5 A view that can be swapped (M1-1 proves it, M1-4 applies it)
 

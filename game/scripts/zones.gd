@@ -129,10 +129,12 @@ func in_customer_zone(pos: Vector2) -> bool:
 ## Which slot's hit box is under pos? Returns the slot index, or -1 for none.
 ## With big overlapping hit boxes, the NEAREST slot center among those whose box
 ## contains pos wins, so a drop between two items resolves to the closer one.
-func item_at(pos: Vector2) -> int:
+func item_at(pos: Vector2, skip: PackedInt32Array = PackedInt32Array()) -> int:
 	var best := -1
 	var best_d := INF
 	for i in _slot_centers.size():
+		if skip.has(i):
+			continue   # a slot that cannot be picked (help, docs/specs/M2-6.md)
 		if slot_rect(i).has_point(pos):
 			var d := _slot_centers[i].distance_squared_to(pos)
 			if d < best_d:

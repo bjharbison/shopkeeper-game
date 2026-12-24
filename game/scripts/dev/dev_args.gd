@@ -14,6 +14,7 @@ extends RefCounted
 ##   --bot-mistakes=R    share of kind mistakes, clamped 0..0.5, default 0.2
 ##   --bot-speed=X       Engine.time_scale for the run, clamped 1..20, default 8
 ##   --bot-max-seconds=S game-time limit, default 600
+##   --bot-log-speech    after the result line, print one SPEECH line: every slug the shop said
 ##   --theme=ID          open this shop, whatever the theme knob says (docs/specs/M2-4a.md)
 ##   --mode=drag|tap_tap overrides interaction_mode for this run
 ##   --asset-check       print what the game can find as one ASSETS line and quit
@@ -48,6 +49,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["fixtures"] = true
 		elif a == "--bot":
 			o["bot"] = true
+		elif a == "--bot-log-speech":
+			o["bot_log_speech"] = true
 		elif a == "--asset-check":
 			o["asset_check"] = true
 		elif a.begins_with("--bot-seed="):

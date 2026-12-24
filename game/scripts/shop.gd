@@ -60,6 +60,14 @@ var _ignore_until_up := false
 
 var _attract: Attract
 var _corner: CornerHold
+## Help inside a turn (docs/specs/M2-6.md): the quiet clock, and the look worked
+## out by _update_hints() and drawn every frame by _animate_idle().
+var _help: TurnHelp
+var _press_down := false               ## the last present sample's `down`, for press edges
+var _look: Dictionary = {}             ## TurnHelp.shown(...) as applied
+var _look_source := -1                 ## the right thing's slot for that look
+var _back := 0.0                       ## 0 on the shelf .. 1 stepped back (the others, at full help)
+var _back_tween: Tween = null
 
 var _audio: ShopAudio
 var _content: Content
@@ -155,7 +163,9 @@ func _ready() -> void:
 	_select.item_released.connect(_on_item_released)
 	_select.customer_tapped.connect(_on_customer_tapped)
 
-	_attract = Attract.new(_config.attract_idle_seconds)
+	# The attract pause never comes before the wiggle (docs/specs/M2-6.md).
+	_attract = Attract.new(maxf(_config.attract_idle_seconds, 2.5 * _config.idle_repeat_seconds))
+	_help = TurnHelp.new(_config.idle_repeat_seconds)
 	_corner = CornerHold.new(_config.parent_exit_hold_seconds)
 
 	_audio = ShopAudio.new()
@@ -223,9 +233,11 @@ func _on_screen_resized() -> void:
 ## through the model. Keys, all optional, applied in this order:
 ##   "order_slot": int      the customer asks for the item in this slot
 ##   "rounds_done": int     that many correct deliveries already made; coins drawn
-##   "wrong_attempts": int  that many wrong items already offered; hint refreshed
+##   "wrong_attempts": int  that many wrong items already offered
 ##   "customer": int        that customer is at the counter, asking the same order
 ##   "move_t": float        the customer held at that point of their happy move
+##   "quiet_step": int      the help's quiet step (2 = the right thing wiggles);
+##                          then, key or no key, the help's look is put on at once
 ##   "held": { "slot": int, "at": [x, y], "tilt_deg": float }   an item shown
 ##                          lifted at a 0..1 position, leaning (frozen); slot -1
 ##                          means the item that was asked for
@@ -253,7 +265,6 @@ func apply_fixture(state: Dictionary) -> void:
 		var wrong := (m.order_slot() + 1) % m.items_on_shelf
 		for i in maxi(0, int(state["wrong_attempts"])):
 			m.deliver(wrong)
-		_update_hints()
 	if state.has("customer"):
 		m.set_customer(int(state["customer"]))
 		_audio.stop_speech()
@@ -262,6 +273,11 @@ func apply_fixture(state: Dictionary) -> void:
 		var kind := str(_content.customer(m.customer_id()).get("move", "hop"))
 		_pose_customer(CustomerMoves.pose(kind, float(state["move_t"])))
 		_animate_depth(0.0)
+	# After every block that calls _present_turn() (which sets the quiet clock back).
+	if state.has("quiet_step"):
+		_help.set_quiet_step(int(state["quiet_step"]))
+	_update_hints(true)
+	_animate_idle(0.0)
 	if state.has("held"):
 		var held: Dictionary = state["held"]
 		var slot := int(held.get("slot", -1))
@@ -295,7 +311,7 @@ func bot_observe() -> Dictionary:
 	var sources: Array = []
 	for src in act.sources():
 		var i := int(src["slot"])
-		sources.append({"slot": i, "sprite": src["sprite"], "at": _zones.slot_center(i)})
+		sources.append({"slot": i, "sprite": src["sprite"], "at": _zones.slot_center(i), "blocked": _select.is_blocked(i)})
 	var dests: Array = []
 	for d in act.dests():
 		var j := int(d["slot"])
@@ -322,6 +338,7 @@ func _process(delta: float) -> void:
 	_animate_idle(delta)
 	_animate_depth(delta)
 	_update_attract(delta)
+	_update_help(delta)
 
 
 func _pump_provider(delta: float) -> void:
@@ -333,12 +350,23 @@ func _pump_provider(delta: float) -> void:
 		if not p.present:
 			_attract.notice_absent()           # camera: room empty → attract now
 		else:
+			# Any press edge sets the quiet clock back, whether or not the press
+			# reaches the gesture machine (docs/specs/M2-6.md).
+			if p.down and not _press_down:
+				_help.reset()
+				if not _busy:
+					_update_hints()   # a wiggle that only quiet had started ends with the touch
+			_press_down = p.down
 			var resumed := _attract.notice_activity()
 			# The touch that wakes the shop from the attract pause does nothing
 			# else: the rest of that press is skipped until she lifts, so a
 			# finger resting on a thing picks nothing up.
 			if resumed:
 				_ignore_until_up = p.down
+				# Waking says the order once more, with the bubble's pulse.
+				if not _busy and not _prompt.is_empty():
+					_audio.say_once(_prompt.line_slug, _customer_no)
+					_bubble.pulse()
 			# Feed the gesture machine only during live play: not while the
 			# success celebration runs, not while attracting, and not on the
 			# sample that just woke us from attract.
@@ -356,17 +384,64 @@ func _pump_provider(delta: float) -> void:
 		get_tree().quit()
 
 
+const HINT_SOFT := Color(1.3, 1.25, 0.85)
+const HINT_STRONG := Color(1.6, 1.45, 0.5)
+const HELP_DIM := Color(0.62, 0.62, 0.66)
+const WIGGLE_RAD := 0.12      ## about 7 degrees each way
+const WIGGLE_HZ := 3.0
+const BACK_RISE_PX := 30.0
+const BACK_SCALE := 0.6
+const BACK_ALPHA := 0.4
+
+
 func _animate_idle(_delta: float) -> void:
-	# Gentle bob on shelf items that are sitting in their slots.
+	# Gentle bob on shelf items that are sitting in their slots, and the help's
+	# look (docs/specs/M2-6.md), drawn here every frame.
 	var t := ViewClock.now()
+	var glow := int(_look.get("glow", 0))
+	var wiggle := bool(_look.get("wiggle", false))
+	var dim := bool(_look.get("dim_others", false))
+	var block := bool(_look.get("block_others", false))
 	for i in _shelf_sprites.size():
 		# Not the thing in her hand, and not the one handed over: that one is
 		# with the customer until the shelf is refreshed.
 		if i == _held_slot or i == _delivered_slot:
 			continue
 		var spr := _shelf_sprites[i]
-		var home := _slot_home(i)
-		spr.position.y = home.y + sin(t * 2.0 + float(i)) * 6.0
+		var b := _b(i)
+		spr.position.y = _rest_pos(i).y + sin(t * 2.0 + float(i)) * 6.0
+		if i == _look_source:
+			spr.modulate = HINT_STRONG if glow >= 2 else (HINT_SOFT if glow == 1 else Color.WHITE)
+		elif block:
+			spr.modulate = Color(HELP_DIM, lerpf(1.0, BACK_ALPHA, b))
+		elif dim:
+			spr.modulate = HELP_DIM
+		else:
+			spr.modulate = Color.WHITE
+		if i != _carry_slot:
+			# The carry pose owns tilt and size until it settles.
+			spr.rotation = WIGGLE_RAD * cos(TAU * WIGGLE_HZ * t) if (wiggle and i == _look_source) else 0.0
+			spr.scale = _rest_scale(i)
+
+
+## Stepped back: the others, while the help has blocked them.
+func _stepped_back(i: int) -> bool:
+	return bool(_look.get("block_others", false)) and i != _look_source
+
+
+## How far slot i is stepped back right now (0 for anything she can lift).
+func _b(i: int) -> float:
+	return _back if _stepped_back(i) else 0.0
+
+
+## Where a shelf thing rests; `settled` is where it will rest once a step back has finished.
+func _rest_pos(i: int, settled := false) -> Vector2:
+	var b := (1.0 if _stepped_back(i) else 0.0) if settled else _b(i)
+	return _slot_home(i) - Vector2(0, BACK_RISE_PX * b)
+
+
+func _rest_scale(i: int) -> Vector2:
+	return _item_scale() * lerpf(1.0, BACK_SCALE, _b(i))
 
 
 ## Shadows, the carried thing's pose and the customer's shadow
@@ -383,7 +458,7 @@ func _animate_depth(delta: float) -> void:
 			break
 		var spr := _shelf_sprites[i]
 		if i == _carry_slot:
-			spr.scale = _item_scale() * _carry.scale_mul()
+			spr.scale = _rest_scale(i) * _carry.scale_mul()
 			spr.rotation = _carry.tilt
 			SoftBlob.place(_shadows[i], spr.position + _carry.shadow_offset(ITEM_DISPLAY_PX), _carry.shadow_half(ITEM_DISPLAY_PX), _carry.shadow_strength() * _shadow_fade[i])
 		elif i == _delivered_slot:
@@ -391,8 +466,12 @@ func _animate_depth(delta: float) -> void:
 			SoftBlob.place(_shadows[i], spr.position + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i])
 		else:
 			# On the shelf the shadow stays still while the thing bobs.
+			# A stepped-back thing takes a smaller, fainter shadow with it.
 			var there := 1.0 if spr.texture != null else 0.0
-			SoftBlob.place(_shadows[i], _slot_home(i) + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i] * there)
+			var b := _b(i)
+			SoftBlob.place(_shadows[i], _rest_pos(i) + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX,
+				Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX * lerpf(1.0, BACK_SCALE, b),
+				Style.SHADOW_REST_STRENGTH * _shadow_fade[i] * there * lerpf(1.0, BACK_ALPHA, b))
 	if _customer_shadow != null:
 		# The customer's shadow stays on the floor and shrinks under a hop.
 		# It follows her when she slides, and fades with her.
@@ -408,7 +487,7 @@ func _animate_depth(delta: float) -> void:
 func _settle(slot: int) -> void:
 	if slot >= 0 and slot < _shelf_sprites.size():
 		_shelf_sprites[slot].rotation = 0.0
-		_shelf_sprites[slot].scale = _item_scale()
+		_shelf_sprites[slot].scale = _rest_scale(slot)
 	if slot >= 0 and slot < _shadows.size():
 		_shadows[slot].z_index = 0
 	_carry.snap(false)
@@ -421,14 +500,15 @@ func _stop_return(for_slot: int) -> void:
 	if _return_tween != null and _return_tween.is_valid():
 		_return_tween.kill()
 		if _return_slot >= 0 and _return_slot != for_slot and _return_slot < _shelf_sprites.size():
-			_shelf_sprites[_return_slot].position = _slot_home(_return_slot)
+			_shelf_sprites[_return_slot].position = _rest_pos(_return_slot)
 			_shelf_sprites[_return_slot].z_index = 0
 	_return_tween = null
 	_return_slot = -1
 
 
 func _update_attract(delta: float) -> void:
-	var attracting := _attract.tick(delta)
+	# Only quiet seconds count: not the hand-over, not a line being spoken.
+	var attracting := _attract.tick(0.0 if _busy or _audio.is_speaking() else delta)
 	if _attract_overlay == null:
 		return
 	_attract_overlay.visible = attracting
@@ -677,8 +757,9 @@ func _reject(slot: int, lines: PackedStringArray) -> void:
 		_audio.say(line, _customer_no)
 	_audio.say(_prompt.line_slug, _customer_no)
 	_bubble.pulse()   # the eye goes back to the picture of what was asked for
+	# The help grows first, so the float home aims at where the thing will rest.
+	_update_hints()
 	_return_to_slot(slot, false)
-	_update_hints()   # wrong_attempts > 0 now → the right item glows brighter
 
 
 func _return_to_slot(slot: int, play_boing: bool) -> void:
@@ -686,7 +767,7 @@ func _return_to_slot(slot: int, play_boing: bool) -> void:
 	var spr := _shelf_sprites[slot]
 	# Position only: the carry pose owns scale and rotation until it settles.
 	var t := create_tween()
-	t.tween_property(spr, "position", _slot_home(slot), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(spr, "position", _rest_pos(slot, true), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_callback(func() -> void: spr.z_index = 0)
 	_return_tween = t
 	_return_slot = slot
@@ -696,6 +777,7 @@ func _return_to_slot(slot: int, play_boing: bool) -> void:
 
 # ---------------------------------------------------------------- customer / shelf
 func _present_turn() -> void:
+	_help.reset()
 	_show_customer()
 	var act := _session.current()
 	var p := act.prompt()
@@ -754,12 +836,43 @@ func _layout_for(act: Activity) -> void:
 ## A tap on the customer with empty hands: she says it again, the bubble pulses,
 ## she hops. Changes nothing in the game.
 func _on_customer_tapped() -> void:
+	if _ask_again():
+		_audio.play("pop")
+
+
+## The order once more: said, the bubble pulses, the customer hops. The tap on
+## the customer and the quiet repeat (docs/specs/M2-6.md) both come here.
+func _ask_again() -> bool:
 	if _busy or _attract.is_attracting() or _prompt.is_empty():
-		return
+		return false
 	_audio.say_once(_prompt.line_slug, _customer_no)
 	_bubble.pulse()
 	_hop_customer()
-	_audio.play("pop")
+	return true
+
+
+## The quiet clock: counts only while she could act. Called last in _process,
+## after the attract clock, so both count the same frames.
+func _update_help(delta: float) -> void:
+	var counting := not _busy and not _attract.is_attracting() and not _audio.is_speaking() and _select.held_slot() < 0
+	for ev in _help.tick(delta, counting):
+		if ev == "repeat":
+			_ask_again()
+		elif ev == "wiggle":
+			_update_hints()
+
+
+## The help as it is drawn (tests): the look, the right thing's slot, and which
+## sources cannot be picked up.
+func help_look() -> Dictionary:
+	var out := _look.duplicate()
+	out["source"] = _look_source
+	var blocked := PackedInt32Array()
+	for i in _shelf_sprites.size():
+		if _select.is_blocked(i):
+			blocked.append(i)
+	out["blocked"] = blocked
+	return out
 
 
 func _hop_customer() -> void:
@@ -832,19 +945,44 @@ func _refresh_shelf() -> void:
 	for i in _shadow_fade.size():
 		_shadow_fade[i] = 1.0
 	_delivered_slot = -1
+	# Whatever the help had stepped back comes back for the new turn.
+	_kill_back_tween()
+	_back = 0.0
+	_select.set_blocked(PackedInt32Array())
 	_update_hints()
 
 
-func _update_hints() -> void:
-	for i in _shelf_sprites.size():
-		if i != _held_slot:
-			_shelf_sprites[i].modulate = Color.WHITE
+func _kill_back_tween() -> void:
+	if _back_tween != null and _back_tween.is_valid():
+		_back_tween.kill()
+	_back_tween = null
+
+
+## Work out the help's look for this turn and tell Select what cannot be picked
+## up (docs/specs/M2-6.md). Safe to call any number of times; the look is drawn
+## every frame by _animate_idle. `at_once` puts a step back on with no tween.
+func _update_hints(at_once := false) -> void:
 	var h := _session.current().hint()
-	var os := int(h.get("source", -1))
-	var strength := int(h.get("strength", 0))
-	if os < 0 or os >= _shelf_sprites.size() or strength <= 0:
-		return
-	_shelf_sprites[os].modulate = Color(1.6, 1.45, 0.5) if strength >= 2 else Color(1.3, 1.25, 0.85)
+	_look_source = int(h.get("source", -1))
+	_look = TurnHelp.shown(int(h.get("strength", 0)), _help.quiet_step())
+	if _look_source < 0 or _look_source >= _shelf_sprites.size():
+		_look["block_others"] = false   # never block everything
+	var blocked := PackedInt32Array()
+	if bool(_look["block_others"]):
+		for i in _shelf_sprites.size():
+			if i != _look_source:
+				blocked.append(i)
+	_select.set_blocked(blocked)
+	if bool(_look["block_others"]):
+		if at_once or ViewClock.is_frozen():
+			_kill_back_tween()
+			_back = 1.0
+		elif _back < 1.0 and not (_back_tween != null and _back_tween.is_valid() and _back_tween.is_running()):
+			_back_tween = create_tween()
+			_back_tween.tween_property(self, "_back", 1.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_kill_back_tween()
+		_back = 0.0
 
 
 # ---------------------------------------------------------------- small helpers

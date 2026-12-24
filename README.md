@@ -159,12 +159,13 @@ Edit a value, restart the game, done. The knobs:
 | `[interaction]` | `drop_zone_size` | `0.33` | customer drop-zone width (left strip), fraction of width |
 | `[session]` | `rounds_per_session` | `10` | successful deliveries before closing time |
 | `[session]` | `items_on_shelf` | `6` | items on the shelf at once (2..8) — more = harder to find |
-| `[session]` | `hint_glow` | `on` | glow the correct item as a hint… |
-| `[session]` | `hint_rounds` | `3` | …but only for this many opening rounds |
+| `[session]` | `hint_glow` | `on` | glow the correct item softly from the start of a turn… |
+| `[session]` | `hint_rounds` | `3` | …but only for this many opening rounds (help inside a turn grows anyway: soft glow, strong glow and wiggle, then only the right one left) |
 | `[session]` | `shuffle_every` | `3` | reshuffle shelf positions every N rounds |
 | `[session]` | `theme` | `choose` | which shop opens: `choose` = she picks from a picture button per shop; a shop's id (`fruit_stand`, `bakery`, `toy_shop`, `pet_shop`, `corner_shop`) = only that button; `any` = one start button, a different shop each session |
-| `[session]` | `idle_repeat_seconds` | `8` | quiet seconds before the start screen says "Let's open a shop!" again (3..60) |
-| `[session]` | `attract_idle_seconds` | `20` | idle seconds before the attract pause |
+| `[session]` | `idle_repeat_seconds` | `8` | quiet seconds before the start screen says "Let's open a shop!" again, and before the customer asks again; twice this and the right thing wiggles (3..60) |
+| `[session]` | `help_clear_after` | `3` | wrong tries in one turn before the other things step back (2..5) |
+| `[session]` | `attract_idle_seconds` | `20` | quiet seconds before the attract pause; never less than 2.5 × `idle_repeat_seconds` |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
 | `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
 | `[voice]` | `tts` | `on` | device speech says a line when it has no recorded clip |
@@ -276,7 +277,10 @@ Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
 `shop_carry_far`, `shop_fruit_stand`, `shop_bakery`, `shop_toy_shop`,
 `shop_pet_shop`, `shop_fruit_stand_b`, `title_chosen`, `title_one`,
 `title_any`, `customers_all` (all ten customers on one sheet), `shop_customer_6`,
-`shop_customer_9`, `shop_move_stretch`, `shop_move_hop`. They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`shop_customer_9`, `shop_move_stretch`, `shop_move_hop`, `shop_help_1` (one
+wrong try: soft glow), `shop_help_3` (three: only the right one left),
+`shop_quiet_2` (quiet: the right thing wiggles; `shop_hint_strong` is now two
+wrong tries). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
@@ -311,7 +315,9 @@ BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_s
 
 `game_seconds` is game time (the bot runs the clock 8x faster); `max_idle` is
 the longest wait after an action before something happened. Other flags:
-`--bot-mistakes=0..0.5`, `--bot-speed=1..20`, `--bot-max-seconds=S`.
+`--bot-mistakes=0..0.5`, `--bot-speed=1..20`, `--bot-max-seconds=S`, and
+`--bot-log-speech`, which adds a `SPEECH order_pear,order_pear,thanks,…` line
+after the result line: every line the shop was asked to say.
 A session that does not end prints `BOT fail reason=stall|timeout|hang ...`.
 `tools/run_tests.sh` runs five bot sessions after the unit tests, one per shop.
 

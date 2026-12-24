@@ -3,7 +3,8 @@
 # Spec: docs/specs/M0-6.md.
 # Usage: GODOT_BIN=/path/to/godot bash tools/bot.sh [--bot-seed=N] [--bot-pace=S]
 #        [--bot-mistakes=R] [--bot-speed=X] [--bot-max-seconds=S] [--mode=drag|tap_tap]
-#        [--theme=fruit_stand|bakery|toy_shop|pet_shop|corner_shop]
+#        [--theme=fruit_stand|bakery|toy_shop|pet_shop|corner_shop] [--bot-log-speech]
+# With --bot-log-speech a SPEECH line (every slug the shop said) follows the result line.
 # Exit 0 only when the line is "BOT ok ...".
 set -uo pipefail
 GODOT="${GODOT_BIN:-godot}"
@@ -17,6 +18,8 @@ if [ -z "$line" ]; then
   exit 1
 fi
 echo "$line"
+speech="$(echo "$out" | grep -E '^SPEECH ' | tail -1)"
+[ -n "$speech" ] && echo "$speech"
 case "$line" in
   "BOT ok "*) exit 0 ;;
   *) exit 1 ;;

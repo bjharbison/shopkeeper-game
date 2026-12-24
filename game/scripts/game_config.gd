@@ -22,7 +22,8 @@ var hint_glow: bool = true
 var hint_rounds: int = 3
 var shuffle_every: int = 3
 var theme: String = "choose"            ## "choose" = she picks a shop; a theme id = that shop; "any" = a different one each time
-var idle_repeat_seconds: float = 8.0     ## quiet seconds before an invitation is said again
+var idle_repeat_seconds: float = 8.0     ## quiet seconds before an invitation or an order is said again (twice that: the right thing wiggles)
+var help_clear_after: int = 3            ## wrong tries in one turn before the other things step back (2..5)
 
 # --- [voice] ---
 var voice_speed: float = 0.9   ## device speech rate (clips play at natural speed)
@@ -57,6 +58,7 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
 	shuffle_every = maxi(0, int(cfg.get_value("session", "shuffle_every", shuffle_every)))
 	theme = _as_id(cfg.get_value("session", "theme", theme))
 	idle_repeat_seconds = clampf(float(cfg.get_value("session", "idle_repeat_seconds", idle_repeat_seconds)), 3.0, 60.0)
+	help_clear_after = clampi(int(cfg.get_value("session", "help_clear_after", help_clear_after)), 2, 5)
 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
 
@@ -82,6 +84,7 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"shuffle_every": shuffle_every = int(overrides[key])
 			"theme": theme = _as_id(overrides[key])
 			"idle_repeat_seconds": idle_repeat_seconds = clampf(float(overrides[key]), 3.0, 60.0)
+			"help_clear_after": help_clear_after = clampi(int(overrides[key]), 2, 5)
 			"attract_idle_seconds": attract_idle_seconds = float(overrides[key])
 			"parent_exit_hold_seconds": parent_exit_hold_seconds = float(overrides[key])
 			"voice_speed": voice_speed = clampf(float(overrides[key]), 0.5, 2.0)

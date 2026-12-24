@@ -270,6 +270,22 @@ func _initialize() -> void:
 	await _test_customers_giggle()
 	await _test_customers_fixtures()
 
+	if ResourceLoader.exists("res://scripts/turn_help.gd"):
+		print("\n== M2-6 help ==")
+		_test_help_strength_and_look()
+		_test_help_quiet_clock()
+		_test_help_select_blocked()
+		_test_help_serve_activity()
+		_test_help_config()
+		await _test_help_shop_quiet()
+		await _test_help_shop_not_counting()
+		await _test_help_shop_three_wrong()
+		await _test_help_shop_attract()
+		_test_help_no_dead_end()
+		await _test_help_follower()
+		_test_help_bot()
+		await _test_help_fixtures()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -1293,7 +1309,8 @@ const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", 
 	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far",
 	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b",
 	"title_chosen", "title_one", "title_any",
-	"customers_all", "shop_customer_6", "shop_customer_9", "shop_move_stretch", "shop_move_hop"]
+	"customers_all", "shop_customer_6", "shop_customer_9", "shop_move_stretch", "shop_move_hop",
+	"shop_help_1", "shop_help_3", "shop_quiet_2"]
 
 
 func _test_dev_args() -> void:
@@ -1333,7 +1350,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the twenty-six fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the twenty-nine fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1390,9 +1407,11 @@ func _test_fixture_states() -> void:
 
 	var hint := _add_fixture("shop_hint_strong")
 	await process_frame
-	_check(hint.model().wrong_attempts() == 1 and hint.model().till == 0, "shop_hint_strong: one wrong try, nothing lost")
+	_check(hint.model().wrong_attempts() == 2 and hint.model().till == 0, "shop_hint_strong: two wrong tries, nothing lost")
 	var os: int = hint.model().order_slot()
 	_check(hint.shelf_sprite(os).modulate == Color(1.6, 1.45, 0.5), "shop_hint_strong: the right item glows strongly")
+	var other_src: int = (os + 1) % hint.model().items_on_shelf
+	_check(hint.shelf_sprite(other_src).modulate == Color(0.62, 0.62, 0.66), "shop_hint_strong: another source is dimmed")
 	_drop_fixture(hint)
 
 	var drag := _add_fixture("shop_drag")
@@ -1713,11 +1732,17 @@ func _test_shop_bubble_and_tap_to_repeat() -> void:
 	shop._attract.notice_absent()
 	shop._on_customer_tapped()
 	_check(audio.spoken_log().size() == 2, "a tap during the attract pause does nothing")
+	var pulses_before_wake: int = shop.bubble().pulse_count()
 	rp.load_lines(_tap_lines(c))
 	await process_frame
 	await process_frame
-	_check(not shop._attract.is_attracting() and audio.spoken_log().size() == 2,
-		"the touch that wakes the game is not a customer tap")
+	# Since M2-6 waking says the order once more (with the bubble's pulse), and
+	# the touch is still not a customer tap and picks nothing up.
+	var woke_log: Array = audio.spoken_log()
+	_check(not shop._attract.is_attracting() and woke_log.size() == 3
+		and woke_log[2]["slug"] == "order_" + shop.model().order_item()
+		and shop.bubble().pulse_count() == pulses_before_wake + 1 and shop._held_slot == -1,
+		"the touch that wakes the game says the order once more, is not a customer tap and grabs nothing")
 
 	# A wrong item: kind answer, same order, and the eye is sent back to the picture.
 	var wrong: int = (shop.model().order_slot() + 1) % shop.model().items_on_shelf
@@ -2857,7 +2882,7 @@ func _test_serve_activity() -> void:
 	_check(act.place(wrong, 0) == "again" and act.turn() == 1, "a wrong thing: again, turn unchanged")
 	_check(act.again_lines(wrong) == PackedStringArray(["oops_" + wrong_item]), "again_lines names what she offered")
 	_check(act.thanks_line() == "thanks", "thanks_line")
-	_check(act.hint().get("strength") == 2, "after a wrong try the hint is strong")
+	_check(act.hint().get("strength") == 1, "after one wrong try the hint is soft (M2-6: strong after two)")
 	var before := m.wrong_attempts()
 	_check(act.place(m.order_slot(), 1) == "again" and m.wrong_attempts() == before and act.turn() == 1, "no such destination: again, no wrong attempt counted")
 	_check(not act.is_done(), "not done after one turn")
@@ -4508,3 +4533,552 @@ func _test_customers_fixtures() -> void:
 	_check(sprites == 10, "customers_all: all ten on the sheet")
 	_drop_fixture(sheet)
 	ViewClockCls.unfreeze()
+
+
+# =============================== M2-6 help ===================================
+# docs/specs/M2-6.md: help that grows inside a turn. Clock tests step the shop
+# by hand in steps of 0.25 (they add up exactly); tweens need real frames.
+const TURN_HELP_PATH := "res://scripts/turn_help.gd"
+const HELP_SOFT := Color(1.3, 1.25, 0.85)
+const HELP_STRONG := Color(1.6, 1.45, 0.5)
+const HELP_DIM := Color(0.62, 0.62, 0.66)
+
+
+func _turn_help_cls():
+	return load(TURN_HELP_PATH)
+
+
+## A drag shop with a fake voice that holds every line until finish().
+## Returns [shop, StepProvider, FakeSpeech]; the order is in the air.
+func _help_shop(overrides: Dictionary = {}) -> Array:
+	var pair: Array = await _depth_shop("drag", overrides)
+	var shop = pair[0]
+	var fake := FakeSpeech.new()
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	audio.set_speech_backend(fake)
+	shop._present_turn()
+	return [shop, pair[1], fake]
+
+
+## `seconds` of hand-stepped time; with `finish`, every line ends as soon as it starts.
+func _help_step(shop, seconds: float, fake: FakeSpeech = null, finish := true) -> void:
+	for k in int(round(seconds / 0.25)):
+		shop._process(0.25)
+		if finish and fake != null:
+			fake.finish()
+
+
+func _help_touch(shop, sp: StepProvider, x: float, y: float, down: bool) -> void:
+	sp.samples = [_pt(x, y, down)]
+	sp.start()
+	shop._process(0.25)
+
+
+func _slugs(shop) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in shop.audio().spoken_log():
+		out.append(str(line["slug"]))
+	return out
+
+
+func _only_kind_words(slugs: PackedStringArray) -> bool:
+	for s in slugs:
+		if not (s.begins_with("order_") or s.begins_with("oops_") or s == "thanks"):
+			return false
+	return true
+
+
+func _test_help_strength_and_look() -> void:
+	print("\n[M2-6: strength from wrong tries; what the help looks like]")
+	var TH = _turn_help_cls()
+	_check(TH.strength(false, 0) == 0 and TH.strength(true, 0) == 1 and TH.strength(false, 1) == 1
+		and TH.strength(false, 2) == 2 and TH.strength(false, 3) == 3 and TH.strength(false, 7) == 3,
+		"strength: 0 → 0, base hint → 1, 1 → 1, 2 → 2, 3 → 3, 7 → 3")
+	_check(TH.strength(false, 1, 2) == 1 and TH.strength(false, 2, 2) == 3, "clear_after 2: 1 → 1, 2 → 3")
+	_check(TH.strength(false, 4, 5) == 2 and TH.strength(false, 3, 5) == 2 and TH.strength(false, 5, 5) == 3,
+		"clear_after 5: 4 → 2, 3 → 2, 5 → 3")
+	var ok := true
+	for st in 4:
+		for q in 3:
+			var l: Dictionary = TH.shown(st, q)
+			var glow: int = [0, 1, 2, 2][st]
+			if q >= 2:
+				glow = maxi(glow, 1)
+			var wiggle: bool = st >= 2 or q >= 2
+			ok = ok and int(l["glow"]) == glow and bool(l["wiggle"]) == wiggle
+			ok = ok and bool(l["dim_others"]) == (st == 2) and bool(l["block_others"]) == (st == 3)
+	_check(ok, "shown(strength 0..3, quiet 0..2) matches the table; dim only at 2, block only at 3")
+
+
+func _test_help_quiet_clock() -> void:
+	print("\n[M2-6: the quiet clock]")
+	var TH = _turn_help_cls()
+	var h = TH.new(8.0)
+	var fired: Array = []
+	for k in 31:   # to 7.75
+		fired.append_array(Array(h.tick(0.25, true)))
+	_check(fired.is_empty() and h.quiet_step() == 0, "to 7.75 s: nothing, step 0")
+	_check(Array(h.tick(0.25, true)) == ["repeat"] and h.quiet_step() == 1, "at 8 s: repeat, step 1")
+	var mid: Array = []
+	for k in 31:
+		mid.append_array(Array(h.tick(0.25, true)))
+	_check(mid.is_empty() and Array(h.tick(0.25, true)) == ["wiggle"] and h.quiet_step() == 2, "at 16 s: wiggle, step 2")
+	mid.clear()
+	for k in 63:
+		mid.append_array(Array(h.tick(0.25, true)))
+	_check(mid.is_empty() and Array(h.tick(0.25, true)) == ["repeat"] and h.quiet_step() == 3, "at 32 s: repeat, step 3")
+	mid.clear()
+	for k in 63:
+		mid.append_array(Array(h.tick(0.25, true)))
+	_check(mid.is_empty() and Array(h.tick(0.25, true)) == ["repeat"] and h.quiet_step() == 4, "at 48 s: repeat, step 4")
+	var big = TH.new(8.0)
+	_check(Array(big.tick(100.0, true)) == ["repeat", "wiggle"], "one huge tick fires each kind at most once")
+	var s = TH.new(8.0)
+	s.set_quiet_step(2)
+	_check(s.quiet_step() == 2 and s.tick(0.25, true).is_empty(), "set_quiet_step(2): step 2, the next tick fires nothing")
+	var n = TH.new(8.0)
+	for k in 240:
+		n.tick(0.25, false)
+	_check(n.quiet_step() == 0, "60 s of not counting: step 0")
+	var r = TH.new(8.0)
+	r.tick(16.0, true)
+	r.reset()
+	var again: Array = []
+	for k in 31:
+		again.append_array(Array(r.tick(0.25, true)))
+	_check(r.quiet_step() == 0 and again.is_empty() and Array(r.tick(0.25, true)) == ["repeat"],
+		"reset after step 2: step 0, and the next repeat is a full 8 s away")
+
+
+func _test_help_select_blocked() -> void:
+	print("\n[M2-6: blocked sources cannot be picked up]")
+	for mode in ["drag", "tap_tap"]:
+		var z = ZonesCls.new(6, 0.22, 0.33)
+		var sel = SelectCls.new(z, mode)
+		var grabbed: Array = []
+		var released: Array = []
+		sel.item_grabbed.connect(func(i: int) -> void: grabbed.append(i))
+		sel.item_released.connect(func(a: int, b: int) -> void: released.append([a, b]))
+		sel.set_blocked(PackedInt32Array([1, 2]))
+		var c1: Vector2 = z.slot_center(1)
+		sel.feed(_pt(c1.x, c1.y, true))
+		sel.feed(_pt(c1.x, c1.y, false))
+		_check(grabbed.is_empty() and released.is_empty() and sel.held_slot() == -1 and sel.is_blocked(1),
+			"%s: a touch on blocked slot 1 grabs nothing and emits nothing" % mode)
+		var c0: Vector2 = z.slot_center(0)
+		sel.feed(_pt(c0.x, c0.y, true))
+		if mode == "tap_tap":
+			sel.feed(_pt(c0.x, c0.y, false))
+		_check(sel.held_slot() == 0, "%s: slot 0 still works" % mode)
+		if mode == "tap_tap":
+			sel.feed(_pt(c1.x, c1.y, true))
+			sel.feed(_pt(c1.x, c1.y, false))
+			_check(sel.held_slot() == -1 and released.size() > 0 and released[-1] == [0, -1],
+				"tap_tap: with slot 0 held, a tap on blocked slot 1 puts slot 0 back")
+		else:
+			sel.set_blocked(PackedInt32Array([0]))
+			_check(sel.held_slot() == 0, "drag: blocking the held slot does not drop it")
+			sel.feed(_pt(c0.x, c0.y, false))
+		sel.set_blocked(PackedInt32Array())
+		grabbed.clear()
+		sel.feed(_pt(c1.x, c1.y, true))
+		if mode == "tap_tap":
+			sel.feed(_pt(c1.x, c1.y, false))
+		_check(grabbed == [1], "%s: set_blocked([]) restores slot 1" % mode)
+	var z8 = ZonesCls.new(8, 0.22, 0.33)
+	var sel8 = SelectCls.new(z8, "drag")
+	var got: Array = []
+	sel8.item_grabbed.connect(func(i: int) -> void: got.append(i))
+	sel8.set_blocked(PackedInt32Array([1, 2, 3, 4, 5, 6, 7]))
+	var r: Rect2 = z8.slot_rect(0)
+	var all_zero := true
+	for gx in 9:
+		for gy in 9:
+			var p := r.position + r.size * Vector2(0.01 + 0.98 * gx / 8.0, 0.01 + 0.98 * gy / 8.0)
+			got.clear()
+			sel8.feed(_pt(p.x, p.y, true))
+			sel8.feed(_pt(p.x, p.y, false))
+			all_zero = all_zero and got == [0]
+	_check(all_zero, "8 items, all but slot 0 blocked: every point of slot 0's hit box grabs slot 0")
+
+
+func _test_help_serve_activity() -> void:
+	print("\n[M2-6: the serving activity's hint grows with each wrong try]")
+	var cfg = GameConfigCls.new()
+	cfg.set_overrides({"hint_glow": "off"})
+	var act = _serve_started(SEED, 10, cfg)
+	var m: ShopModel = act.model()
+	var seen: Array = []
+	for k in 3:
+		act.place((m.order_slot() + 1 + k) % m.items_on_shelf, 0)
+		seen.append(int(act.hint().get("strength")))
+	_check(seen == [1, 2, 3], "three wrong placements: strength 1, 2, 3 (got %s)" % str(seen))
+	act.place(m.order_slot(), 0)
+	_check(int(act.hint().get("strength")) == 0, "a correct one: the next turn starts at 0")
+	var act2 = _serve_started(SEED, 10, GameConfigCls.new())
+	act2.place(act2.model().order_slot(), 0)
+	_check(int(act2.hint().get("strength")) == 1, "inside hint_rounds the next turn starts at 1")
+
+
+func _test_help_config() -> void:
+	print("\n[M2-6: help_clear_after]")
+	_check(GameConfigCls.new().help_clear_after == 3, "defaults to 3")
+	_check(GameConfigCls.new().load_from("res://config.cfg").help_clear_after == 3, "res://config.cfg says 3")
+	var tmp := "user://test_help_config.cfg"
+	for pair in [[1, 2], [9, 5], [4, 4]]:
+		var w := ConfigFile.new()
+		w.set_value("session", "help_clear_after", pair[0])
+		w.save(tmp)
+		_check(GameConfigCls.new().load_from(tmp).help_clear_after == pair[1], "from a file: %d → %d" % pair)
+		_check(GameConfigCls.new().set_overrides({"help_clear_after": pair[0]}).help_clear_after == pair[1],
+			"from set_overrides: %d → %d" % pair)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+
+
+func _test_help_shop_quiet() -> void:
+	print("\n[M2-6 shop: quiet asks again, then the right thing wiggles; a touch ends it]")
+	var ctx: Array = await _help_shop({"hint_glow": "off"})
+	var shop = ctx[0]
+	var sp: StepProvider = ctx[1]
+	var fake: FakeSpeech = ctx[2]
+	shop.set_process(false)
+	fake.finish()
+	var item: String = shop.model().order_item()
+	var slot: int = shop.model().order_slot()
+	var pulses: int = shop.bubble().pulse_count()
+	await _help_step(shop, 7.75, fake)
+	_check(_slugs(shop).size() == 1, "7.75 quiet seconds: still only the order")
+	await _help_step(shop, 0.25, null, false)
+	var said := _slugs(shop)
+	_check(said.size() == 2 and said[1] == "order_" + item and shop.bubble().pulse_count() == pulses + 1
+		and shop._held_slot == -1, "8 quiet seconds: the order once more, the bubble pulses, nothing grabbed")
+	fake.finish()
+	await _help_step(shop, 8.0, fake)
+	var look: Dictionary = shop.help_look()
+	_check(bool(look.get("wiggle")) and int(look.get("glow")) == 1 and int(look.get("source")) == slot,
+		"16 quiet seconds: the right thing wiggles and glows softly")
+	ViewClockCls.freeze(0.0)
+	shop._process(0.0)
+	_check(is_equal_approx(shop.shelf_sprite(slot).rotation, 0.12), "with the clock frozen at 0 it is turned 0.12")
+	_check(_slugs(shop).size() == 2, "the wiggle said nothing")
+	_help_touch(shop, sp, 0.5, 0.02, true)
+	_check(not bool(shop.help_look().get("wiggle")) and shop.shelf_sprite(slot).rotation == 0.0
+		and shop.shelf_sprite(slot).modulate == Color.WHITE, "a press on empty space ends the wiggle at once")
+	_help_touch(shop, sp, 0.5, 0.02, false)
+	ViewClockCls.unfreeze()
+	_drop_fixture(shop)
+
+
+func _test_help_shop_not_counting() -> void:
+	print("\n[M2-6 shop: quiet does not count while a line is spoken or a thing is held]")
+	var ctx: Array = await _help_shop({"hint_glow": "off"})
+	var shop = ctx[0]
+	var sp: StepProvider = ctx[1]
+	var fake: FakeSpeech = ctx[2]
+	shop.set_process(false)
+	await _help_step(shop, 30.0, fake, false)
+	_check(_slugs(shop).size() == 1 and shop._help.quiet_step() == 0, "30 s while she is speaking: nothing counted")
+	fake.finish()
+	var c: Vector2 = shop._zones.slot_center(shop.model().order_slot())
+	_help_touch(shop, sp, c.x, c.y, true)
+	_check(shop._select.held_slot() >= 0, "the right thing is held")
+	await _help_step(shop, 30.0, fake)
+	_check(_slugs(shop).size() == 1 and shop._help.quiet_step() == 0, "30 s while she holds it: nothing counted")
+	_help_touch(shop, sp, c.x, c.y, false)
+	_drop_fixture(shop)
+
+
+func _test_help_shop_three_wrong() -> void:
+	print("\n[M2-6 shop: three wrong tries leave only the right thing]")
+	var ctx: Array = await _help_shop({"hint_glow": "off"})
+	var shop = ctx[0]
+	var sp: StepProvider = ctx[1]
+	var fake: FakeSpeech = ctx[2]
+	fake.finish()
+	var m: ShopModel = shop.model()
+	var right: int = m.order_slot()
+	var obs0: Dictionary = shop.bot_observe()
+	var none_blocked := true
+	for s in obs0["sources"]:
+		none_blocked = none_blocked and s.has("blocked") and not bool(s["blocked"])
+	_check(none_blocked, "bot_observe: no source is blocked at the start of a turn")
+	var third := -1
+	for k in 3:
+		var w: int = (right + 1 + k) % m.items_on_shelf
+		third = w
+		shop._on_item_grabbed(w)
+		shop._on_item_moved(Vector2(0.15, 0.6))
+		shop._on_item_released(w, 0)
+		fake.finish()
+		fake.finish()
+		if k < 2:
+			_check((shop.help_look()["blocked"] as PackedInt32Array).is_empty(), "after wrong try %d nothing is blocked" % (k + 1))
+		await _idle(0.45)
+	var blocked: PackedInt32Array = shop.help_look()["blocked"]
+	var want := PackedInt32Array()
+	for i in m.items_on_shelf:
+		if i != right:
+			want.append(i)
+	_check(blocked == want, "after the third every source but the right one is blocked (%s)" % str(blocked))
+	var obs: Dictionary = shop.bot_observe()
+	var obs_ok := true
+	for s in obs["sources"]:
+		obs_ok = obs_ok and bool(s["blocked"]) == (int(s["slot"]) != right)
+	_check(obs_ok, "bot_observe: every source but the right one is blocked")
+	await _idle(0.8)
+	var base: Vector2 = shop._item_scale()
+	var spr: Sprite2D = shop.shelf_sprite(third)
+	var home: Vector2 = shop._slot_home(third)
+	_check(spr.scale.is_equal_approx(base * 0.6), "the thing offered third shrinks to 0.6 (%s)" % str(spr.scale / base))
+	_check(absf(spr.position.y - (home.y - 30.0)) <= 6.5, "…and rises 30 px (%.1f)" % (home.y - spr.position.y))
+	_check(is_equal_approx(spr.modulate.a, 0.4), "…and fades to 0.4 (%.2f)" % spr.modulate.a)
+	_check(shop.shelf_shadow(third).modulate.a < shop.shelf_shadow(right).modulate.a, "…and its shadow is fainter than the right thing's")
+	_check(shop.shelf_sprite(right).scale.is_equal_approx(base), "the right thing keeps its full size")
+	var cb: Vector2 = shop._zones.slot_center(third)
+	await _feed(sp, cb.x, cb.y, true)
+	_check(shop._select.held_slot() == -1 and shop._held_slot == -1, "a press on a stepped-back thing grabs nothing")
+	await _feed(sp, cb.x, cb.y, false)
+	shop._on_item_grabbed(right)
+	shop._on_item_moved(Vector2(0.15, 0.6))
+	shop._on_item_released(right, 0)
+	_check(shop._busy, "delivering the right one works")
+	var gone := false
+	var came_back := false
+	var frames := 0
+	while shop._busy and frames < 600:
+		await process_frame
+		frames += 1
+		fake.finish()
+		if shop._busy:
+			var a: float = shop.shelf_sprite(right).modulate.a
+			if a < 0.01:
+				gone = true
+			elif gone:
+				came_back = true
+	_check(gone and not came_back, "the thing she gave ends at alpha 0 and stays there through the hand-over")
+	var all_back := (shop.help_look()["blocked"] as PackedInt32Array).is_empty()
+	for i in m.items_on_shelf:
+		var s2: Sprite2D = shop.shelf_sprite(i)
+		all_back = all_back and s2.scale.is_equal_approx(base) and s2.rotation == 0.0 and s2.modulate == Color.WHITE
+	_check(all_back, "the next turn: nothing blocked, every source at normal size, upright, full colour")
+	_check(_only_kind_words(_slugs(shop)), "every spoken line is an order, an oops or a thanks (%s)" % ",".join(_slugs(shop)))
+	_drop_fixture(shop)
+
+
+func _test_help_shop_attract() -> void:
+	print("\n[M2-6 shop: the attract pause counts only quiet seconds; waking asks again]")
+	var ctx: Array = await _help_shop({"hint_glow": "off"})
+	var shop = ctx[0]
+	var sp: StepProvider = ctx[1]
+	var fake: FakeSpeech = ctx[2]
+	shop.set_process(false)
+	shop._attract.notice_activity()
+	await _help_step(shop, 60.0, fake, false)
+	_check(not shop._attract.is_attracting(), "60 s while she is speaking: no attract pause")
+	fake.finish()
+	await _help_step(shop, 19.75, fake)
+	_check(not shop._attract.is_attracting(), "19.75 quiet seconds: not yet")
+	await _help_step(shop, 0.25, fake)
+	_check(shop._attract.is_attracting(), "20 quiet seconds: the attract pause")
+	var n: int = _slugs(shop).size()
+	var pulses: int = shop.bubble().pulse_count()
+	var c: Vector2 = shop._zones.slot_center((shop.model().order_slot() + 1) % shop.model().items_on_shelf)
+	_help_touch(shop, sp, c.x, c.y, true)
+	var said := _slugs(shop)
+	_check(not shop._attract.is_attracting() and said.size() == n + 1 and said[-1] == "order_" + shop.model().order_item()
+		and shop.bubble().pulse_count() == pulses + 1, "waking says the order once more and the bubble pulses")
+	_check(shop._held_slot == -1 and shop._select.held_slot() == -1, "the waking touch grabbed nothing")
+	_check(not bool(shop.help_look().get("wiggle")), "the wiggle is over")
+	_help_touch(shop, sp, c.x, c.y, false)
+	fake.finish()
+	shop._busy = true
+	shop._attract.notice_absent()
+	n = _slugs(shop).size()
+	_help_touch(shop, sp, c.x, c.y, true)
+	_help_touch(shop, sp, c.x, c.y, false)
+	_check(_slugs(shop).size() == n, "waking during the hand-over says nothing")
+	shop._busy = false
+	_drop_fixture(shop)
+
+	var ctx2: Array = await _help_shop({"hint_glow": "off", "idle_repeat_seconds": 12})
+	var shop2 = ctx2[0]
+	var fake2: FakeSpeech = ctx2[2]
+	shop2.set_process(false)
+	shop2._attract.notice_activity()
+	fake2.finish()
+	await _help_step(shop2, 23.75, fake2)
+	var before: bool = bool(shop2.help_look().get("wiggle"))
+	await _help_step(shop2, 0.25, fake2)
+	_check(not before and bool(shop2.help_look().get("wiggle")), "idle_repeat_seconds 12: the wiggle at 24 s")
+	await _help_step(shop2, 5.75, fake2)
+	var early: bool = shop2._attract.is_attracting()
+	await _help_step(shop2, 0.25, fake2)
+	_check(not early and shop2._attract.is_attracting(), "…and the attract pause at 30 s, not at 20")
+	_drop_fixture(shop2)
+
+
+func _test_help_no_dead_end() -> void:
+	print("\n[M2-6: no dead end — the worst helper still finishes every session]")
+	var TH = _turn_help_cls()
+	var all_ok := true
+	var worst := 0
+	for seed_val in range(1, 11):
+		var cfg = GameConfigCls.new()
+		var ses = _session_of(load(SESSION_PATH).default_plan(cfg), seed_val, cfg)
+		var z = ZonesCls.new(cfg.items_on_shelf, cfg.hit_box_size, cfg.drop_zone_size)
+		var sel = SelectCls.new(z, "drag")
+		var results: Array = []
+		sel.item_released.connect(func(s: int, d: int) -> void: results.append(ses.place(s, d)))
+		var wrong_this_turn := 0
+		var steps := 0
+		var drop: Vector2 = z.customer_zone().get_center()
+		while not ses.is_closing() and steps < 500:
+			steps += 1
+			var act = ses.current()
+			var h: Dictionary = act.hint()
+			var src := int(h.get("source", -1))
+			if TH.shown(int(h.get("strength", 0)), 0)["block_others"]:
+				var bl := PackedInt32Array()
+				for s in act.sources():
+					if int(s["slot"]) != src:
+						bl.append(int(s["slot"]))
+				sel.set_blocked(bl)
+			var pick := src
+			for s in act.sources():
+				var i := int(s["slot"])
+				if i != src and not sel.is_blocked(i):
+					pick = i
+					break
+			var at: Vector2 = z.slot_center(pick)
+			results.clear()
+			sel.feed(_pt(at.x, at.y, true))
+			sel.feed(_pt(drop.x, drop.y, true))
+			sel.feed(_pt(drop.x, drop.y, false))
+			if results.is_empty():
+				all_ok = false
+				break
+			if results[0] == "correct":
+				sel.set_blocked(PackedInt32Array())
+				wrong_this_turn = 0
+			else:
+				wrong_this_turn += 1
+				worst = maxi(worst, wrong_this_turn)
+		all_ok = all_ok and ses.is_closing()
+	_check(all_ok, "seeds 1..10: the session reaches closing")
+	_check(worst <= GameConfigCls.new().help_clear_after, "no turn takes more than help_clear_after wrong tries (%d)" % worst)
+
+
+func _test_help_follower() -> void:
+	print("\n[M2-6: watching the hint is enough to finish a session]")
+	var ctx: Array = await _help_shop({"hint_glow": "off", "rounds_per_session": 3})
+	var shop = ctx[0]
+	var fake: FakeSpeech = ctx[2]
+	var turns := 0
+	var saw_help := true
+	for k in 3:
+		shop.set_process(false)
+		fake.finish()
+		await _help_step(shop, 16.0, fake)
+		var look: Dictionary = shop.help_look()
+		saw_help = saw_help and (bool(look.get("wiggle")) or int(look.get("glow")) > 0)
+		# Hand it over with a real drag (the touches also wake the attract clock).
+		var at: Vector2 = shop._zones.slot_center(int(look["source"]))
+		_help_touch(shop, ctx[1], at.x, at.y, true)
+		_help_touch(shop, ctx[1], 0.15, 0.6, true)
+		_help_touch(shop, ctx[1], 0.15, 0.6, false)
+		shop.set_process(true)
+		var frames := 0
+		while frames < 600 and (shop._busy if k < 2 else not shop.session().is_closing()):
+			await process_frame
+			frames += 1
+			fake.finish()
+		turns += 1
+	_check(saw_help and shop.session().is_closing() and shop.session().till() == 3,
+		"three turns finished by quiet time and the hint alone")
+	_check(_only_kind_words(_slugs(shop)), "every spoken line is an order, an oops or a thanks")
+	_drop_fixture(shop)
+
+
+func _test_help_bot() -> void:
+	print("\n[M2-6: the bot never picks a blocked source]")
+	var right_at := Vector2(0.6, 0.3)
+	var free_at := Vector2(0.8, 0.3)
+	var mk := func(blocked_free: bool, with_keys: bool) -> Dictionary:
+		var srcs: Array = [{"slot": 0, "sprite": "item_a", "at": right_at},
+			{"slot": 1, "sprite": "item_b", "at": free_at}, {"slot": 2, "sprite": "item_c", "at": Vector2(0.6, 0.7)}]
+		if with_keys:
+			srcs[0]["blocked"] = false
+			srcs[1]["blocked"] = blocked_free
+			srcs[2]["blocked"] = true
+		return {"screen": "shop", "busy": false, "attracting": false, "mode": "drag", "held": -1,
+			"prompt": ["item_a"], "sources": srcs, "dest_at": Vector2(0.15, 0.55)}
+	var b1 = _bot_brain(7, 0.5)
+	var always_right := true
+	for k in 200:
+		always_right = always_right and b1.next_action(mk.call(true, true))["from"] == right_at
+	_check(always_right, "every wrong source blocked: always the right one")
+	var b2 = _bot_brain(7, 0.5)
+	var on_free := true
+	var mistakes := 0
+	for k in 200:
+		var f: Vector2 = b2.next_action(mk.call(false, true))["from"]
+		if f != right_at:
+			mistakes += 1
+			on_free = on_free and f == free_at
+	_check(on_free and mistakes > 0, "one unblocked wrong source: every mistake lands on it (%d)" % mistakes)
+	var b3 = _bot_brain(7, 0.5)
+	var b4 = _bot_brain(7, 0.5)
+	var same := true
+	for k in 200:
+		var nk: Dictionary = mk.call(false, false)
+		var wk: Dictionary = mk.call(false, true)
+		(wk["sources"] as Array)[2]["blocked"] = false
+		same = same and b3.next_action(nk) == b4.next_action(wk)
+	_check(same, "observations without blocked keys play as before")
+	var p: Dictionary = DevArgsCls.parse(PackedStringArray(["--bot", "--bot-log-speech"]))
+	_check(p.get("bot_log_speech", false) == true and not DevArgsCls.parse(PackedStringArray(["--bot"])).has("bot_log_speech"),
+		"--bot-log-speech is parsed; without it the key is absent")
+
+
+func _test_help_fixtures() -> void:
+	print("\n[M2-6: the help fixtures]")
+	ViewClockCls.freeze(0.0)
+	var one := _add_fixture("shop_help_1")
+	await process_frame
+	var r: int = one.model().order_slot()
+	var others_white := true
+	for i in one.model().items_on_shelf:
+		if i != r:
+			others_white = others_white and one.shelf_sprite(i).modulate == Color.WHITE and one.shelf_sprite(i).rotation == 0.0
+	_check(one.shelf_sprite(r).modulate == HELP_SOFT and one.shelf_sprite(r).rotation == 0.0 and others_white,
+		"shop_help_1: soft glow on the right thing only, upright")
+	_drop_fixture(one)
+
+	var three := _add_fixture("shop_help_3")
+	await process_frame
+	r = three.model().order_slot()
+	var base: Vector2 = three._item_scale()
+	var back_ok := true
+	for i in three.model().items_on_shelf:
+		if i != r:
+			var s: Sprite2D = three.shelf_sprite(i)
+			back_ok = back_ok and three._select.is_blocked(i) and s.scale.is_equal_approx(base * 0.6) and is_equal_approx(s.modulate.a, 0.4)
+	_check(back_ok and not three._select.is_blocked(r) and three.shelf_sprite(r).scale.is_equal_approx(base),
+		"shop_help_3: the others blocked, small and faded at once; the right thing full size")
+	_drop_fixture(three)
+
+	var q := _add_fixture("shop_quiet_2")
+	await process_frame
+	r = q.model().order_slot()
+	others_white = true
+	for i in q.model().items_on_shelf:
+		if i != r:
+			others_white = others_white and q.shelf_sprite(i).modulate == Color.WHITE and q.shelf_sprite(i).rotation == 0.0
+	_check(q.shelf_sprite(r).modulate == HELP_SOFT and is_equal_approx(q.shelf_sprite(r).rotation, 0.12) and others_white,
+		"shop_quiet_2: the right thing glows softly and is turned 0.12; the others are normal")
+	_drop_fixture(q)
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
