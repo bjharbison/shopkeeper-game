@@ -26,6 +26,7 @@ const TABLE := {
 	"shop_quiet_2": {"scene": SHOP, "seed": SEED, "state": {"quiet_step": 2}},
 	"shop_drag": {"scene": SHOP, "seed": SEED, "state": {"held": {"slot": -1, "at": [0.45, 0.5], "tilt_deg": 7}}},
 	"shop_mid_session": {"scene": SHOP, "seed": SEED, "state": {"rounds_done": 5}},
+	"shop_full_till": {"scene": SHOP, "seed": SEED, "state": {"rounds_done": 9}},
 	"shop_three_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 3, "hit_box_size": 0.30}},
 	"shop_eight_items": {"scene": SHOP, "seed": SEED, "config": {"items_on_shelf": 8}},
 	"shop_attract": {"scene": SHOP, "seed": SEED, "state": {"attract": true}},

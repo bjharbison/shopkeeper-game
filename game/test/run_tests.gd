@@ -285,6 +285,7 @@ func _initialize() -> void:
 		await _test_help_follower()
 		_test_help_bot()
 		await _test_help_fixtures()
+		await _test_till()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -1304,7 +1305,7 @@ func _test_bakeoff_styles_put_slots_where_zones_says() -> void:
 # the parser, the frozen clock and that every fixture builds the state it names;
 # the pixels are looked at through tools/screenshot.sh.
 
-const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session",
+const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", "shop_mid_session", "shop_full_till",
 	"shop_three_items", "shop_eight_items", "shop_attract", "closing",
 	"shop_bubble_pulse", "shop_bubble_narrow", "shop_bubble_wide", "shop_carry_far",
 	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b",
@@ -5080,5 +5081,33 @@ func _test_help_fixtures() -> void:
 	_check(q.shelf_sprite(r).modulate == HELP_SOFT and is_equal_approx(q.shelf_sprite(r).rotation, 0.12) and others_white,
 		"shop_quiet_2: the right thing glows softly and is turned 0.12; the others are normal")
 	_drop_fixture(q)
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
+
+
+func _test_till() -> void:
+	print("\n[M2-12: the till shows a coin and a count, and no coin covers it]")
+	ViewClockCls.freeze(0.0)
+	for n in ["shop_full_till", "shop_bubble_narrow", "shop_bubble_wide"]:
+		var shop := _add_fixture(n)
+		await process_frame
+		while shop._coins_root.get_child_count() < 10:
+			shop._spawn_coin(false)
+		var plate: Rect2 = shop._till_plate.get_rect()
+		var counter: Rect2 = shop._zones.counter_rect()
+		var clear := true
+		var inside := true
+		for c in shop._coins_root.get_children():
+			var half := Vector2.ONE * 48.0
+			var box := Rect2(c.position - half, half * 2.0)
+			clear = clear and not box.intersects(plate)
+			inside = inside and box.position.x >= counter.position.x * 1920.0 - 0.5
+		_check(clear and inside, "%s: ten coins on the counter, none over the count" % n)
+		_check(plate.end.x <= counter.end.x * 1920.0, "%s: the plate stays on the counter" % n)
+		if n == "shop_full_till":
+			_check(shop._till_label.text == "9" and shop._till_icon.texture != null, "a coin picture and plain digits, no currency sign (got '%s')" % shop._till_label.text)
+			shop._till_label.text = "10"
+			_check(shop._till_label.get_minimum_size().x <= shop._till_plate.size.x - 80.0, "two digits fit beside the coin")
+		_drop_fixture(shop)
 	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout

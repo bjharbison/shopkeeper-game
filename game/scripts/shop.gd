@@ -33,6 +33,10 @@ const BUBBLE_STRIP_MARGIN := 40.0
 const BUBBLE_Z := 5                  ## above the customer, below a held item (10)
 const CUSTOMER_HEAD_UP := 200.0      ## the tail points this far above the customer's middle
 const HOP_PX := 24.0
+const COINS_IN_ROW := 10
+const TILL_PLATE := Vector2(164, 84)     ## coin picture and count, right end of the counter
+const TILL_MARGIN := 16.0                ## from the counter's end, and from the coin row
+const TILL_ICON_PX := 60.0
 
 # Customers coming and going (docs/specs/M2-5.md). M4-2a moves these to Pace.
 const SLIDE_OFF_X := -300.0          ## where a served customer slides out to
@@ -80,6 +84,8 @@ var _prompt: Prompt = Prompt.new()   ## what the customer at the counter is aski
 var _customer_tween: Tween = null   ## the one customer motion running: hop, move, giggle or slide
 var _customer_base := Vector2.ONE   ## the customer's scale at rest
 var _till_label: Label
+var _till_plate: Panel
+var _till_icon: Sprite2D
 var _coins_root: Node2D
 var _confetti: CPUParticles2D
 var _shelf_sprites: Array[Sprite2D] = []
@@ -597,11 +603,7 @@ func _build_view() -> void:
 	_bubble.visible = false
 	add_child(_bubble)
 
-	_till_label = Label.new()
-	_till_label.add_theme_font_size_override("font_size", 56)
-	_till_label.add_theme_color_override("font_color", Color(0.45, 0.33, 0.08))
-	_till_label.position = Vector2(DESIGN.x * 0.78, DESIGN.y * 0.86)
-	add_child(_till_label)
+	_build_till()
 	_update_till()
 
 	_build_attract_overlay()
@@ -1013,15 +1015,64 @@ func _fit_scale(tex: Texture2D, target_h: float) -> Vector2:
 	return Vector2(s, s)
 
 
+## The till plate, stage pixels: at the right end of the counter.
+func _till_rect() -> Rect2:
+	var c := _zones.counter_rect()
+	var right := c.end.x * DESIGN.x - TILL_MARGIN
+	var mid := c.get_center().y * DESIGN.y
+	return Rect2(Vector2(right - TILL_PLATE.x, mid - TILL_PLATE.y * 0.5), TILL_PLATE)
+
+
+## Where coin n rests: a row of ten between the counter's left end and the
+## plate, so no coin ever covers the count.
+func _coin_pos(n: int) -> Vector2:
+	var c := _zones.counter_rect()
+	var first := c.position.x * DESIGN.x + Style.COIN_PX * 0.5
+	var last := _till_rect().position.x - TILL_MARGIN - Style.COIN_PX * 0.5
+	return Vector2(lerpf(first, last, float(n % COINS_IN_ROW) / float(COINS_IN_ROW - 1)), c.get_center().y * DESIGN.y)
+
+
+## A cream plate with a coin picture and the count (the count is for the
+## grown-up; the row of coins is hers). A picture, not a currency sign.
+func _build_till() -> void:
+	var r := _till_rect()
+	_till_plate = Panel.new()
+	_till_plate.position = r.position
+	_till_plate.size = r.size
+	_till_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Style.LIGHT_TINT
+	box.border_color = Style.OUTLINE
+	box.set_border_width_all(4)
+	box.set_corner_radius_all(20)
+	_till_plate.add_theme_stylebox_override("panel", box)
+	add_child(_till_plate)
+
+	_till_icon = Sprite2D.new()
+	_till_icon.texture = AssetLibrary.texture("coin")
+	if _till_icon.texture != null:
+		_till_icon.scale = Vector2.ONE * (TILL_ICON_PX / maxf(1.0, float(_till_icon.texture.get_height())))
+	_till_icon.position = Vector2(14.0 + TILL_ICON_PX * 0.5, r.size.y * 0.5)
+	_till_plate.add_child(_till_icon)
+
+	_till_label = Label.new()
+	_till_label.add_theme_font_size_override("font_size", 52)
+	_till_label.add_theme_color_override("font_color", Style.OUTLINE)
+	_till_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_till_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_till_label.position = Vector2(14.0 + TILL_ICON_PX, 0.0)
+	_till_label.size = Vector2(r.size.x - 20.0 - TILL_ICON_PX, r.size.y)
+	_till_plate.add_child(_till_label)
+
+
 func _spawn_coin(animated: bool = true) -> void:
 	var coin := Sprite2D.new()
 	var tex := AssetLibrary.texture("coin")
 	if tex != null:
 		coin.texture = tex
-	var counter := _zones.counter_rect()
-	var slot_w := counter.size.x / 10.0
-	var cx := (counter.position.x + slot_w * (0.5 + float(_coins_placed % 10))) * DESIGN.x
-	var cy := (counter.position.y + counter.size.y * 0.5) * DESIGN.y
+	var rest := _coin_pos(_coins_placed)
+	var cx := rest.x
+	var cy := rest.y
 	coin.position = Vector2(cx, cy - 220.0)
 	_coins_root.add_child(coin)
 	_coins_placed += 1
@@ -1034,7 +1085,7 @@ func _spawn_coin(animated: bool = true) -> void:
 
 func _update_till() -> void:
 	if _till_label != null:
-		_till_label.text = "¤ %d" % _session.till()   # ¤ generic currency, no reading needed
+		_till_label.text = str(_session.till())
 
 
 func _update_drop_highlight(pos: Vector2) -> void:
