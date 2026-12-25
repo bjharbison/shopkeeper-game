@@ -52,6 +52,12 @@ var _theme_override := ""
 var _fixture_state: Dictionary = {}
 ## Tests set this so reaching closing time does not change the real scene.
 var _no_scene_change := false
+## The last thank-you is never cut off by the closing screen (docs/LEARNING.md
+## §5 rule 8): the shop waits for the line, this long at most. M4-2b moves the
+## number to Pace and puts the shutter after the wait.
+const CLOSE_SPEECH_LIMIT := 3.0
+var _close_wait := -1.0      # 0 or more while the shop waits to close
+var _close_asked := false
 
 var _config: GameConfig
 var _zones: Zones
@@ -345,6 +351,27 @@ func _process(delta: float) -> void:
 	_animate_depth(delta)
 	_update_attract(delta)
 	_update_help(delta)
+	_update_close(delta)
+
+
+## After the last customer's happy move: wait until nothing is being said, then
+## open the closing screen. Counted in frames' delta, so it follows the game clock.
+func _update_close(delta: float) -> void:
+	if _close_wait < 0.0:
+		return
+	_close_wait += delta
+	if _audio.is_speaking() and _close_wait < CLOSE_SPEECH_LIMIT:
+		return
+	_close_wait = -1.0
+	_close_asked = true
+	if not _no_scene_change:
+		get_tree().change_scene_to_file(CLOSING_SCENE)
+
+
+## True once the shop has asked for the closing screen (tests; the scene change
+## itself is skipped under _no_scene_change).
+func closing_asked() -> bool:
+	return _close_asked
 
 
 func _pump_provider(delta: float) -> void:
@@ -724,8 +751,7 @@ func _on_delivered_landed(slot: int) -> void:
 	if _session.is_closing():
 		# The last one stays at the counter; the shop closes after the move.
 		SessionState.last_till = _session.till()
-		if not _no_scene_change:
-			t.tween_callback(func() -> void: get_tree().change_scene_to_file(CLOSING_SCENE))
+		t.tween_callback(func() -> void: _close_wait = 0.0)
 		return
 	# Then slides out to the left and fades, taking the thing she gave; the next
 	# one (already named by the rules) slides in. One chain, so it stops with the

@@ -287,6 +287,7 @@ func _initialize() -> void:
 		await _test_help_fixtures()
 		await _test_till()
 		await _test_m14b()
+		await _test_close_waits_for_thanks()
 		_test_export_presets()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
@@ -5113,6 +5114,58 @@ func _test_till() -> void:
 		_drop_fixture(shop)
 	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout
+
+
+## M3-15: the shop does not close over the last thank-you.
+func _close_shop() -> Array:
+	var ctx: Array = await _help_shop({"rounds_per_session": 1})
+	var shop = ctx[0]
+	var fake: FakeSpeech = ctx[2]
+	fake.finish()                                   # the order has been said
+	var right: int = shop.model().order_slot()
+	shop._on_item_grabbed(right)
+	shop._on_item_moved(Vector2(0.15, 0.6))
+	shop._on_item_released(right, 0)
+	return ctx
+
+
+func _test_close_waits_for_thanks() -> void:
+	print("\n[M3-15 the shop waits for the last thank-you before it closes]")
+	# 1. The line is still in the air when the happy move ends: no closing yet.
+	var ctx: Array = await _close_shop()
+	var shop = ctx[0]
+	var fake: FakeSpeech = ctx[2]
+	await _idle(2.0)
+	_check(shop.audio().is_speaking(), "the thank-you is still being said after the happy move")
+	_check(not shop.closing_asked(), "the shop has not asked for the closing screen while she is thanked")
+	fake.finish()
+	await process_frame
+	await process_frame
+	_check(shop.closing_asked(), "it asks as soon as the line ends")
+	_check(fake.stopped == 0, "the line was never stopped")
+	shop.queue_free()
+	await process_frame
+	# 2. A line that never ends cannot hold the shop open: 3 s at most.
+	ctx = await _close_shop()
+	shop = ctx[0]
+	fake = ctx[2]
+	await _idle(2.0)
+	_check(not shop.closing_asked(), "held line: not yet")
+	_help_step(shop, shop.CLOSE_SPEECH_LIMIT + 0.25, fake, false)
+	_check(shop.closing_asked(), "a line that never ends: the shop closes after CLOSE_SPEECH_LIMIT (3 s)")
+	shop.queue_free()
+	await process_frame
+	# 3. Nothing being said (no voice, or a short line): it closes right after the move.
+	ctx = await _close_shop()
+	shop = ctx[0]
+	fake = ctx[2]
+	fake.finish()
+	await _idle(2.0)
+	_check(shop.closing_asked(), "with the line already over the shop closes after the happy move")
+	_check(is_equal_approx(shop.CLOSE_SPEECH_LIMIT, 3.0), "CLOSE_SPEECH_LIMIT is 3 s")
+	shop.queue_free()
+	await process_frame
+	print("  end of M3-15")
 
 
 func _test_m14b() -> void:
