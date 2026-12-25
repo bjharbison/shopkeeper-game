@@ -13,8 +13,8 @@ packaging and polish around the Phase 2 loop: a title screen with a big start
 target, a closing screen with a replay target, a 20-second attract/"come and
 play" pause, a hidden parent-exit gesture, landscape lock, the full Mac
 asset-generation tooling, and an asset-swap seam so real art/voice drop in with
-**zero code change**. Item pictures, the shop backgrounds and the ten customers
-are drawn in the chosen style; sound is still placeholder; the remaining v1 work — generating the real art and voice on the
+**zero code change**. Item pictures, the shop backgrounds, the ten customers, the coin
+and the shopkeeper are drawn in the chosen style; sound is still placeholder; the remaining v1 work — generating the real art and voice on the
 Mac, and a play-test on the Spectre — is on Brian's own hardware. See
 [`docs/DESIGN.md`](docs/DESIGN.md) for the full v1 design and the asset naming
 contract.
@@ -87,7 +87,7 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   voice_lines.csv     # voice-line manifest    -> make_voice.py, and -> game/data/lines.json
   gen_lines.sh        # regenerate game/data/lines.json (needs Godot; runs anywhere)
   sync_manifests.sh   # append the rows game/data/*.json needs to assets.csv and voice_lines.csv, then gen_lines
-  gen_sprites.sh      # paint the item pictures (--customers: the customers; --backgrounds: the walls) (needs Godot + xvfb-run)
+  gen_sprites.sh      # paint the item pictures (--customers: the customers; --backgrounds: the walls; --extras: the coin and the shopkeeper) (needs Godot + xvfb-run)
   bakeoff.sh          # render the three art-style pictures (needs Godot + xvfb-run)
   screenshot.sh       # render a named game state to a PNG (needs Godot + xvfb-run)
   bot.sh              # the bot plays one whole session headless; prints "BOT ok ..." or "BOT fail ..."

@@ -54,6 +54,7 @@ These are the only colours ever named aloud. A thing whose data says `color: "re
 - Every solid part has the outline. Small inner details (eyes, mouth, cheeks, bread scores, seeds, the glint) have none.
 - Round joins and round ends. No sharp spikes thinner than the outline; a kite's point or a star's tip is rounded off.
 - Furniture (shelf frame, counter top) uses a thinner outline, 4 to 5 px on screen, so it sits behind the things.
+- The coin is saved at 96 px, so its outline is drawn 18 px wide at 512 to come out about 3.5 px on screen like its neighbours.
 
 ## 4. Light and shading
 
@@ -73,6 +74,7 @@ One soft round blob, stretched flat. All sizes are fractions of the thing's draw
 | customer, mid-hop | same place | shrinks by the hop height / 160 px | 0.9 |
 
 - The shadow of a thing on the shelf stays still while the thing bobs. That small gap is what makes it look light.
+- The bubble floats on one blob: its middle 10 px right and 28 px below the bubble's middle, 60 px wider and 50 px taller than the body on each side, full strength.
 - Things in the bubble have no shadow: the bubble is a picture of a thing, not a thing.
 - No cast shadows, no real lights. Blobs only (the bake-off tried cast shadows and they smeared).
 

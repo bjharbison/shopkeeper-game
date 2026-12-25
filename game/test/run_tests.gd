@@ -286,6 +286,7 @@ func _initialize() -> void:
 		_test_help_bot()
 		await _test_help_fixtures()
 		await _test_till()
+		await _test_m14b()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -4389,7 +4390,7 @@ func _test_customers_pictures() -> void:
 		if bottom:
 			bad.append("%d is cut at the bottom" % id)
 	_check(bad.is_empty(), "customer_1..10: 300x420, nothing cut off, filling the file (%s)" % ", ".join(bad))
-	var csv := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/assets.csv"))
+	var csv := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/assets.csv").simplify_path())
 	var rows := true
 	for id in range(1, 11):
 		rows = rows and csv.find("customer_%d," % id) >= 0
@@ -5109,5 +5110,128 @@ func _test_till() -> void:
 			shop._till_label.text = "10"
 			_check(shop._till_label.get_minimum_size().x <= shop._till_plate.size.x - 80.0, "two digits fit beside the coin")
 		_drop_fixture(shop)
+	ViewClockCls.unfreeze()
+	await create_timer(0.25).timeout
+
+
+func _test_m14b() -> void:
+	print("\n[M1-4b coin, shopkeeper, bubble]")
+	var art = load(SPRITE_ART_PATH)
+	# 1. Drawings exist and stay inside their boxes.
+	var coin: Array = art.coin_parts()
+	var keeper: Array = art.shopkeeper_parts()
+	var coin_in := true
+	for p in coin:
+		var pts: PackedVector2Array = p["pts"] if p.has("pts") else p["line"]
+		for v in pts:
+			coin_in = coin_in and absf(v.x) <= 1.05 and absf(v.y) <= 1.05
+	_check(not coin.is_empty() and coin_in, "the coin is drawn, every point within -1.05..1.05")
+	var r := Rect2()
+	var first := true
+	for p in keeper:
+		var pts: PackedVector2Array = p["pts"] if p.has("pts") else p["line"]
+		var grow: float = 0.0 if p.has("pts") else float(p["w"]) * 0.5
+		for v in pts:
+			var box := Rect2(v - Vector2(grow, grow), Vector2(grow, grow) * 2.0)
+			r = box if first else r.merge(box)
+			first = false
+	_check(not keeper.is_empty() and r.position.x >= -0.88 - 0.0001 and r.end.x <= 0.88 + 0.0001 and r.position.y >= -2.50 - 0.0001 and r.end.y <= 0.03 + 0.0001,
+		"the shopkeeper lies within x ±0.88, y -2.50..0.03 (spans %s)" % str(r))
+	_check(r.position.y <= -2.30, "the shopkeeper reaches y -2.30 or higher (tops at %.2f)" % r.position.y)
+	# 2. Main colours.
+	var coin_main: Color = art.main_color_of(coin)
+	_check(Palette.nearest_name(coin_main) == "yellow" and coin_main == Palette.color("yellow"), "the coin is mostly the palette's yellow")
+	_check(art.main_color("apple") == art.main_color_of(art.item_parts("apple")), "main_color(id) is main_color_of(item_parts(id))")
+	_check(art.main_color_of([]) == Color.TRANSPARENT, "main_color_of([]) is transparent")
+	# 3. Not a customer.
+	var three_of := func(parts: Array) -> Array:
+		var areas: Dictionary = art.colour_areas(parts)
+		var cols: Array = areas.keys()
+		cols.sort_custom(func(a, b): return areas[a] > areas[b])
+		var t: Array = cols.slice(0, 3).map(func(c): return (c as Color).to_html())
+		t.sort()
+		return t
+	var mine: Array = three_of.call(keeper)
+	var same := PackedStringArray()
+	for id in art.customer_ids():
+		if three_of.call(art.customer_parts(id)) == mine:
+			same.append(str(id))
+	_check(same.is_empty(), "the shopkeeper's three largest colours are no customer's (%s)" % ", ".join(same))
+	var has_white := false
+	for p in keeper:
+		has_white = has_white or p["col"] == Palette.color("white")
+	_check(has_white, "the shopkeeper wears the palette's white (her apron)")
+	# 4. The tool's arguments.
+	var o: Dictionary = load("res://scripts/dev/gen_sprites.gd").parse(PackedStringArray(["--extras", "--only=coin", "--force"]))
+	_check(o["extras"] == true and o["only"] == PackedStringArray(["coin"]) and o["force"] == true and o["out"] == "res://assets/sprites",
+		"gen_sprites --extras --only=coin --force parses")
+	# 5. The files.
+	for f in [["coin", Vector2i(96, 96)], ["shopkeeper", Vector2i(300, 420)]]:
+		var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/sprites/%s.png" % f[0]))
+		var ok: bool = img != null and img.get_size() == f[1]
+		if ok:
+			img.convert(Image.FORMAT_RGBA8)
+			var w := img.get_width() - 1
+			var h := img.get_height() - 1
+			ok = img.get_pixel(0, 0).a == 0.0 and img.get_pixel(w, 0).a == 0.0 and img.get_pixel(0, h).a == 0.0 and img.get_pixel(w, h).a == 0.0
+			var solid := false
+			for y in range(0, h + 1, 2):
+				for x in range(0, w + 1, 2):
+					if img.get_pixel(x, y).a >= 1.0:
+						solid = true
+						break
+				if solid:
+					break
+			ok = ok and solid
+		_check(ok, "%s.png is %dx%d, clear in the corners, solid somewhere" % [f[0], f[1].x, f[1].y])
+	# 6. The asset list.
+	var csv := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/assets.csv").simplify_path())
+	var has_coin := false
+	var has_keeper := false
+	for line in csv.split("\n"):
+		has_coin = has_coin or line.begins_with("coin,sprites,")
+		has_keeper = has_keeper or line.begins_with("shopkeeper,sprites,")
+	_check(has_coin and has_keeper, "tools/assets.csv has coin and shopkeeper rows")
+	# 7. The bubble's outline and shadow.
+	ViewClockCls.freeze(0.0)
+	var shop := _add_fixture("shop_order")
+	await process_frame
+	var b: OrderBubble = shop.bubble()
+	_check(OrderBubbleCls.OUTLINE == Style.OUTLINE and is_equal_approx(OrderBubbleCls.OUTLINE_PX, 6.0), "the bubble's outline is the guide's brown, 6 px")
+	var blobs := []
+	for c in b.get_children():
+		if c is Sprite2D and (c as Sprite2D).texture == SoftBlob.shadow_texture():
+			blobs.append(c)
+	var sh: Sprite2D = b.shadow()
+	_check(blobs.size() == 1 and blobs[0] == sh and b.get_child(0) == sh and sh.show_behind_parent and sh.visible,
+		"one shadow, child 0, behind the bubble, visible")
+	_check(sh.position.is_equal_approx(Vector2(10, 28)) and (sh.scale * 128.0).is_equal_approx(Vector2(560, 400)) and is_equal_approx(sh.modulate.a, 1.0),
+		"the shadow sits (10, 28) off, 560 by 400, full strength (got %s, %s)" % [str(sh.position), str(sh.scale * 128.0)])
+	_check(b.shown_sprites().size() == 1, "the shadow is not counted as a picture")
+	var gs := sh.global_scale
+	b.hold_at_peak()
+	_check(sh.global_scale.is_equal_approx(gs * 1.12), "the shadow swells with the pulse")
+	b.clear()
+	_check(not sh.visible, "clear() hides the shadow")
+	b.show_prompt(shop._prompt)
+	_check(sh.visible and b.get_child(0) == sh, "show_prompt() shows it again, still child 0")
+	_drop_fixture(shop)
+	# 8. Narrow bubble.
+	var narrow := _add_fixture("shop_bubble_narrow")
+	await process_frame
+	var nb: OrderBubble = narrow.bubble()
+	_check(is_equal_approx(nb.shadow().scale.x * 128.0, nb.body_size().x + 120.0), "on a narrow strip the shadow is the body's width plus 120")
+	_drop_fixture(narrow)
+	# 9. A large painted coin is drawn 96 px tall.
+	var till := _add_fixture("shop_full_till")
+	await process_frame
+	var big := ImageTexture.create_from_image(Image.create(480, 480, false, Image.FORMAT_RGBA8))
+	AssetLibraryCls._tex_cache[AssetLibraryCls.sprite_path("coin")] = big
+	till._spawn_coin(false)
+	var newest: Sprite2D = till._coins_root.get_child(till._coins_root.get_child_count() - 1)
+	var oldest: Sprite2D = till._coins_root.get_child(0)
+	_check(is_equal_approx(newest.scale.y * 480.0, 96.0) and oldest.scale.is_equal_approx(Vector2.ONE), "a 480 px coin is drawn 96 px tall; today's 96 px coin at scale 1")
+	AssetLibraryCls.reset_cache()
+	_drop_fixture(till)
 	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout

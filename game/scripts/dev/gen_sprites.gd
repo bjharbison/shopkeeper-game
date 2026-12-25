@@ -16,6 +16,9 @@ extends SceneTree
 ##                  each theme's `background` in its colour and its
 ##                  `closing_background` at sunset, to res://assets/backgrounds
 ##                  unless --out is given
+##   --extras       paint the coin (coin.png, 96x96) and the shopkeeper
+##                  (shopkeeper.png, 300x420) instead (docs/specs/M1-4b.md);
+##                  --only=coin or --only=shopkeeper picks one; --sheet is ignored
 ##
 ## Prints SPRITES wrote=N skipped=M, or SPRITES fail ... and exit 1.
 
@@ -28,6 +31,10 @@ const CUSTOMER_CANVAS := Vector2i(600, 840)
 const CUSTOMER_UNIT_PX := 320.0
 const CUSTOMER_FEET := Vector2(300, 820)
 const CUSTOMER_SHEET_COLUMNS := 5
+## The coin is saved at 96 px, not 256, so its outline is drawn wider to come out
+## about as thick on screen as its neighbours' (docs/STYLE_GUIDE.md §3).
+const COIN_OUTLINE_PX := 18.0
+const EXTRAS := ["coin", "shopkeeper"]
 
 
 class BackgroundPainter extends Node2D:
@@ -48,14 +55,16 @@ class CustomerPainter extends Node2D:
 
 class Painter extends Node2D:
 	var parts: Array = []
+	var fill := Style.ITEM_FILL
+	var outline := Style.OUTLINE_PX_AT_512
 
 	func _draw() -> void:
-		var s := DRAW_PX * 0.5 * Style.ITEM_FILL
-		Art.paint(self, parts, Transform2D(0.0, Vector2(s, s), 0.0, Vector2.ONE * DRAW_PX * 0.5), Art.Mode.SHADED, Style.OUTLINE_PX_AT_512)
+		var s := DRAW_PX * 0.5 * fill
+		Art.paint(self, parts, Transform2D(0.0, Vector2(s, s), 0.0, Vector2.ONE * DRAW_PX * 0.5), Art.Mode.SHADED, outline)
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -69,6 +78,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["backgrounds"] = true
 		elif a == "--customers":
 			o["customers"] = true
+		elif a == "--extras":
+			o["extras"] = true
 	if o["out"] == "":
 		o["out"] = "res://assets/backgrounds" if o["backgrounds"] else "res://assets/sprites"
 	return o
@@ -85,6 +96,9 @@ func _run() -> void:
 		return
 	if o["customers"]:
 		await _run_customers(o)
+		return
+	if o["extras"]:
+		await _run_extras(o)
 		return
 	var ids: PackedStringArray = SpriteArtCls.item_ids()
 	if not o["only"].is_empty():
@@ -190,21 +204,7 @@ func _run_customers(o: Dictionary) -> void:
 			skipped.append(str(id))
 			if o["sheet"] == "":
 				continue
-		var vp := SubViewport.new()
-		vp.size = CUSTOMER_CANVAS
-		vp.transparent_bg = true
-		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		var painter := CustomerPainter.new()
-		painter.parts = SpriteArtCls.customer_parts(id)
-		vp.add_child(painter)
-		root.add_child(vp)
-		for i in 4:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
-		img.convert(Image.FORMAT_RGBA8)
-		img.resize(Style.CUSTOMER_PX.x, Style.CUSTOMER_PX.y, Image.INTERPOLATE_LANCZOS)
-		vp.queue_free()
+		var img := await _paint_customer(SpriteArtCls.customer_parts(id))
 		pictures.append(img)
 		if keep:
 			continue
@@ -227,17 +227,69 @@ func _run_customers(o: Dictionary) -> void:
 	quit(0)
 
 
+func _run_extras(o: Dictionary) -> void:
+	var slugs: PackedStringArray = PackedStringArray(EXTRAS)
+	if not o["only"].is_empty():
+		for s in o["only"]:
+			if not EXTRAS.has(s):
+				return _fail("unknown extra '%s'" % s)
+		slugs = o["only"]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var wrote := 0
+	var skipped := PackedStringArray()
+	for slug in slugs:
+		var path := str(o["out"]).path_join("%s.png" % slug)
+		if FileAccess.file_exists(path) and not o["force"]:
+			skipped.append(slug)
+			continue
+		var img: Image
+		if slug == "coin":
+			img = await _paint(SpriteArtCls.coin_parts(), Style.COIN_PX, Style.ITEM_FILL, COIN_OUTLINE_PX)
+		else:
+			img = await _paint_customer(SpriteArtCls.shopkeeper_parts())
+		if img.save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
+
+
 func _fail(why: String) -> void:
 	print("SPRITES fail %s" % why)
 	quit(1)
 
 
-func _paint(parts: Array) -> Image:
+func _paint(parts: Array, out_px := Style.ITEM_PX, fill := Style.ITEM_FILL, outline := Style.OUTLINE_PX_AT_512) -> Image:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(DRAW_PX, DRAW_PX)
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var painter := Painter.new()
+	painter.parts = parts
+	painter.fill = fill
+	painter.outline = outline
+	vp.add_child(painter)
+	root.add_child(vp)
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(out_px, out_px, Image.INTERPOLATE_LANCZOS)
+	vp.queue_free()
+	return img
+
+
+## One drawing in customer unit space on the customer canvas, saved at CUSTOMER_PX
+## (the customers and the shopkeeper).
+func _paint_customer(parts: Array) -> Image:
+	var vp := SubViewport.new()
+	vp.size = CUSTOMER_CANVAS
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var painter := CustomerPainter.new()
 	painter.parts = parts
 	vp.add_child(painter)
 	root.add_child(vp)
@@ -246,7 +298,7 @@ func _paint(parts: Array) -> Image:
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
 	img.convert(Image.FORMAT_RGBA8)
-	img.resize(Style.ITEM_PX, Style.ITEM_PX, Image.INTERPOLATE_LANCZOS)
+	img.resize(Style.CUSTOMER_PX.x, Style.CUSTOMER_PX.y, Image.INTERPOLATE_LANCZOS)
 	vp.queue_free()
 	return img
 

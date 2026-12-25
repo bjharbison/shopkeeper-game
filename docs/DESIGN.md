@@ -95,8 +95,8 @@ these names.
 | --- | --- | --- |
 | `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (41 today; drawn by `tools/gen_sprites.sh`, and a painted file of the same name replaces a drawing) |
 | `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (1..10; drawn by `tools/gen_sprites.sh --customers`); the file is the customer's `slug` |
-| `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave) |
-| `sprites/` | `coin.png` | the till coin |
+| `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave); drawn by `tools/gen_sprites.sh --extras`; a painted file of the same name replaces a drawing |
+| `sprites/` | `coin.png` | the coin on the counter and on the till plate; drawn by `tools/gen_sprites.sh --extras`; a painted file of the same name replaces a drawing |
 | `backgrounds/` | `shop.png` | shop interior (title, and the corner shop) |
 | `backgrounds/` | `shop_<theme id>.png` | that shop's interior; missing → `shop.png` → flat fill. Wall, awning and floor only: the shelf boards and counter are drawn by the game, because they move with the knobs |
 | `backgrounds/` | `shop_sunset.png` | sunset interior (closing screen) |

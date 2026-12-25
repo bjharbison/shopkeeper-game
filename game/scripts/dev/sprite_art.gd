@@ -92,17 +92,12 @@ static func item_parts(id: String) -> Array:
 ## added up. A fill counts with its bounding box, a stroke with what it paints
 ## (length x width): a thin stripe's box would outweigh the thing it crosses.
 static func main_color(id: String) -> Color:
-	var area := {}
-	for p in item_parts(id):
-		var a := 0.0
-		if p.has("pts"):
-			a = Art.bounds(p["pts"]).get_area()
-		else:
-			var line: PackedVector2Array = p["line"]
-			for i in range(1, line.size()):
-				a += line[i].distance_to(line[i - 1])
-			a *= float(p["w"])
-		area[p["col"]] = float(area.get(p["col"], 0.0)) + a
+	return main_color_of(item_parts(id))
+
+
+## The same for any list of parts (the coin, the shopkeeper); Color.TRANSPARENT for [].
+static func main_color_of(parts: Array) -> Color:
+	var area := colour_areas(parts)
 	var best := Color.TRANSPARENT
 	for c in area:
 		if best == Color.TRANSPARENT or area[c] > area[best]:
@@ -1203,4 +1198,68 @@ static func _farmer() -> Array:
 	parts.append(Art.fill(straw, Art.rrect(Vector2(0.0, -2.30), 0.66, 0.34, 0.14), SHINE))
 	parts.append(Art.fill(red, Art.rrect(Vector2(0.0, -2.17), 0.66, 0.08, 0.03), BARE))
 	parts.append(Art.fill(straw, Art.ellipse(Vector2(0.0, -2.12), 0.84, 0.11)))
+	return parts
+
+
+# ------------------------------------------------- extras (docs/specs/M1-4b.md) ---
+
+## The coin: a yellow disc, a darker ring and a darker star, one point up.
+## No numeral, no letter, no face, no currency sign: every coin is worth one.
+## Item unit space, -1..1.
+static func coin_parts() -> Array:
+	var y := _pal("yellow")
+	var d := y.darkened(0.30)
+	var ring := Art.ellipse(Vector2.ZERO, 0.66, 0.66)
+	ring.append(ring[0])
+	var star := PackedVector2Array()
+	for i in 10:
+		var r := 0.38 if i % 2 == 0 else 0.17
+		var a := -PI * 0.5 + TAU * float(i) / 10.0
+		star.append(Vector2(cos(a), sin(a)) * r)
+	var star_ring := star.duplicate()
+	star_ring.append(star[0])
+	return [
+		Art.fill(y, Art.ellipse(Vector2.ZERO, 0.92, 0.92), SHINE),
+		Art.stroke(d, ring, 0.07, BARE),
+		Art.fill(d, star, BARE),
+		Art.stroke(d, star_ring, 0.07, BARE),
+	]
+
+
+## The shopkeeper, waving: hair bunches on top, a yellow top, a white apron with a
+## pink pocket, green trousers, pink shoes; the raised hand drawn last so it is in
+## front of her hair. Customer unit space: feet at (0, 0), y up is negative.
+static func shopkeeper_parts() -> Array:
+	var top := _pal("yellow")
+	var green := _pal("green")
+	var pink := _pal("pink")
+	var white := _pal("white")
+	var parts := [
+		Art.fill(green, Art.rrect(Vector2(-0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(green, Art.rrect(Vector2(0.22, -0.26), 0.28, 0.52, 0.12)),
+		Art.fill(pink, Art.ellipse(Vector2(-0.25, -0.09), 0.23, 0.11)),
+		Art.fill(pink, Art.ellipse(Vector2(0.25, -0.09), 0.23, 0.11)),
+		Art.stroke(SKIN, _v([-SHOULDER.x, SHOULDER.y, -0.605, -0.755]), 0.16),
+		Art.stroke(top, _v([-SHOULDER.x, SHOULDER.y, -0.52, -0.96]), 0.22),
+		Art.fill(SKIN, Art.ellipse(Vector2(-HAND.x, HAND.y), 0.14, 0.14)),
+		Art.stroke(SKIN, _v([SHOULDER.x, SHOULDER.y, 0.70, -1.46, 0.72, -1.80]), 0.16),
+		Art.stroke(top, _v([SHOULDER.x, SHOULDER.y, 0.57, -1.31]), 0.22),
+		Art.fill(top, Art.rrect(Vector2(0.0, -0.88), 1.02, 1.02, 0.36), SHINE),
+	]
+	parts.append(Art.stroke(white, _v([-0.24, -1.20, -0.32, -1.38]), 0.08))
+	parts.append(Art.stroke(white, _v([0.24, -1.20, 0.32, -1.38]), 0.08))
+	parts.append_array(_over(white, _union([Art.rrect(Vector2(0.0, -1.02), 0.52, 0.44, 0.10), Art.rrect(Vector2(0.0, -0.66), 0.92, 0.56, 0.16)])))
+	parts.append_array(_over(pink, Art.rrect(Vector2(0.0, -0.64), 0.40, 0.26, 0.08)))
+	parts.append(Art.fill(Art.HAIR, Art.ellipse(Vector2(-0.40, -2.24), 0.20, 0.20)))
+	parts.append(Art.fill(Art.HAIR, Art.ellipse(Vector2(0.40, -2.24), 0.20, 0.20)))
+	parts.append(Art.fill(SKIN, Art.ellipse(HEAD, 0.52, 0.50)))
+	var fringe := Art.arc(HEAD, 0.58, 190.0, 350.0, 20)
+	fringe.append_array(_v([0.36, -2.02, 0.0, -2.12, -0.36, -2.02]))
+	parts.append(Art.fill(Art.HAIR, fringe))
+	parts.append(Art.fill(CHEEK, Art.ellipse(HEAD + Vector2(-0.33, 0.16), 0.09, 0.07), BARE))
+	parts.append(Art.fill(CHEEK, Art.ellipse(HEAD + Vector2(0.33, 0.16), 0.09, 0.07), BARE))
+	parts.append(Art.fill(DARK, Art.ellipse(HEAD + Vector2(-0.19, 0.02), 0.065, 0.075), BARE))
+	parts.append(Art.fill(DARK, Art.ellipse(HEAD + Vector2(0.19, 0.02), 0.065, 0.075), BARE))
+	parts.append(Art.fill(DARK, Art.arc(HEAD + Vector2(0.0, 0.13), 0.17, 0.0, 180.0, 14), BARE))
+	parts.append(Art.fill(SKIN, Art.ellipse(Vector2(0.72, -1.95), 0.15, 0.15)))
 	return parts

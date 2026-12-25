@@ -5,6 +5,8 @@
 #        [--out=DIR] [--sheet=/abs/sheet.png]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --backgrounds [--force]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --customers [--only=3,7] [--force]
+#        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --extras [--only=coin|shopkeeper] [--force]
+#   --extras paints game/assets/sprites/coin.png and shopkeeper.png (docs/specs/M1-4b.md).
 #   --customers paints game/assets/sprites/customer_<id>.png (docs/specs/M2-5.md).
 #   --backgrounds paints each shop's wall, awning and floor to
 #   game/assets/backgrounds/<slug>.png (docs/specs/M2-4b.md).

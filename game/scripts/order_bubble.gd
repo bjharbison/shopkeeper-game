@@ -10,7 +10,7 @@ extends Node2D
 ## scale around the bubble's own center.
 
 const FILL := Color(1, 1, 1, 0.96)
-const OUTLINE := Color(0.25, 0.18, 0.12)
+const OUTLINE := Style.OUTLINE
 const OUTLINE_PX := 6.0
 const CORNER_PX := 48.0
 const INSET_PX := 40.0            ## picture area = body inset by this much
@@ -18,6 +18,11 @@ const PICTURE_PX := 210.0         ## height of one picture when it is alone
 const TAIL_HALF_WIDTH_PX := 34.0
 const PULSE_PEAK := 1.12
 const _CORNER_STEPS := 8
+## The bubble floats on one soft blob (docs/STYLE_GUIDE.md §5): its middle this far
+## right and below the body's middle, this much bigger than the body on each side.
+const SHADOW_OFFSET := Vector2(10, 28)
+const SHADOW_GROW := Vector2(60, 50)
+const SHADOW_STRENGTH := 1.0
 
 var _size := Vector2(440, 300)
 var _tail_tip := Vector2(0, 190)
@@ -25,12 +30,14 @@ var _slugs: Array = []
 var _pictures: Array[Sprite2D] = []
 var _tween: Tween = null
 var _pulses := 0
+var _shadow: Sprite2D = null
 
 
 ## Body size and where the tail points (local coordinates, origin = body center).
 func setup(size_px: Vector2, tail_tip_px: Vector2) -> void:
 	_size = Vector2(maxf(size_px.x, CORNER_PX * 2.0), maxf(size_px.y, CORNER_PX * 2.0))
 	_tail_tip = tail_tip_px
+	_place_shadow()
 	queue_redraw()
 
 
@@ -68,6 +75,8 @@ func show_prompt(p: Prompt) -> void:
 		spr.position = area.position + centers[i] * area.size
 		add_child(spr)
 		_pictures.append(spr)
+	_place_shadow()
+	_shadow.visible = true
 	visible = true
 	_kill_tween()
 	scale = Vector2.ONE
@@ -101,12 +110,19 @@ func clear() -> void:
 	_kill_tween()
 	_clear_pictures()
 	scale = Vector2.ONE
+	if _shadow != null:
+		_shadow.visible = false
 	visible = false
 
 
 ## Sprite slugs currently drawn, with repeats (tests).
 func shown_sprites() -> Array:
 	return _slugs.duplicate()
+
+
+## The soft blob it floats on (tests).
+func shadow() -> Sprite2D:
+	return _shadow
 
 
 ## How many times it has pulsed (tests).
@@ -127,6 +143,16 @@ func _clear_pictures() -> void:
 		spr.queue_free()
 	_pictures.clear()
 	_slugs.clear()
+
+
+# Made the first time it is needed and kept as child 0; pictures never shadow.
+func _place_shadow() -> void:
+	if _shadow == null:
+		_shadow = SoftBlob.make_shadow()
+		_shadow.show_behind_parent = true
+		add_child(_shadow)
+		move_child(_shadow, 0)
+	SoftBlob.place(_shadow, SHADOW_OFFSET, _size * 0.5 + SHADOW_GROW, SHADOW_STRENGTH)
 
 
 func _kill_tween() -> void:

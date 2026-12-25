@@ -1070,6 +1070,7 @@ func _spawn_coin(animated: bool = true) -> void:
 	var tex := AssetLibrary.texture("coin")
 	if tex != null:
 		coin.texture = tex
+		coin.scale = _fit_scale(tex, float(Style.COIN_PX))   # a larger painted coin fits the row
 	var rest := _coin_pos(_coins_placed)
 	var cx := rest.x
 	var cy := rest.y
