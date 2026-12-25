@@ -564,3 +564,21 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing to decide. Still open: the repository secret `ANDROID_KEY_PASSWORD` before the first APK (M5-1c); freeze the ComfyUI style stem when he first runs it.
 - **Progress:** 30 of 59 backlog items done.
 - **Next:** Build run takes M1-4b, then the M2 checkpoint build (M2-7). Tomorrow's Design run reads the playtest notes, then re-reads `M3-9` and `M3-10` against `main`.
+
+
+## 2026-12-24 — Build run
+
+- **Items:** M1-4b (coin, shopkeeper, the bubble's outline and shadow), then M2-7 (the M2 checkpoint build). Both on `main`: badbec6, e1572f4. Builds on `playtest-builds` (57bba88). Suite 1044 → 1068 assertions, green.
+- **Start state:** `main` green (1044), every `run/*` branch merged. `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **M1-4b, as the spec says:** `SpriteArt.coin_parts()`, `shopkeeper_parts()`, `main_color_of()`; `gen_sprites.sh --extras` (`_paint` takes size, fill and outline; `_paint_customer` shared with the customers); `coin.png` and `shopkeeper.png` redrawn with `--force` (both still had only the Phase 2 commit, so no painted art was overwritten); the bubble uses `Style.OUTLINE` and floats on one `SoftBlob` shadow (child 0); `_spawn_coin` fits a coin to `Style.COIN_PX`; `coin` row in `tools/assets.csv`; LICENSES, STYLE_GUIDE §3 and §5, DESIGN, README updated. Tests written first and seen red.
+- **Calls:** 21 new assertions, not 22 (some of the spec's checks share one line; one extra, `main_color_of([])`). No earlier assertion edited.
+- **Looked at:** `shop_mid_session`, `shop_full_till`, `shop_order`, `shop_attract`, `shop_bubble_pulse`, `shop_bubble_narrow`, `shop_bubble_wide` at 1920x1080 and 1280x800. Coins read as gold coins with a star, unlike the cookie or orange; the plate's small coin is the same coin; the shopkeeper waves with her hand clear of her hair and looks like no customer; the bubble's shadow is soft and below-right, clear of faces and shelf things. It is subtle on the pale wall but visible.
+- **Placeholders:** no `game/assets/sprites/*.png` or `backgrounds/*.png` is a lettered placeholder any more. `sfx/*.wav` are still beeps.
+- **M2-7:** `game/export_presets.cfg` (now tracked; dropped from `game/.gitignore`) has `Windows Desktop` and `Linux`, both with the data include filter and `test/*` excluded, and a new test holds every preset to that (M5-2b will add `Android` as the next preset). `PACK ok` first; exported with the 4.4.1 release templates; the exported Linux build run headless with no project gave the same `ASSETS` line as the project and `BOT ok theme=toy_shop seed=2 mode=tap_tap rounds=10/10`. The Windows build could not be started in the cloud. `docs/INSTALL.md` written (Windows, Linux; Android left to M5-2b).
+- **Call:** `playtest-builds` did not exist; made it as an orphan branch holding only `m2/` (two zips, 62 MB, plus a README) and `docs/INSTALL.md`, so it carries no copy of the source. At about 62 MB per desktop checkpoint, the 300 MB repo limit allows roughly three more checkpoints plus the APKs M5-2b plans: Brian may want GitHub Releases instead (his call, as M5-2b says).
+- **Found:** a test section that hits a script error stops there and the suite still says `0 failed` (seen when `_test_m14b` was red). Added as M3-14 `[O-free]` at the top of M3.
+- **Bot (on `main`):** `BOT ok theme=fruit_stand seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=25.2 max_idle=1.6` · `BOT ok theme=fruit_stand seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=23 game_seconds=31.3 max_idle=3.1` · bakery, toy_shop, pet_shop, corner_shop the same rounds, wrong tries and actions in both modes. Ten of ten finished. `PACK ok data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/89 config=yes`.
+- **Failed:** nothing.
+- **Waiting on Brian:** the M2 checkpoint is ready to try (`playtest-builds`, `m2/README.md` says what to watch). Still open: `ANDROID_KEY_PASSWORD` (M5-1c); freeze the ComfyUI style stem when he first runs it.
+- **Progress:** 32 of 60 backlog items done.
+- **Next:** Tomorrow's Design run reads the playtest notes, then re-reads `M3-9` and `M3-10` against `main`. Next Build run takes M3-2 (counting orders).
