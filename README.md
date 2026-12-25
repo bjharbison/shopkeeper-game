@@ -25,6 +25,7 @@ contract.
 game/                 # the Godot 4 project (open THIS folder in Godot)
   project.godot       # main scene = scenes/boot.tscn; landscape-locked; SFX/Voice buses
   config.cfg          # ALL difficulty / layout knobs, no code (see below)
+  export_presets.cfg  # Windows Desktop and Linux exports (checkpoint builds; docs/INSTALL.md)
   audio_bus_layout.tres
   input/              # the portable input seam (Phase 1)
     input_provider.gd # InputProvider + Pointer data class
@@ -105,6 +106,7 @@ docs/
   ART_STYLE.md        # the three art styles compared; Brian picked B with A's motion (pictures in screenshots/art-bakeoff/)
   STYLE_GUIDE.md      # the chosen style in numbers: colour, line, light, shadows, motion, asset sizes, ComfyUI words
   DESIGN.md           # what is built today + asset naming contract
+  INSTALL.md          # how to run a checkpoint build from the playtest-builds branch
   PLAYTEST.md         # knob-by-knob tuning guide for the Spectre play-test
   PLAYTEST_NOTES.md   # what happened when a child played; Brian's decisions
   BACKLOG.md          # the work queue to v1.0
@@ -343,7 +345,8 @@ in the project and in the pack. An exported build holds pictures and sounds only
 in their imported form and holds `data/*.json` and `config.cfg` only when the
 export preset's include filter names them; either mistake once gave a build that
 drew nothing but empty placeholders while every test was green. Every export
-preset must carry `include_filter="data/*.json,config.cfg"`. The suite began with these
+preset must carry `include_filter="data/*.json,config.cfg"` (a test checks every
+preset in `game/export_presets.cfg`). The suite began with these
 (later sections, one per backlog item, follow the same pattern):
 
 - **Phase 1 seam:** deterministic 3-point replay, recorder round-trip, the

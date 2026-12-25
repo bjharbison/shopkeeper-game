@@ -287,6 +287,7 @@ func _initialize() -> void:
 		await _test_help_fixtures()
 		await _test_till()
 		await _test_m14b()
+		_test_export_presets()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -5235,3 +5236,21 @@ func _test_m14b() -> void:
 	_drop_fixture(till)
 	ViewClockCls.unfreeze()
 	await create_timer(0.25).timeout
+
+
+## M2-7: an exported build without the data filter has no shops (M2-8).
+func _test_export_presets() -> void:
+	print("\n[M2-7 export presets carry the data and leave the tests out]")
+	var cf := ConfigFile.new()
+	_check(cf.load("res://export_presets.cfg") == OK, "export_presets.cfg is in the project")
+	var names := PackedStringArray()
+	var bad := PackedStringArray()
+	for sec in cf.get_sections():
+		if sec.ends_with(".options"):
+			continue
+		var n := str(cf.get_value(sec, "name", ""))
+		names.append(n)
+		if str(cf.get_value(sec, "include_filter", "")) != "data/*.json,config.cfg" or str(cf.get_value(sec, "exclude_filter", "")) != "test/*":
+			bad.append(n)
+	_check(names.has("Windows Desktop") and names.has("Linux"), "Windows Desktop and Linux presets exist (%s)" % ", ".join(names))
+	_check(bad.is_empty(), "every preset includes data/*.json,config.cfg and excludes test/* (%s)" % ", ".join(bad))
