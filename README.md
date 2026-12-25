@@ -335,7 +335,10 @@ It imports the project, runs the headless unit suite
 (`game/test/run_tests.gd`), lets the bot play a whole session in every shop
 (see above), then runs the pack check (below). Exit code is `0` only when every
 assertion passes, every bot line is `BOT ok` and the last line is `PACK ok`
-(**810 assertions** as of 2026-12-21).
+(**1076 assertions** as of 2026-12-25). Any `SCRIPT ERROR` in any step also
+makes it red, as does a suite that never prints its `== N passed, 0 failed ==`
+line: Godot carries on after a test section dies of a script error, so without
+this a section that stopped early could still end `0 failed` (M3-14).
 
 **The pack check** (`bash tools/pack_check.sh`) is the guard for exported
 builds. It packs a copy of the game the way an export does (no export templates
