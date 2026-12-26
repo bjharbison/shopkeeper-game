@@ -64,6 +64,16 @@ const GLOW_REST := 0.60           ## strength with nothing near
 const GLOW_NEAR := 0.85           ## a carried thing within 0.12 of the strip
 const GLOW_OVER := 1.00           ## a carried thing over the strip
 
+# ---------------------------------------------------------------- hint halo -
+## On a turn that has a Turn (counting and later orders) the hint never tints the
+## thing, so the shelf shows exactly what the bubble shows: a soft yellow halo
+## behind it instead (docs/specs/M3-2.md). Alpha at glow 1 and 2; width and
+## height as a share of the thing's drawn height.
+const HINT_HALO := Color(1.0, 0.86, 0.25)
+const HINT_HALO_SOFT := 0.6
+const HINT_HALO_STRONG := 1.0
+const HINT_HALO_SIZE := 1.7
+
 # ---------------------------------------------------------------- motion ----
 ## A's motion ideas, kept gentle. See CarryPose for how they move.
 const CARRY_SCALE := 1.18         ## a carried thing is this much bigger

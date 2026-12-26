@@ -227,15 +227,29 @@ func play_oops(item_id: String, customer_no: int = -1) -> void:
 
 ## Queue a line by slug. It starts at once when nothing is being said, else it
 ## waits. At most _QUEUE_CAP lines wait; when full the oldest waiting line is
-## dropped (never the one being spoken).
-func say(slug: String, customer_no: int = -1) -> void:
-	var line := {"slug": slug, "customer": customer_no}
+## dropped (never the one being spoken). A line said with `keep` (a counted
+## number, docs/specs/M3-2.md) is never the one dropped: the oldest waiting line
+## without it goes instead, and when every waiting line is kept none is dropped.
+func say(slug: String, customer_no: int = -1, keep: bool = false) -> void:
+	var line := {"slug": slug, "customer": customer_no, "keep": keep}
 	if _current.is_empty():
 		_start(line)
 		return
 	_queue.append(line)
 	while _queue.size() > _QUEUE_CAP:
-		_queue.pop_front()
+		var drop := -1
+		for i in _queue.size():
+			if not bool(_queue[i].get("keep", false)):
+				drop = i
+				break
+		if drop < 0:
+			break
+		_queue.remove_at(drop)
+
+
+## Lines queued behind the one being spoken.
+func waiting_count() -> int:
+	return _queue.size()
 
 
 ## Like say(), but does nothing when that line is already being spoken or is

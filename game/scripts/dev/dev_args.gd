@@ -17,6 +17,7 @@ extends RefCounted
 ##   --bot-log-speech    after the result line, print one SPEECH line: every slug the shop said
 ##   --theme=ID          open this shop, whatever the theme knob says (docs/specs/M2-4a.md)
 ##   --mode=drag|tap_tap overrides interaction_mode for this run
+##   --skills=find,count overrides order_skills for this run (docs/specs/M3-2.md)
 ##   --asset-check       print what the game can find as one ASSETS line and quit
 ##                       (tools/pack_check.sh compares the project with a packed build)
 ##
@@ -67,6 +68,10 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			var theme := a.substr(8)
 			if theme != "":
 				o["theme"] = theme
+		elif a.begins_with("--skills="):
+			var sk := a.substr(9)
+			if sk != "":
+				o["skills"] = sk
 		elif a.begins_with("--mode="):
 			var m := a.substr(7)
 			if m == "drag" or m == "tap_tap":

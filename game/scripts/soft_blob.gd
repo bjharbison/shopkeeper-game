@@ -12,6 +12,7 @@ const GLOW_TEX_PX := 256
 
 static var _shadow: GradientTexture2D = null
 static var _glow: GradientTexture2D = null
+static var _halo: GradientTexture2D = null
 
 
 static func shadow_texture() -> GradientTexture2D:
@@ -24,6 +25,14 @@ static func glow_texture() -> GradientTexture2D:
 	if _glow == null:
 		_glow = _radial(Style.GLOW, Style.GLOW_CORE_ALPHA, GLOW_TEX_PX)
 	return _glow
+
+
+## The hint's halo behind a thing (docs/specs/M3-2.md): white, full at the
+## middle, fading to nothing at the rim. The view colours it with modulate.
+static func halo_texture() -> GradientTexture2D:
+	if _halo == null:
+		_halo = _radial(Color.WHITE, 1.0, GLOW_TEX_PX)
+	return _halo
 
 
 static func make_shadow() -> Sprite2D:

@@ -105,6 +105,20 @@ always comes first.
 before the other things shrink, fade and cannot be picked up, so only the right
 one is left to hand over. She still makes the delivery herself.
 
+**`order_skills`** (`[learning]`) — default `"find,count"`. Which kinds of order
+customers make. `find` is one named thing and is always on. `count`: every other
+customer (never the last) asks for a number of one thing ("Can I have three
+apples, please?"); she hands them over one at a time, the customer counts each
+one aloud and the bubble's pale pictures fill in; she cannot give too many. Set
+`"find"` to turn counting off. Not yet chosen by her pace: M3-8 does that. `hint_glow` and
+`hint_rounds` rule plain orders only: at level 1 a counting turn glows from the
+start (a soft yellow halo behind one of the pile), whatever they say.
+
+**`fixed_level`** (`[learning]`) — default `0`. `0` = the game picks the level
+(for now level 1: up to three, with the right thing glowing). `1`–`4` plays every
+kind of order at that level: 2 = up to five, 3 = up to five among other things,
+4 = six to ten. For a grown-up trying things out.
+
 **`voice_speed`** — default `0.9`, range `0.5`–`2.0`. How fast the device's
 built-in speech talks. Customers now speak every line: the order ("Can I have an
 apple, please?"), a kind answer to a wrong item ("Hee hee, that's a teddy!" and

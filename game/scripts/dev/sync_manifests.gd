@@ -45,11 +45,14 @@ static func missing_rows(content, assets_csv: String, voice_csv: String) -> Dict
 			var slug := str(th.get(key, ""))
 			if slug != "":
 				add_asset.call(slug, "backgrounds", bg_subject)
-	for id in content.item_ids():
-		add_line.call("order_" + id, content.order_text(id))
-		add_line.call("oops_" + id, content.oops_text(id))
-	for tid in content.theme_ids():
-		add_line.call("theme_" + tid, content.theme_text(tid), HELPER_VOICE, HELPER_SPEED)
+	# Every line the data implies, in Content.all_lines() order (M3-2). The start
+	# screen's theme_ lines keep the helper voice.
+	var lines: Dictionary = content.all_lines()
+	for slug in lines:
+		if String(slug).begins_with("theme_"):
+			add_line.call(slug, lines[slug], HELPER_VOICE, HELPER_SPEED)
+		else:
+			add_line.call(slug, lines[slug])
 	return {"assets": assets, "voice": voice}
 
 

@@ -28,9 +28,10 @@ var max_idle := 0.0
 var _last_action_at := -INF
 var _waiting_since := -1.0     ## game time the first unanswered action finished
 var _acting := false           ## an action is still being played out
-var _last_progress_at := 0.0   ## last till or scene change
+var _last_progress_at := 0.0   ## last till, step or scene change
 var _last_scene: Node = null
 var _till := 0
+var _steps := 0                ## things handed over: a slow count is not a stall
 var _rounds_total := 0
 var _wrong_total := 0
 var _mode := "drag"
@@ -91,6 +92,10 @@ func _process(delta: float) -> void:
 		var till := int(obs.get("till", _till))
 		if till != _till:
 			_till = till
+			_progress()
+		var steps := int(obs.get("steps", _steps))
+		if steps != _steps:
+			_steps = steps
 			_progress()
 
 	if game_seconds - _last_progress_at > STALL_SECONDS:

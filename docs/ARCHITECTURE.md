@@ -157,7 +157,9 @@ func start(ctx: Dictionary) -> void                  # { content, config, seed, 
 func sources() -> Array                              # [{ "slot": int, "sprite": String, "item": String }]
 func dests() -> Array                                # [{ "slot": int, "sprite": String }] (+ "rect": Rect2 for its own places)
 func prompt() -> Prompt
-func place(source: int, dest: int) -> String         # "correct" | "again"  (never "wrong", never a penalty)
+func place(source: int, dest: int) -> String         # "correct" | "more" (taken, keep going; M3-2) | "again"  (never "wrong", never a penalty)
+func step_line() -> String                           # the line for the latest "more"/"correct" ("count_2"); M3-2
+func slot_count() -> int                             # shelf places this turn uses; 0 = the layout's own; M3-2
 func again_lines(source: int) -> PackedStringArray   # said after an "again", before the prompt again
 func thanks_line() -> String                         # said after a "correct"
 func hint() -> Dictionary                            # { "source": int, "dest": int, "strength": 0..3 }
@@ -173,6 +175,7 @@ var wrong_total: int                                 # every "again"; nothing in
 ```
 
 - `ServeActivity` (`game/scripts/activities/serve_activity.gd`) wraps `ShopModel`, whose tests stay where they are and keep proving the serving rules.
+- Since M3-2 (`docs/specs/M3-2.md`) a serving turn may be more than one named thing. The plan entry carries `"skills"` (one per turn, from `SkillMix` and `[learning] order_skills`); a `"find"` turn is `ShopModel` as before, any other is a `Turn` (`game/scripts/turn.gd`: shelf, wants, pictures, `place()` → `"more"` / `"correct"` / `"again"`, `step_line()`), built by `TurnMaker` from the level recipes in `game/data/skills.json`. The customer is always the model's queue. `Session.steps()` counts every `"more"` and `"correct"`; a `"more"` changes neither the till nor `wrong_total`.
 - `Zones` has destinations by index: `set_dests(rects)`, `dest_count()`, `dest_rect(i)`, `dest_at(pos)`, `dests_big_enough()`; the default is the customer strip alone. `Select` emits `item_released(source: int, dest: int)` with `dest == -1` for "nowhere". `shop.gd` drives the `Session` and reads only the current activity; when the session moves to another plan entry it re-lays sources and destinations the way `_ready` does.
 - Destinations obey `hit_box_size` and edge margins exactly like sources.
 - The session plan is a list of entries (a constant list in M2-3). M3-9 computes it from the minutes setting and her measured pace (`SessionPlanner`, `docs/specs/M3-9.md`); there is no `data/sessions.json`.

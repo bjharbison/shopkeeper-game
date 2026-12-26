@@ -8,6 +8,8 @@ extends RefCounted
 
 var line_slug: String = ""      ## "order_apple"
 var pictures: Array = []        ## Array[Dictionary]: { "sprite": "item_apple", "count": 1 }
+                                ## and optionally (M3-2) "got": int (0), "scale": float (1.0),
+                                ## "faded": bool (false), "fill": bool (copies start pale), "want": int
 var speaker: int = 0            ## customer number; 0 = nobody
 
 

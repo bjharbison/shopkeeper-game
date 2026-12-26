@@ -36,9 +36,19 @@ func prompt() -> Prompt:
 	return Prompt.new()
 
 
-## "correct" | "again".
+## "correct" | "more" (accepted, keep going: docs/specs/M3-2.md) | "again".
 func place(_source: int, _dest: int) -> String:
 	return "again"
+
+
+## The line for the latest place() that said "more" or "correct" ("count_2"); "" for none.
+func step_line() -> String:
+	return ""
+
+
+## Shelf places this turn uses; 0 = the layout's own (config.items_on_shelf).
+func slot_count() -> int:
+	return 0
 
 
 ## Line slugs said after an "again", before the prompt is repeated.
@@ -52,6 +62,7 @@ func thanks_line() -> String:
 
 
 ## strength: 0 none · 1 soft glow · 2 strong glow · 3 only the right thing is left.
+## May also carry "also": PackedInt32Array, other sources that are just as right.
 func hint() -> Dictionary:
 	return {"source": -1, "dest": -1, "strength": 0}
 

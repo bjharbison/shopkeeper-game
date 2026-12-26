@@ -155,7 +155,7 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the f
 | `[learning] misses_to_step_down` | 2 | missed turns within the last 4 |
 | `[session] idle_repeat_seconds` | 8 | quiet time before the request is repeated |
 | `[session] help_clear_after` | 3 | wrong tries in one turn before the other things step back (2..5) |
-| `[learning] order_skills` | "find,count,color,size,shape,two_part" | which kinds of order may be asked (grows as M3-2, M3-3, M3-7 land) |
+| `[learning] order_skills` | "find,count,color,size,shape,two_part" | which kinds of order may be asked (grows as M3-2, M3-3, M3-7 land). Shipped today as `find,count` (M3-2); M3-3 and M3-7 add theirs |
 | `[learning] adaptive` | "on" | "off" = the fixed difficulty of `items_on_shelf` and `hint_rounds` |
 | `[learning] fixed_level` | 0 | 1..4 = every skill at that level, ladder off (for trying things out) |
 | `[session] theme` | "choose" | she picks the shop; or a theme id, or "any" |

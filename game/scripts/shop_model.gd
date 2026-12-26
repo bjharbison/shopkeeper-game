@@ -103,6 +103,12 @@ func theme_id() -> String:
 	return _theme_id
 
 
+## The next customer comes to the counter (ServeActivity, after a turn that is not
+## the model's own: docs/specs/M3-2.md).
+func advance_customer() -> void:
+	_customers.advance()
+
+
 ## Who is at the counter: the theme's customers from a shuffled bag
 ## (CustomerQueue), never the same one twice running. Steady through wrong tries;
 ## the next one comes after a correct delivery that is not the last.

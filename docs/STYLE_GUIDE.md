@@ -104,6 +104,7 @@ Back to front. Lower rows never draw over higher ones.
 | 1 | pool of light behind the customer | scene |
 | 2 | shelf boards, each with a lit top face and a darker front edge | `ShelfBoards` (M2-4b) |
 | 3 | shadows of shelf things | scene |
+| 3b | the hint's halo, on turns that have a `Turn` (counting and later orders): a soft yellow blob behind the right thing, `Style.HINT_HALO`, alpha `HINT_HALO_SOFT` / `HINT_HALO_STRONG`, `HINT_HALO_SIZE` × the thing's height; the thing itself is never tinted there (M3-2) | scene |
 | 4 | shelf things | sprites |
 | 5 | customer's shadow, then the customer | scene, sprite |
 | 6 | counter, till and coins | scene |
@@ -131,6 +132,8 @@ A's motion ideas, kept gentle. The rule for all of it: **movement answers her, i
 | help: quiet for twice that, or two wrong tries | the right thing | rocks 7° each way, three times a second | until she touches it or the turn ends |
 | help: three wrong tries | the other things | shrink to 0.6, fade and rise 30 px; their shadows fade with them | 0.3 s |
 | waiting on the shelf | each thing | bobs 6 px, each a little out of step | slow, always |
+| one of several arrives | the thing, then its picture in the bubble | shrinks into the customer's hands and is gone; the picture turns full and bounces | 0.35 s, then 0.2 s |
+| a pile appears, or a place is filled again | the thing | pops in from 0.6 | 0.18 s |
 
 `CarryPose` (`game/scripts/carry_pose.gd`) owns pick up, carry and release. It is tuned for a four-year-old's hand and tested for it: a trembling finger does not rock the thing, a slow drift does not tilt it, a jump across the stage (tap-tap) cannot swing it past the cap, and it behaves the same at any frame rate.
 

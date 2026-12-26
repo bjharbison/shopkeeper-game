@@ -6,13 +6,21 @@ extends RefCounted
 ## ones a child knows from dice, so "three" always looks like the same three.
 
 const _SCALES := [1.0, 0.62, 0.55, 0.48, 0.42]
-const _MAX := 5
+const _MAX := 10
+const _MANY_SCALE := 0.30         ## six to ten pictures (docs/specs/M3-2.md)
 
 
 ## 1: center. 2: left and right. 3: one above two. 4: two by two. 5: dice five.
-## Below one: empty. Above five: the five pattern (M3-2 extends this).
+## 6..10: two rows of five places (y 0.3 and 0.7), the top row filled first.
+## Below one: empty. Above ten: the ten pattern.
 static func picture_centers(count: int) -> PackedVector2Array:
-	match clampi(count, 0, _MAX):
+	var n := clampi(count, 0, _MAX)
+	if n >= 6:
+		var many := PackedVector2Array()
+		for i in n:
+			many.append(Vector2(0.1 + 0.2 * float(i % 5), 0.3 if i < 5 else 0.7))
+		return many
+	match n:
 		1:
 			return PackedVector2Array([Vector2(0.5, 0.5)])
 		2:
@@ -30,4 +38,6 @@ static func picture_centers(count: int) -> PackedVector2Array:
 static func picture_scale(count: int) -> float:
 	if count < 1:
 		return 0.0
-	return _SCALES[mini(count, _MAX) - 1]
+	if count >= 6:
+		return _MANY_SCALE
+	return _SCALES[count - 1]

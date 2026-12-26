@@ -290,6 +290,8 @@ func _initialize() -> void:
 		await _test_close_waits_for_thanks()
 		_test_export_presets()
 
+	await _m32_run()
+
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -815,6 +817,8 @@ func _test_scenes_instantiate() -> void:
 		if ps == null:
 			continue
 		var inst = ps.instantiate()
+		if path.ends_with("shop.tscn"):
+			inst.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 		_check(inst != null, "%s instantiates" % path)
 		get_root().add_child(inst)   # enters tree; _ready runs on the next frame
 		insts.append({"path": path, "node": inst})
@@ -839,6 +843,7 @@ class FakeSpeech extends ShopAudio.SpeechBackend:
 	var utterances: Array = []      # [text, pitch, rate]
 	var is_available := true
 	var stopped := 0
+	var auto := false               # M3-2: finish every line as soon as it starts
 	var _pending: Callable = Callable()
 
 	func available() -> bool:
@@ -846,6 +851,9 @@ class FakeSpeech extends ShopAudio.SpeechBackend:
 
 	func speak(text: String, pitch: float, rate: float, on_done: Callable) -> void:
 		utterances.append([text, pitch, rate])
+		if auto:
+			on_done.call()
+			return
 		_pending = on_done
 
 	func stop() -> void:
@@ -893,7 +901,7 @@ func _test_lines_csv_parsing() -> void:
 
 func _test_lines_json_in_step_with_csv() -> void:
 	print("\n[lines: data/lines.json matches tools/voice_lines.csv]")
-	_check(LinesCls.load_table() == 89, "lines.json holds 89 lines (83 + six start-screen lines, M2-4b) (got %d)" % LinesCls.load_table())
+	_check(LinesCls.load_table() == 459, "lines.json holds 459 lines (89 + 370 counting lines, M3-2) (got %d)" % LinesCls.load_table())
 	_check(LinesCls.text("order_apple") == "Can I have an apple, please?", "order_apple text")
 	_check(LinesCls.text("oops_bread") == "Hee hee, that's some bread!", "oops_bread text")
 	_check(LinesCls.has("thanks") and not LinesCls.has("nope"), "has() knows real slugs only")
@@ -902,7 +910,7 @@ func _test_lines_json_in_step_with_csv() -> void:
 		print("  (tools/voice_lines.csv not present; skipping the in-step check)")
 		return
 	var csv: Dictionary = LinesCls.table_from_csv_text(FileAccess.get_file_as_string(_csv_path()))
-	_check(csv.size() == 89, "the real CSV has 89 slugs (got %d)" % csv.size())
+	_check(csv.size() == 459, "the real CSV has 459 slugs (got %d)" % csv.size())
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LinesCls.PATH))
 	_check(parsed is Dictionary and parsed == csv, "lines.json equals the CSV (if not: run tools/gen_lines.sh)")
 
@@ -912,6 +920,9 @@ func _test_lines_follow_wording_rules() -> void:
 	LinesCls.load_table()
 	var order_re := RegEx.new()
 	order_re.compile("^Can I have (a|an|some) [a-z]+, please\\?$")
+	var counted_re := RegEx.new()
+	counted_re.compile("^Can I have (one|two|three|four|five|six|seven|eight|nine|ten) [a-z]+, please\\?$")
+	var counted_orders := 0
 	var word_re := RegEx.new()
 	word_re.compile("[A-Za-z']+")
 	var banned := ["no", "wrong", "bad", "oops", "hurry", "quick", "time", "lose"]
@@ -921,7 +932,12 @@ func _test_lines_follow_wording_rules() -> void:
 	var orders := 0
 	for slug in LinesCls.slugs():
 		var text: String = LinesCls.text(slug)
-		if slug.begins_with("order_"):
+		if slug.begins_with("order_") and RegEx.create_from_string("_x[0-9]+$").search(slug) != null:
+			counted_orders += 1
+			if counted_re.search(text) == null:
+				orders_ok = false
+				print("    bad counted order frame: %s = %s" % [slug, text])
+		elif slug.begins_with("order_"):
 			orders += 1
 			if order_re.search(text) == null:
 				orders_ok = false
@@ -939,7 +955,7 @@ func _test_lines_follow_wording_rules() -> void:
 			if n > 8:
 				length_ok = false
 				print("    too long: %s" % slug)
-	_check(orders == 41 and orders_ok, "all 41 order lines are 'Can I have <a|an|some> <word>, please?'")
+	_check(orders == 41 and counted_orders == 180 and orders_ok, "all 41 order lines are 'Can I have <a|an|some> <word>, please?' and all 180 counted ones 'Can I have <number> <word>, please?' (%d, %d)" % [orders, counted_orders])
 	_check(words_ok, "no line uses a word the game never says")
 	_check(length_ok, "every sentence is at most 8 words")
 
@@ -1135,6 +1151,7 @@ func _test_speech_knobs() -> void:
 func _test_shop_speaks_order_and_kind_wrong_answer() -> void:
 	print("\n[shop: the customer speaks the order; a wrong item is named kindly and the order repeats]")
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_model_seed(SEED)
 	get_root().add_child(shop)
 	await process_frame
@@ -1314,7 +1331,8 @@ const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", 
 	"shop_fruit_stand", "shop_bakery", "shop_toy_shop", "shop_pet_shop", "shop_fruit_stand_b",
 	"title_chosen", "title_one", "title_any",
 	"customers_all", "shop_customer_6", "shop_customer_9", "shop_move_stretch", "shop_move_hop",
-	"shop_help_1", "shop_help_3", "shop_quiet_2"]
+	"shop_help_1", "shop_help_3", "shop_quiet_2",
+	"shop_count_3", "shop_count_3_got_2", "shop_count_5", "shop_count_others", "shop_count_8_got_6"]
 
 
 func _test_dev_args() -> void:
@@ -1354,7 +1372,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the thirty fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the thirty-five fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1611,12 +1629,12 @@ func _test_bubble_layout() -> void:
 			"%d: %d points, inside the unit square, at least 0.3 apart, mirror-symmetric" % [n, pts.size()])
 	_check(BubbleLayoutCls.picture_centers(1)[0].is_equal_approx(Vector2(0.5, 0.5)), "one picture sits in the middle")
 	_check(BubbleLayoutCls.picture_centers(0).size() == 0 and BubbleLayoutCls.picture_centers(-2).size() == 0, "none for a count below one")
-	_check(BubbleLayoutCls.picture_centers(9).size() == 5, "more than five uses the five pattern")
+	_check(BubbleLayoutCls.picture_centers(9).size() == 9, "nine pictures: nine places (M3-2)")
 	var scales := [1.0, 0.62, 0.55, 0.48, 0.42]
 	var scales_ok := true
 	for n in range(1, 6):
 		scales_ok = scales_ok and is_equal_approx(BubbleLayoutCls.picture_scale(n), scales[n - 1])
-	_check(scales_ok and is_equal_approx(BubbleLayoutCls.picture_scale(9), 0.42), "picture_scale is 1.0, 0.62, 0.55, 0.48, 0.42")
+	_check(scales_ok and is_equal_approx(BubbleLayoutCls.picture_scale(9), 0.30), "picture_scale is 1.0, 0.62, 0.55, 0.48, 0.42, then 0.30 (M3-2)")
 
 
 func _test_select_customer_tap_drag() -> void:
@@ -1660,6 +1678,7 @@ func _test_select_customer_tap_tap_tap() -> void:
 ## through, and the order freshly asked (one line in the log, still "in the air").
 func _bubble_shop() -> Dictionary:
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	var rp = ReplayProviderCls.new()
 	shop.set_provider_override(rp)
 	shop.set_model_seed(SEED)
@@ -2051,6 +2070,7 @@ func _test_shop_ignores_carried_press() -> void:
 	hub.drain()
 	hub.drain()   # the hub now holds a finger that is down
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_model_seed(SEED)
 	get_root().add_child(shop)
 	await process_frame
@@ -2502,6 +2522,7 @@ func _test_bot_brain_plays_the_rules() -> void:
 func _test_bot_observe_shop() -> void:
 	print("\n[shop: what the bot can see]")
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_provider_override(ReplayProviderCls.new())
 	shop.set_model_seed(SEED)
 	get_root().add_child(shop)
@@ -2950,7 +2971,7 @@ func _test_session_plan_cleaning() -> void:
 	print("\n[session: plan cleaning]")
 	var cfg = GameConfigCls.new()
 	var cls = load(SESSION_PATH)
-	_check(cls.default_plan(cfg) == [{"activity": "serve", "turns": cfg.rounds_per_session}], "default plan: one serve block of rounds_per_session")
+	_check(cls.default_plan(cfg) == [{"activity": "serve", "turns": cfg.rounds_per_session, "skills": load(SKILL_MIX_PATH).block(cfg.rounds_per_session, PackedStringArray(["find"]))}], "default plan: one serve block of rounds_per_session")
 	var ses = _session_of([{"activity": "nope", "turns": 3}, {"activity": "serve", "turns": 0}], 1, cfg)
 	_check(ses.turns_total() == cfg.rounds_per_session and ses.current().id() == "serve", "an unusable plan becomes the default plan")
 	var empty = _session_of([], 1, cfg)
@@ -3016,6 +3037,7 @@ func _test_select_dests() -> void:
 func _test_shop_holds_a_session() -> void:
 	print("\n[shop: holds a session and plays ten rounds to closing]")
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_provider_override(ReplayProviderCls.new())
 	shop.set_model_seed(SEED)
 	shop._no_scene_change = true
@@ -3227,11 +3249,17 @@ func _depth_scripts_exist() -> bool:
 	return exists
 
 
+## The shipped config with plain orders only (docs/specs/M3-2.md): the tests from
+## before counting picture the plain serving loop.
+func _plain_shop_config() -> GameConfig:
+	return GameConfigCls.new().load_from("res://config.cfg").set_overrides({"order_skills": "find"})
+
+
 ## A shop driven by a StepProvider, quiet voice, seeded. Returns [shop, provider].
 func _depth_shop(mode: String = "drag", overrides: Dictionary = {}) -> Array:
 	var sp := StepProvider.new()
 	var shop = load("res://scenes/shop.tscn").instantiate()
-	var cfg = GameConfigCls.new().load_from("res://config.cfg")
+	var cfg = _plain_shop_config()
 	var o := {"interaction_mode": mode}
 	o.merge(overrides, true)
 	cfg.set_overrides(o)
@@ -3813,6 +3841,7 @@ func _test_themes_shop_scene() -> void:
 	SessionState.theme_id = ""
 	var c = _content_cls().shared()
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_provider_override(ReplayProviderCls.new())
 	shop.set_theme_override("bakery")
 	get_root().add_child(shop)
@@ -3826,6 +3855,7 @@ func _test_themes_shop_scene() -> void:
 	for want in ["", "toy_shop"]:
 		SessionState.theme_id = want
 		var s2 = load("res://scenes/shop.tscn").instantiate()
+		s2.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 		s2.set_provider_override(ReplayProviderCls.new())
 		get_root().add_child(s2)
 		await process_frame
@@ -4050,6 +4080,7 @@ func _test_chooser_zones_rows() -> void:
 func _test_chooser_shelf_boards() -> void:
 	print("\n[shelf boards: under every row, clear of the customer]")
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_provider_override(ReplayProviderCls.new())
 	shop.set_model_seed(SEED)
 	get_root().add_child(shop)
@@ -4112,6 +4143,7 @@ func _test_chooser_backgrounds() -> void:
 	var t := _sound_tables()
 	t["themes"][0]["background"] = "nope"
 	var shop = load("res://scenes/shop.tscn").instantiate()
+	shop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	shop.set_provider_override(ReplayProviderCls.new())
 	var saved = _content_cls()._shared
 	_content_cls()._shared = _content_cls().from_tables(t["items"], t["customers"], t["themes"])
@@ -4121,6 +4153,7 @@ func _test_chooser_backgrounds() -> void:
 	_drop_scene(shop)
 	_content_cls()._shared = saved
 	var bshop = load("res://scenes/shop.tscn").instantiate()
+	bshop.set_config_override(_plain_shop_config())   # M3-2: the plain serving loop
 	bshop.set_provider_override(ReplayProviderCls.new())
 	bshop.set_theme_override("bakery")
 	get_root().add_child(bshop)
@@ -5307,3 +5340,880 @@ func _test_export_presets() -> void:
 			bad.append(n)
 	_check(names.has("Windows Desktop") and names.has("Linux"), "Windows Desktop and Linux presets exist (%s)" % ", ".join(names))
 	_check(bad.is_empty(), "every preset includes data/*.json,config.cfg and excludes test/* (%s)" % ", ".join(bad))
+
+
+# ================================ M3-2 counting ================================
+# docs/specs/M3-2.md. New rules classes are loaded by path, so a missing file
+# fails the tests and not the parse.
+const TURN_PATH := "res://scripts/turn.gd"
+const TURN_MAKER_PATH := "res://scripts/turn_maker.gd"
+const SKILL_MIX_PATH := "res://scripts/skill_mix.gd"
+
+
+func _m32_run() -> void:
+	print("\n== M3-2 counting ==")
+	var ok := ResourceLoader.exists(TURN_PATH) and ResourceLoader.exists(TURN_MAKER_PATH) and ResourceLoader.exists(SKILL_MIX_PATH)
+	_check(ok, "turn.gd, turn_maker.gd and skill_mix.gd exist")
+	if not ok:
+		return
+	_test_count_data()
+	_test_count_texts()
+	_test_count_lines_in_step()
+	_test_count_turn_maker()
+	_test_count_turn_place()
+	_test_count_one()
+	_test_count_others()
+	_test_count_refill()
+	_test_count_prompt_and_hint()
+	_test_skill_mix()
+	_test_count_serve_activity()
+	_test_count_activity_hint()
+	_test_count_session()
+	_test_count_bubble_layout()
+	_test_count_order_bubble()
+	_test_count_audio_keep()
+	await _test_count_shop_three()
+	await _test_count_shop_fast_hands()
+	await _test_count_shop_customer_stays()
+	await _test_count_shop_plain_chain()
+	await _test_count_shop_help_lasts()
+	await _test_count_shop_halo()
+	await _test_count_shop_empty_place()
+	await _test_count_shop_slot_count()
+	await _test_count_shop_gap()
+	_test_count_config()
+	_test_count_rules_plain()
+	await _test_count_words()
+	_check(true, "M3-2 section ran to its end")
+
+
+func _tm():
+	return load(TURN_MAKER_PATH)
+
+
+func _rng_of(s: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = s
+	return r
+
+
+## Copies of `key` on a Turn's shelf.
+func _copies(t, key: String) -> int:
+	var n := 0
+	for e in t.shelf:
+		if not (e as Dictionary).is_empty() and e["key"] == key:
+			n += 1
+	return n
+
+
+## The lowest slot holding `key`, -1 when none.
+func _slot_of(t, key: String) -> int:
+	for i in t.shelf.size():
+		if not (t.shelf[i] as Dictionary).is_empty() and t.shelf[i]["key"] == key:
+			return i
+	return -1
+
+
+## The built-in tables as plain arrays (items, customers, themes, skills).
+func _count_tables() -> Array:
+	var b = _content_cls().builtin()
+	return [b._items.duplicate(true), b._customers.duplicate(true), b._themes.duplicate(true), b._skills.duplicate(true)]
+
+
+func _count_problems(edit: Callable) -> PackedStringArray:
+	var t := _count_tables()
+	edit.call(t)
+	return _content_cls().from_tables(t[0], t[1], t[2], t[3]).problems()
+
+
+# 1
+func _test_count_data() -> void:
+	print("\n[counting: skills.json and count_items]")
+	var c = _content_cls().shared()
+	_check(c.source() == "files" and c.problems().is_empty(), "the shipped data has no problems (%s)" % str(c.problems()))
+	_check(c.recipe("count", 1) == {"min": 1, "max": 3, "slots": 6, "others": 0}, "recipe(count, 1) is L1 (%s)" % str(c.recipe("count", 1)))
+	_check(c.recipe("count", 9) == c.recipe("count", 4) and int(c.recipe("count", 4)["min"]) == 6, "recipe(count, 9) is level 4")
+	_check(c.level_count("count") == 4 and c.stretch_from("count") == 4, "four levels, the stretch from level 4")
+	_check(c.level_count("nope") == 0 and c.recipe("nope", 1).is_empty() and c.stretch_from("nope") == 0, "an unknown skill has nothing")
+	_check(c.skill_ids() == PackedStringArray(["count"]), "skill_ids() (%s)" % str(c.skill_ids()))
+	for th in c.theme_ids():
+		_check(c.theme_list(th, "count_items").size() == 4, "%s has four count_items" % th)
+	_check(c.theme_list("nope", "count_items").is_empty(), "an unknown theme has none")
+	var once := func(name: String, edit: Callable) -> void:
+		var p := _count_problems(edit)
+		_check(p.size() == 1, "%s: one problem (%s)" % [name, str(p)])
+	_check(_count_problems(func(_t): pass).is_empty(), "the built-in tables have no problems")
+	once.call("skill without levels", func(t): t[3]["count"] = {"stretch_from": 0})
+	once.call("stretch_from past the levels", func(t): t[3]["count"]["stretch_from"] = 9)
+	once.call("min below 1", func(t): t[3]["count"]["levels"][0]["min"] = 0)
+	once.call("max above 10", func(t): t[3]["count"]["levels"][0]["max"] = 11)
+	once.call("min above max", func(t): t[3]["count"]["levels"][1]["min"] = 5; t[3]["count"]["levels"][1]["max"] = 4)
+	once.call("slots below 2", func(t): t[3]["count"]["levels"][0]["slots"] = 1)
+	once.call("slots above 8", func(t): t[3]["count"]["levels"][0]["slots"] = 9)
+	once.call("others not below slots", func(t): t[3]["count"]["levels"][2]["others"] = 8)
+	once.call("a count item the shop does not sell", func(t): t[2][0]["count_items"] = ["apple", "cookie"])
+	once.call("a count item with no plural", func(t): t[2][0]["count_items"] = ["apple", "bread"])
+	once.call("too few items and a bad count list", func(t): t[2][0]["items"] = ["apple"]; t[2][0]["count_items"] = ["bread"])
+	var tables := _count_tables()
+	_check(_content_cls().from_tables(tables[0], tables[1], tables[2]).recipe("count", 2) == c.recipe("count", 2), "from_tables with no skills uses the built-in skills")
+	var b = _content_cls().builtin()
+	var same: bool = b.level_count("count") == c.level_count("count") and b.stretch_from("count") == c.stretch_from("count")
+	for lv in range(1, 5):
+		same = same and b.recipe("count", lv) == c.recipe("count", lv)
+	_check(same, "the built-in skills equal skills.json, level by level")
+	_check(b.theme_list("corner_shop", "count_items") == c.theme_list("corner_shop", "count_items"), "the built-in corner shop counts the same things")
+
+
+# 2
+func _test_count_texts() -> void:
+	print("\n[counting: the words]")
+	var c = _content_cls().shared()
+	_check(c.count_phrase("apple", 1) == "one apple", "one apple")
+	_check(c.count_phrase("apple", 3) == "three apples", "three apples")
+	_check(c.count_phrase("bread", 2) == "", "bread has no plural: nothing")
+	_check(c.count_phrase("apple", 0) == "" and c.count_phrase("apple", 11) == "", "outside 1..10: nothing")
+	_check(c.count_order_text("fish", 2) == "Can I have two fish, please?", "Can I have two fish, please?")
+	_check(c.counted_text("apple", 3) == "Three! Three apples!", "Three! Three apples!")
+	_check(c.counted_text("apple", 1) == "One! One apple!", "One! One apple!")
+
+
+# 3
+func _test_count_lines_in_step() -> void:
+	print("\n[counting: every line in the table, in step]")
+	var c = _content_cls().shared()
+	LinesCls.load_table()
+	var all: Dictionary = c.all_lines()
+	var digit := RegEx.create_from_string("[0-9]")
+	var word := RegEx.create_from_string("[A-Za-z']+")
+	var same := true
+	var no_digit := true
+	var short := true
+	for slug in all:
+		if LinesCls.text(slug) != all[slug]:
+			same = false
+			print("    %s: %s / %s" % [slug, LinesCls.text(slug), all[slug]])
+		if digit.search(all[slug]) != null:
+			no_digit = false
+		if slug.begins_with("order_"):
+			var words: int = word.search_all(all[slug]).size()
+			if words > (10 if slug.contains("_and_") else 8):
+				short = false
+	_check(same, "every line the data implies has its text in lines.json")
+	_check(no_digit, "no line has a digit")
+	_check(short, "every order is at most 8 words")
+	_check(all.size() == 2 * c.item_ids().size() + c.theme_ids().size() + 370, "all_lines() has %d lines" % all.size())
+	_check(all.has("count_1") and all["count_1"] == "One..." and all["count_10"] == "Ten...", "count_1 .. count_10")
+	_check(all.get("order_apple_x3", "") == "Can I have three apples, please?" and all.get("counted_fish_x2", "") == "Two! Two fish!", "the counted lines")
+	var sync = load(SYNC_PATH)
+	var root := ProjectSettings.globalize_path("res://").path_join("../tools/").simplify_path()
+	var m: Dictionary = sync.missing_rows(c, FileAccess.get_file_as_string(root.path_join("assets.csv")), FileAccess.get_file_as_string(root.path_join("voice_lines.csv")))
+	_check(m["assets"].is_empty() and m["voice"].is_empty(), "the manifests miss nothing (voice %d)" % m["voice"].size())
+
+
+# 4
+func _test_count_turn_maker() -> void:
+	print("\n[counting: TurnMaker builds a turn from a recipe]")
+	var c = _content_cls().shared()
+	var ok_n := true
+	var ok_shelf := true
+	var ok_others := true
+	var ok_pic := true
+	var ok_same := true
+	var ok_avoid := true
+	for th in c.theme_ids():
+		var items: PackedStringArray = c.theme_items(th)
+		for lv in range(1, 5):
+			var r: Dictionary = c.recipe("count", lv)
+			for s in range(1, 31):
+				var t = _tm().make("count", lv, c, th, _rng_of(s))
+				if t == null:
+					ok_n = false
+					continue
+				var want: Dictionary = t.wants[0]
+				var n := int(want["count"])
+				var id := String(want["key"])
+				ok_n = ok_n and n >= int(r["min"]) and n <= int(r["max"]) and c.theme_list(th, "count_items").has(id)
+				ok_shelf = ok_shelf and t.shelf.size() == int(r["slots"]) and _copies(t, id) == int(r["slots"]) - int(r["others"])
+				var seen := {}
+				for e in t.shelf:
+					if e["key"] != id:
+						ok_others = ok_others and not seen.has(e["key"]) and items.has(e["key"]) and e["oops"] == "oops_" + e["key"]
+						seen[e["key"]] = true
+				ok_pic = ok_pic and t.pictures[0]["count"] == n and t.order_line == "order_%s_x%d" % [id, n] and want["done_line"] == "counted_%s_x%d" % [id, n]
+				ok_pic = ok_pic and t.base_hint == (lv == 1) and t.level == lv and t.skill == "count"
+				var t2 = _tm().make("count", lv, c, th, _rng_of(s))
+				ok_same = ok_same and t2.shelf == t.shelf and t2.wants == t.wants
+				if int(r["min"]) < int(r["max"]):
+					var t3 = _tm().make("count", lv, c, th, _rng_of(s), {"avoid_n": n})
+					ok_avoid = ok_avoid and int(t3.wants[0]["count"]) != n
+	_check(ok_n, "n is within the recipe and the thing is a count item")
+	_check(ok_shelf, "the shelf has `slots` places, `slots - others` of them copies")
+	_check(ok_others, "the others are different, from the shop, and not the thing asked for")
+	_check(ok_pic, "pictures, order line, counted line, glow at L1")
+	_check(ok_same, "the same seed gives the same turn")
+	_check(ok_avoid, "avoid_n is kept when the range allows")
+	_check(not _tm().can_make("nope", c, "fruit_stand") and _tm().make("nope", 1, c, "fruit_stand", _rng_of(1)) == null, "an unknown skill makes nothing")
+
+
+# 5
+func _test_count_turn_place() -> void:
+	print("\n[counting: three apples from a pile of six]")
+	var c = _content_cls().shared()
+	var t = _tm().make("count", 1, c, "fruit_stand", _rng_of(1), {"item": "apple", "n": 3})
+	_check(t.shelf.size() == 6 and _copies(t, "apple") == 6, "six apples")
+	var answers := []
+	var lines := []
+	for k in 3:
+		answers.append(t.place(_slot_of(t, "apple")))
+		lines.append(t.step_line())
+	_check(answers == ["more", "more", "correct"], "more, more, correct (%s)" % str(answers))
+	_check(lines == ["count_1", "count_2", "counted_apple_x3"], "count_1, count_2, counted_apple_x3 (%s)" % str(lines))
+	var empty := 0
+	for e in t.shelf:
+		if (e as Dictionary).is_empty():
+			empty += 1
+	_check(empty == 3 and t.wrong_tries() == 0 and t.is_done(), "three places empty, no wrong try, done")
+	var before: Array = t.shelf.duplicate(true)
+	_check(t.place(_slot_of(t, "apple")) == "again" and t.shelf == before and t.wrong_tries() == 0, "a finished turn answers again and changes nothing")
+
+
+# 6
+func _test_count_one() -> void:
+	print("\n[counting: one apple]")
+	var t = _tm().make("count", 1, _content_cls().shared(), "fruit_stand", _rng_of(2), {"item": "apple", "n": 1})
+	_check(t.place(_slot_of(t, "apple")) == "correct" and t.step_line() == "counted_apple_x1", "the first apple is correct: One! One apple!")
+
+
+# 7
+func _test_count_others() -> void:
+	print("\n[counting: a wrong thing at L3 is kind and changes nothing]")
+	var t = _tm().make("count", 3, _content_cls().shared(), "fruit_stand", _rng_of(3), {"item": "orange", "n": 4})
+	var other := -1
+	for i in t.shelf.size():
+		if t.shelf[i]["key"] != "orange":
+			other = i
+			break
+	var key: String = t.shelf[other]["key"]
+	_check(t.place(other) == "again" and t.wrong_tries() == 1, "another fruit: again, one wrong try")
+	_check(t.again_lines(other) == PackedStringArray(["oops_" + key]), "the customer names it (%s)" % str(t.again_lines(other)))
+	_check(int(t.wants[0]["got"]) == 0 and t.shelf[other]["key"] == key, "nothing handed over, it is still on the shelf")
+	var s := _slot_of(t, "orange")
+	_check(t.place(s) == "more" and (t.shelf[s] as Dictionary).is_empty(), "an orange is taken; its place is empty")
+	_check(t.place(s) == "again" and t.wrong_tries() == 1 and t.again_lines(s).is_empty(), "an empty place: again, no wrong try, nothing said")
+
+
+# 8
+func _test_count_refill() -> void:
+	print("\n[counting: ten from a pile of eight]")
+	var t = _tm().make("count", 4, _content_cls().shared(), "fruit_stand", _rng_of(4), {"item": "strawberry", "n": 10})
+	var always_one := true
+	var refills := []
+	var owed_ok := true
+	var last := ""
+	for k in 10:
+		always_one = always_one and _copies(t, "strawberry") >= 1
+		var s := _slot_of(t, "strawberry")
+		last = t.place(s)
+		refills.append(not (t.shelf[s] as Dictionary).is_empty())
+		if k >= 2:
+			owed_ok = owed_ok and _copies(t, "strawberry") == 10 - (k + 1)
+	_check(refills[0] and refills[1], "the first two places are filled again")
+	_check(not refills.slice(2).has(true) and owed_ok, "from the third on a place stays empty; the pile is what is still owed")
+	_check(always_one, "there was always one to hand over")
+	_check(last == "correct" and _copies(t, "strawberry") == 0, "the tenth is correct and none is left")
+
+
+# 9
+func _test_count_prompt_and_hint() -> void:
+	print("\n[counting: the prompt and the hint]")
+	var t = _tm().make("count", 1, _content_cls().shared(), "fruit_stand", _rng_of(5), {"item": "apple", "n": 3})
+	t.place(_slot_of(t, "apple"))
+	var p = t.prompt(4)
+	_check(p.line_slug == "order_apple_x3" and p.speaker == 4, "the order line and who says it")
+	_check(p.pictures.size() == 1 and int(p.pictures[0]["got"]) == 1 and int(p.pictures[0]["count"]) == 3 and p.pictures[0]["fill"], "three pictures, one filled")
+	var copies := PackedInt32Array()
+	for i in t.shelf.size():
+		if not (t.shelf[i] as Dictionary).is_empty():
+			copies.append(i)
+	_check(t.hint_slots() == copies, "hint_slots() lists every apple left (%s)" % str(t.hint_slots()))
+	_check(t.sources().size() == 5 and t.sources()[0].has("scale"), "sources() lists the places that are not empty")
+
+
+# 10
+func _test_skill_mix() -> void:
+	print("\n[counting: SkillMix]")
+	var sm = load(SKILL_MIX_PATH)
+	var six := PackedStringArray(["find", "a", "b", "c", "d", "e"])
+	var b1: PackedStringArray = sm.block(10, six, 1)
+	_check(b1[1] == "b" and b1[3] == "c" and b1[5] == "d" and b1[7] == "e" and b1[9] == "find", "offset 1: b c d e on turns 1, 3, 5, 7 (%s)" % str(b1))
+	_check(sm.block(10, six, 6) == b1, "offset 6 is offset 1")
+	_check(sm.block(10, PackedStringArray(["find", "count"])) == PackedStringArray(["find", "count", "find", "count", "find", "count", "find", "count", "find", "find"]), "f c f c f c f c f f")
+	var ten_find := PackedStringArray()
+	for i in 10:
+		ten_find.append("find")
+	_check(sm.block(10, PackedStringArray(["find"])) == ten_find, "find alone: ten find")
+	_check(sm.block(1, PackedStringArray(["find", "count"])) == PackedStringArray(["find"]), "one turn: find")
+	var ab: PackedStringArray = sm.block(10, PackedStringArray(["find", "a", "b"]))
+	_check(ab[1] == "a" and ab[3] == "b" and ab[5] == "a" and ab[7] == "b", "a b a b on turns 1, 3, 5, 7")
+	var apart := true
+	for n in range(1, 21):
+		var row: PackedStringArray = sm.block(n, six, n)
+		for i in range(1, row.size()):
+			apart = apart and not (row[i] != "find" and row[i - 1] != "find")
+	_check(apart, "no skill but find on two turns that follow each other")
+
+
+func _count_activity(skills: Array, seed_val: int = 5, theme: String = "corner_shop", overrides: Dictionary = {}):
+	var act = ServeActivity.new()
+	var cfg = GameConfigCls.new().set_overrides(overrides)
+	act.start({"content": _content_cls().shared(), "config": cfg, "seed": seed_val, "theme_id": theme,
+		"turns": skills.size(), "skills": PackedStringArray(skills)})
+	return act
+
+
+# 11
+func _test_count_serve_activity() -> void:
+	print("\n[counting: ServeActivity plays find and count turns]")
+	var c = _content_cls().shared()
+	var act = _count_activity(["find", "count", "find", "count", "find"])
+	var ref = ShopModelCls.new(GameConfigCls.new(), 5, c, "corner_shop")
+	ref.rounds_total = 3
+	ref.start()
+	var finds_same := true
+	var slots_ok := true
+	var turn_ok := true
+	var customers := []
+	for k in 5:
+		customers.append(int(act.model().customer_id()))
+		_check(act.turn() == k, "turn %d begins (turn() %d)" % [k, act.turn()])
+		if k % 2 == 0:
+			slots_ok = slots_ok and act.slot_count() == 0 and act.current_turn() == null
+			var sprites := []
+			for s in act.sources():
+				sprites.append(s["sprite"])
+			var want := []
+			for id in ref.shelf:
+				want.append("item_" + id)
+			finds_same = finds_same and sprites == want and act.prompt().line_slug == ref.current_prompt().line_slug
+			var slot: int = act.model().order_slot()
+			_check(act.place(slot, 0) == "correct", "find turn %d: the right thing is correct" % k)
+			ref.deliver(ref.order_slot())
+		else:
+			var t = act.current_turn()
+			slots_ok = slots_ok and t != null and act.slot_count() == 6 and act.turn_skill() == "count"
+			var r := ""
+			var guard := 0
+			while r != "correct" and guard < 20:
+				guard += 1
+				r = act.place(t.hint_slots()[0], 0)
+				if r == "more":
+					turn_ok = turn_ok and act.turn() == k
+	_check(finds_same, "the find turns show the shelves and orders of a three-turn ShopModel")
+	_check(slots_ok, "slot_count() is the recipe's on count turns and 0 on find turns")
+	_check(turn_ok, "turn() rises only on correct")
+	_check(act.is_done() and act.turn() == 5 and act.progress() == Vector2i(5, 5), "done after five")
+	var differ := true
+	for i in range(1, customers.size()):
+		differ = differ and customers[i] != customers[i - 1]
+	_check(differ, "a different customer each turn (%s)" % str(customers))
+
+
+# 12
+func _test_count_activity_hint() -> void:
+	print("\n[counting: the hint on a count turn]")
+	var c = _content_cls().shared()
+	var act = _count_activity(["find", "find", "find"])
+	act.force_turn(_tm().make("count", 1, c, "corner_shop", _rng_of(7), {"item": "apple", "n": 3}))
+	var h: Dictionary = act.hint()
+	var t = act.current_turn()
+	_check(t != null and act.turn_skill() == "count" and act.model().rounds_total == 2, "force_turn makes the turn a count turn")
+	_check(int(h["strength"]) == 1 and int(h["source"]) == t.hint_slots()[0], "L1: soft glow on the first apple")
+	_check(PackedInt32Array(h.get("also", [])).size() == 5, "also holds the other five apples")
+	var act3 = _count_activity(["find", "find", "find"])
+	act3.force_turn(_tm().make("count", 3, c, "corner_shop", _rng_of(7), {"item": "apple", "n": 3}))
+	var t3 = act3.current_turn()
+	var other := -1
+	for i in t3.shelf.size():
+		if t3.shelf[i]["key"] != "apple":
+			other = i
+	for k in 3:
+		act3.place(other, 0)
+	var h3: Dictionary = act3.hint()
+	_check(int(h3["strength"]) == 3 and PackedInt32Array(h3["also"]).size() == _copies(t3, "apple") - 1, "three wrong at L3: strength 3, also still the other apples")
+
+
+# 13
+func _test_count_session() -> void:
+	print("\n[counting: Session passes more through]")
+	var c = _content_cls().shared()
+	var cfg = GameConfigCls.new()
+	var ses = load(SESSION_PATH).new([{"activity": "serve", "turns": 3, "skills": ["find", "count", "find"]}], c, cfg, 7, "corner_shop")
+	ses.start()
+	var act = ses.current()
+	_check(ses.place(act.model().order_slot(), 0) == "correct" and ses.till() == 1 and ses.steps() == 1, "a find turn: till 1, one step")
+	act.force_turn(_tm().make("count", 1, c, "corner_shop", _rng_of(8), {"item": "apple", "n": 3}))
+	var t = act.current_turn()
+	_check(ses.place(t.hint_slots()[0], 0) == "more" and ses.till() == 1 and ses.wrong_total == 0 and ses.steps() == 2, "a more: till and wrong_total unchanged, one more step")
+	ses.place(t.hint_slots()[0], 0)
+	_check(ses.place(t.hint_slots()[0], 0) == "correct" and ses.till() == 2 and ses.steps() == 4, "three apples: three steps and one coin")
+	var empty_slot := -1
+	for i in t.shelf.size():
+		if (t.shelf[i] as Dictionary).is_empty():
+			empty_slot = i
+	_check(ses.default_plan(cfg)[0]["skills"] == PackedStringArray(["find", "find", "find", "find", "find", "find", "find", "find", "find", "find"]), "default plan with find alone")
+	var cfg2 = GameConfigCls.new().set_overrides({"order_skills": "find,count"})
+	_check(ses.default_plan(cfg2)[0]["skills"] == load(SKILL_MIX_PATH).block(10, PackedStringArray(["find", "count"])), "default plan follows order_skills")
+
+
+# 14
+func _test_count_bubble_layout() -> void:
+	print("\n[counting: six to ten pictures in the bubble]")
+	var sizes := true
+	var inside := true
+	var apart := true
+	for n in range(1, 11):
+		var pts := BubbleLayoutCls.picture_centers(n)
+		sizes = sizes and pts.size() == n
+		for i in pts.size():
+			inside = inside and pts[i].x >= 0.0 and pts[i].x <= 1.0 and pts[i].y >= 0.0 and pts[i].y <= 1.0
+			if n >= 6:
+				for j in range(i + 1, pts.size()):
+					apart = apart and pts[i].distance_to(pts[j]) >= 0.19
+	_check(sizes and BubbleLayoutCls.picture_centers(12).size() == 10, "n centres for 1..10; twelve gives ten")
+	_check(inside, "every centre inside the unit square")
+	_check(apart, "six to ten: no two centres closer than 0.19")
+	_check(is_equal_approx(BubbleLayoutCls.picture_scale(8), 0.30) and is_equal_approx(BubbleLayoutCls.picture_scale(3), 0.55), "picture_scale(8) is 0.30")
+	var eight := BubbleLayoutCls.picture_centers(8)
+	_check(eight[0].is_equal_approx(Vector2(0.1, 0.3)) and eight[5].is_equal_approx(Vector2(0.1, 0.7)), "two rows of five places, the top row first")
+
+
+# 15
+func _test_count_order_bubble() -> void:
+	print("\n[counting: the bubble fills in]")
+	var b := OrderBubbleCls.new()
+	var p := PromptCls.new()
+	p.line_slug = "order_apple_x3"
+	p.pictures = [{"sprite": "item_apple", "count": 3, "fill": true, "got": 1, "want": 0}]
+	b.show_prompt(p)
+	_check(b.shown_sprites().size() == 3 and b.shown_got() == 1 and b.fills(), "three pictures, one full, it fills")
+	var pulses := b.pulse_count()
+	p.pictures[0]["got"] = 2
+	b.update_prompt(p)
+	_check(b.shown_got() == 2 and b.pulse_count() == pulses and b.shown_sprites().size() == 3, "update_prompt: two full, no pulse")
+	var pale := 0
+	for spr in b._pictures:
+		if spr.modulate.a < 0.5:
+			pale += 1
+	_check(pale == 1, "one pale picture left")
+	b.fill_all()
+	_check(b.shown_got() == 3, "fill_all: every picture full")
+	b.show_prompt(PromptCls.single("order_apple", "item_apple", 1))
+	var full := true
+	for spr in b._pictures:
+		full = full and is_equal_approx(spr.modulate.a, 1.0)
+	_check(full and not b.fills() and b.shown_got() == 0, "a plain order draws as before and does not fill")
+	b.clear()
+	_check(not b.fills(), "a cleared bubble does not fill")
+	b.free()
+
+
+# 16d
+func _test_count_audio_keep() -> void:
+	print("\n[counting: a counted number is never dropped from the queue]")
+	var fake := FakeSpeech.new()
+	var a := _speech_audio(fake)
+	a.say("order_apple")
+	a.say("count_1", -1, true)
+	for s in ["oops_apple", "oops_ball", "oops_bell", "oops_bone"]:
+		a.say(s)
+	_check(a.waiting_count() == 3, "three wait (%d)" % a.waiting_count())
+	for k in 6:
+		fake.finish()
+	var slugs := []
+	for e in a.spoken_log():
+		slugs.append(e["slug"])
+	_check(slugs.size() >= 2 and slugs[1] == "count_1", "count_1 is still said, in its place (%s)" % str(slugs))
+	_check(not slugs.has("oops_apple") and not slugs.has("oops_ball"), "plain lines were dropped instead")
+	a.free()
+
+
+## A drag shop on a forced count turn. Returns [shop, StepProvider, FakeSpeech].
+func _count_shop(level: int = 1, item: String = "apple", n: int = 3, auto := true, overrides: Dictionary = {}) -> Array:
+	var made: Array = await _depth_shop("drag", overrides)
+	var shop = made[0]
+	var fake := FakeSpeech.new()
+	fake.auto = auto
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.set_speech_backend(fake)
+	var t = _tm().make("count", level, _content_cls().shared(), shop.session().theme_id(), _rng_of(SEED), {"item": item, "n": n})
+	shop.session().current().force_turn(t)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	shop._show_turn()
+	return [shop, made[1], fake]
+
+
+func _count_turn(shop):
+	return shop.session().current().current_turn()
+
+
+## Hand slot over and wait, a frame at a time, while the shop is busy (at most `limit` s).
+func _count_hand(shop, slot: int, limit := 4.0) -> float:
+	shop._on_item_released(slot, 0)
+	var waited := 0.0
+	while shop._busy and waited < limit:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+	return waited
+
+
+## Wait real seconds a frame at a time.
+func _count_wait(seconds: float) -> void:
+	var waited := 0.0
+	while waited < seconds:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+
+
+# 16
+func _test_count_shop_three() -> void:
+	print("\n[counting, shop: three apples handed over]")
+	var made := await _count_shop()
+	var shop = made[0]
+	var first: int = shop.model().customer_id()
+	var confetti_between := false
+	for k in 3:
+		var t = _count_turn(shop)
+		await _count_hand(shop, t.hint_slots()[0])
+		if k < 2:
+			confetti_between = confetti_between or shop._confetti.emitting
+	var log := _log_slugs(shop)
+	_check(log.slice(0, 5) == ["order_apple_x3", "count_1", "count_2", "counted_apple_x3", "thanks"] and log.size() >= 6 and String(log[5]).begins_with("order_"),
+		"said: the order, one, two, three apples, thank you, the next order (%s)" % str(log))
+	_check(shop.session().till() == 1 and shop._till_label.text == "1" and shop._coins_root.get_child_count() == 1, "one coin for three apples")
+	_check(shop.model().customer_id() != first, "the next customer is a different one")
+	_check(not confetti_between, "no confetti between hand-overs")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 16b
+func _test_count_shop_fast_hands() -> void:
+	print("\n[counting, shop: fast hands wait for the count to catch up]")
+	var made := await _count_shop(1, "apple", 3, false)
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var fake: FakeSpeech = made[2]
+	var t = _count_turn(shop)
+	await _count_hand(shop, t.hint_slots()[0], 1.0)
+	_check(not shop._busy, "the first is taken (one line waits)")
+	await _count_hand(shop, t.hint_slots()[0], 1.0)
+	_check(shop._busy and shop.audio().waiting_count() == 2, "after the second, two lines wait and input is held")
+	var at: Vector2 = shop._zones.slot_center(t.hint_slots()[0])
+	await _feed(sp, at.x, at.y, true)
+	_check(shop._select.held_slot() < 0, "a third press grabs nothing")
+	await _feed(sp, at.x, at.y, false)
+	fake.finish()
+	await process_frame
+	await process_frame
+	_check(not shop._busy, "a line ends: input is back")
+	shop._on_item_released(t.hint_slots()[0], 0)
+	var waited := 0.0
+	while shop._busy and waited < 6.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+		fake.finish()
+	var texts := []
+	for u in fake.utterances:
+		texts.append(u[0])
+	var want := ["Can I have three apples, please?", "One...", "Two...", "Three! Three apples!", LinesCls.text("thanks")]
+	_check(texts.size() >= 6 and texts.slice(0, 5) == want and String(texts[5]).begins_with("Can I have"), "every line said, in order (%s)" % str(texts))
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 16e
+func _test_count_shop_customer_stays() -> void:
+	print("\n[counting, shop: the customer stays for the whole count]")
+	var made := await _count_shop(1, "apple", 3, false)
+	var shop = made[0]
+	var fake: FakeSpeech = made[2]
+	var cust: Sprite2D = shop._customer
+	var who: int = shop.model().customer_id()
+	var face: Texture2D = cust.texture
+	for k in 2:
+		var t = _count_turn(shop)
+		var slot: int = t.hint_slots()[0]
+		shop._on_item_released(slot, 0)
+		await _count_wait(0.5)
+		_check(shop.model().customer_id() == who and cust.texture == face, "hand-over %d: the same customer" % (k + 1))
+		_check(cust.position.distance_to(shop._stand_pos()) < 0.5 and is_equal_approx(cust.modulate.a, 1.0) and absf(cust.rotation) < 0.001, "hand-over %d: she stands at rest" % (k + 1))
+		_check(shop._delivered_slot == -1 and shop.shelf_sprite(slot).texture == null and not shop.shelf_sprite(slot).visible, "hand-over %d: the apple is gone and its place is empty" % (k + 1))
+		_check(shop.bubble().shown_got() == k + 1 and shop._coins_root.get_child_count() == 0, "hand-over %d: %d full pictures, no coin" % [k + 1, k + 1])
+		var guard := 0
+		while shop._busy and guard < 10:
+			fake.finish()
+			await process_frame
+			await process_frame
+			guard += 1
+	var t3 = _count_turn(shop)
+	var last: int = t3.hint_slots()[0]
+	shop._on_item_released(last, 0)
+	var waited := 0.0
+	while shop._coins_root.get_child_count() == 0 and waited < 2.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+	_check(shop.bubble().visible and shop.bubble().shown_got() == 3, "the coin: three full pictures stay up")
+	_check(shop.shelf_sprite(last).position.distance_to(shop._customer_pos()) < 1.0, "the last apple is in her hands")
+	await _count_wait(1.5)
+	_check(cust.position.distance_to(shop._stand_pos()) < 0.5 and is_equal_approx(cust.modulate.a, 1.0) and shop.bubble().shown_got() == 3 and shop._busy,
+		"1.5 s later she is still there, waiting for the count")
+	var min_x := 1e9
+	waited = 0.0
+	while shop._busy and waited < 4.0:
+		if shop.audio().waiting_count() > 0 or shop.audio().is_speaking():
+			fake.finish()
+		await process_frame
+		waited += get_root().get_process_delta_time()
+		min_x = minf(min_x, cust.position.x)
+	_check(min_x < shop.SLIDE_OFF_X + 60.0, "then she slides off (min x %.0f)" % min_x)
+	_check(not shop._busy and shop.model().customer_id() != who and cust.position.distance_to(shop._stand_pos()) < 0.5, "the next one stands at the counter")
+	_check(shop.bubble().visible and not shop.bubble().shown_sprites().is_empty(), "the bubble shows the next order")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 16f
+func _test_count_shop_plain_chain() -> void:
+	print("\n[counting, shop: a plain order hands over as before]")
+	var made := await _depth_shop()
+	var shop = made[0]
+	_check(not shop.bubble().fills(), "a plain order does not fill")
+	shop._on_item_released(shop.model().order_slot(), 0)
+	var waited := 0.0
+	while shop._coins_root.get_child_count() == 0 and waited < 2.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+	_check(not shop.bubble().visible, "the bubble is hidden from the moment the thing lands")
+	_drop_scene(shop)
+	await _idle(0.5)
+
+
+# 16g
+func _test_count_shop_help_lasts() -> void:
+	print("\n[counting, shop: help lasts the whole turn]")
+	var made := await _count_shop(3, "apple", 3)
+	var shop = made[0]
+	var t = _count_turn(shop)
+	var others := []
+	for i in t.shelf.size():
+		if t.shelf[i]["key"] != "apple":
+			others.append(i)
+	for k in 3:
+		shop._on_item_released(others[0], 0)
+		await _count_wait(0.5)
+	_check(shop.help_look()["block_others"], "three wrong tries: only the apples are left")
+	var stayed := true
+	shop._on_item_released(t.hint_slots()[0], 0)
+	var waited := 0.0
+	var after := -1.0
+	while waited < 3.0:
+		await process_frame
+		waited += get_root().get_process_delta_time()
+		for o in others:
+			stayed = stayed and shop.shelf_sprite(o).modulate.a < 0.99
+		if not shop._busy and after < 0.0:
+			after = waited
+		if after >= 0.0 and waited - after > 0.5:
+			break
+	var blocked: PackedInt32Array = shop.help_look()["blocked"]
+	var all_blocked := true
+	for o in others:
+		all_blocked = all_blocked and blocked.has(o)
+	_check(stayed, "the others never came forward")
+	_check(all_blocked, "they are still blocked")
+	var free := true
+	for s in t.hint_slots():
+		free = free and not blocked.has(s)
+	_check(free and not t.hint_slots().is_empty(), "the apples left can still be picked up")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 16c
+func _test_count_shop_halo() -> void:
+	print("\n[counting, shop: the hint is a halo, the thing keeps its colour]")
+	var made := await _count_shop(1, "apple", 3)
+	var shop = made[0]
+	shop._animate_idle(0.0)
+	var src: int = shop.help_look()["source"]
+	var halo: Sprite2D = shop._halos[src]
+	var shown := 0
+	for h in shop._halos:
+		if h.visible:
+			shown += 1
+	_check(shop.shelf_sprite(src).modulate == Color.WHITE, "the hinted apple is not tinted")
+	_check(halo.visible and shown == 1 and halo.texture == SoftBlob.halo_texture(), "one halo, behind it, on the halo texture")
+	_check(absf(halo.modulate.a - Style.HINT_HALO_SOFT) < 0.01, "soft at L1 (%.2f)" % halo.modulate.a)
+	var last_shadow := 0
+	for sh in shop._shadows:
+		last_shadow = maxi(last_shadow, sh.get_index())
+	var first_sprite := 1 << 30
+	for spr in shop._shelf_sprites:
+		first_sprite = mini(first_sprite, spr.get_index())
+	var order_ok := true
+	for h in shop._halos:
+		order_ok = order_ok and h.get_index() > last_shadow and h.get_index() < first_sprite
+	_check(order_ok, "halos are drawn after the shadows and before the things")
+	_drop_scene(shop)
+	await _idle(0.1)
+	var m3 := await _count_shop(3, "apple", 3)
+	var s3 = m3[0]
+	var t3 = _count_turn(s3)
+	var other := -1
+	for i in t3.shelf.size():
+		if t3.shelf[i]["key"] != "apple":
+			other = i
+	for k in 3:
+		s3._on_item_released(other, 0)
+		await _count_wait(0.5)
+	s3._animate_idle(0.0)
+	var src3: int = s3.help_look()["source"]
+	_check(absf(s3._halos[src3].modulate.a - Style.HINT_HALO_STRONG) < 0.01, "strong after three wrong tries")
+	_check(s3.shelf_sprite(other).scale.is_equal_approx(s3._item_scale()), "the stepped-back things keep their size")
+	_drop_scene(s3)
+	await _idle(0.1)
+	var pm := await _depth_shop("drag", {"hint_glow": true})
+	var plain = pm[0]
+	plain._animate_idle(0.0)
+	var any_halo := false
+	for h in plain._halos:
+		any_halo = any_halo or h.visible
+	var ps: int = plain.help_look()["source"]
+	_check(not any_halo and plain.shelf_sprite(ps).modulate == plain.HINT_SOFT, "a plain order: no halo, the tint as before")
+	_drop_scene(plain)
+	await _idle(0.1)
+
+
+# 17
+func _test_count_shop_empty_place() -> void:
+	print("\n[counting, shop: an empty place cannot be grabbed]")
+	var made := await _count_shop()
+	var shop = made[0]
+	var sp: StepProvider = made[1]
+	var t = _count_turn(shop)
+	var slot: int = t.hint_slots()[0]
+	await _count_hand(shop, slot)
+	var at: Vector2 = shop._zones.slot_center(slot)
+	await _feed(sp, at.x, at.y, true)
+	_check(shop._select.held_slot() < 0, "a press on the empty place grabs nothing")
+	await _feed(sp, at.x, at.y, false)
+	for k in 2:
+		await _count_hand(shop, _count_turn(shop).hint_slots()[0])
+	var free := true
+	for i in shop._shelf_sprites.size():
+		free = free and not shop._select.is_blocked(i) and shop.shelf_sprite(i).texture != null
+	_check(free and shop._shelf_sprites.size() == 6, "the next turn: every place can be picked up")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 18
+func _test_count_shop_slot_count() -> void:
+	print("\n[counting, shop: the shelf follows the turn, 6 → 8 → 6]")
+	var made := await _depth_shop("drag", {"order_skills": "find,count", "fixed_level": 3})
+	var shop = made[0]
+	var sizes := [shop._shelf_sprites.size()]
+	await _count_hand(shop, shop.model().order_slot())
+	var counted := [shop._shelf_sprites.size(), shop._shadows.size(), shop._halos.size(), shop._places()]
+	var t = _count_turn(shop)
+	_check(t != null and t.level == 3, "turn 1 is a counting turn at L3")
+	var big := true
+	for i in shop._shelf_sprites.size():
+		big = big and shop._zones.slot_rect(i).size.x >= shop._config.hit_box_size - 0.0001
+	var guard := 0
+	while _count_turn(shop) != null and guard < 12:
+		guard += 1
+		await _count_hand(shop, _count_turn(shop).hint_slots()[0])
+	sizes.append(counted[0])
+	sizes.append(shop._shelf_sprites.size())
+	_check(sizes == [6, 8, 6], "six, eight, six places (%s)" % str(sizes))
+	_check(counted == [8, 8, 8, 8], "sprites, shadows and halos all number eight (%s)" % str(counted))
+	_check(big, "every hit box is at least hit_box_size wide")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 18b
+func _test_count_shop_gap() -> void:
+	print("\n[counting, shop: a gap on the shelf]")
+	var made := await _count_shop()
+	var shop = made[0]
+	var slot: int = _count_turn(shop).hint_slots()[0]
+	await _count_hand(shop, slot)
+	shop._animate_depth(0.0)
+	_check(shop.shelf_sprite(slot).texture == null and shop.shelf_shadow(slot).modulate.a < 0.001, "the empty place has no picture and no shadow")
+	var right := true
+	for s in shop.session().current().sources():
+		right = right and shop.shelf_sprite(int(s["slot"])).texture == AssetLibraryCls.texture(String(s["sprite"]))
+	_check(right, "every other place shows its own thing")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 19
+func _test_count_config() -> void:
+	print("\n[counting: the knobs]")
+	var d = GameConfigCls.new()
+	_check(d.order_skills == PackedStringArray(["find"]) and d.fixed_level == 0, "defaults: find alone, fixed_level 0")
+	var f = GameConfigCls.new().load_from("res://config.cfg")
+	_check(f.order_skills == PackedStringArray(["find", "count"]) and f.fixed_level == 0, "config.cfg: find,count (%s)" % str(f.order_skills))
+	var o = GameConfigCls.new().set_overrides({"order_skills": "count,nope,color", "fixed_level": 9})
+	_check(o.order_skills == PackedStringArray(["find", "count", "color"]) and o.fixed_level == 4, "unknown names dropped, find always there, level clamped (%s)" % str(o.order_skills))
+	var a = GameConfigCls.new().set_overrides({"order_skills": ["find", "count"]})
+	_check(a.order_skills == PackedStringArray(["find", "count"]), "an array works too")
+	_check(Array(GameConfigCls.ORDER_SKILLS) == ["find", "count", "color", "size", "shape", "two_part"], "ORDER_SKILLS")
+
+
+# 21
+func _test_count_rules_plain() -> void:
+	print("\n[counting: the rules stay plain]")
+	var clean := true
+	for path in [TURN_PATH, TURN_MAKER_PATH, SKILL_MIX_PATH]:
+		var src := FileAccess.get_file_as_string(path)
+		for needle in ["extends Node", "Texture", "Sprite", "get_tree"]:
+			if src.find(needle) >= 0:
+				clean = false
+				print("    %s mentions %s" % [path, needle])
+	_check(clean, "turn.gd, turn_maker.gd, skill_mix.gd: no nodes, textures or sprites")
+
+
+# 22
+func _test_count_words() -> void:
+	print("\n[counting: only the lines a counting customer says]")
+	var made := await _count_shop(3, "apple", 3)
+	var shop = made[0]
+	var fake: FakeSpeech = made[2]
+	var t = _count_turn(shop)
+	var other := -1
+	for i in t.shelf.size():
+		if t.shelf[i]["key"] != "apple":
+			other = i
+	shop._on_item_released(other, 0)
+	await _count_wait(0.5)
+	_help_step(shop, 9.0, fake)
+	for k in 3:
+		await _count_hand(shop, _count_turn(shop).hint_slots()[0])
+		_help_step(shop, 9.0, fake)
+	var ok := true
+	for s in _log_slugs(shop):
+		var good := false
+		for p in ["order_", "oops_", "count_", "counted_", "thanks"]:
+			good = good or String(s).begins_with(p)
+		if not good:
+			ok = false
+			print("    said %s" % s)
+	_check(ok and _log_slugs(shop).size() >= 6, "every line is an order, an oops, a count, a counted total or a thanks")
+	_drop_scene(shop)
+	await _idle(0.1)

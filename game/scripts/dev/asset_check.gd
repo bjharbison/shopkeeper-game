@@ -12,7 +12,7 @@ extends RefCounted
 ## would have caught it, and it also catches a preset that leaves the data
 ## files (data/*.json, config.cfg) out of a build.
 ##
-##   ASSETS data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/89 config=yes
+##   ASSETS data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/459 config=yes
 ##
 ## "wanted" is what the tables name; a clip or a background that does not exist
 ## yet is fine (the game has a fallback for each). The line must simply be the

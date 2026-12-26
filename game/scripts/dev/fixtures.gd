@@ -45,6 +45,12 @@ const TABLE := {
 	"shop_customer_9": {"scene": SHOP, "seed": SEED, "state": {"customer": 9}},
 	"shop_move_stretch": {"scene": SHOP, "seed": SEED, "state": {"customer": 7, "move_t": 0.5}},
 	"shop_move_hop": {"scene": SHOP, "seed": SEED, "state": {"customer": 1, "move_t": 0.5}},
+	# Counting orders (docs/specs/M3-2.md).
+	"shop_count_3": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 1, "item": "apple", "n": 3, "got": 0}}},
+	"shop_count_3_got_2": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 1, "item": "apple", "n": 3, "got": 2}}},
+	"shop_count_5": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 2, "item": "banana", "n": 5}}},
+	"shop_count_others": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 3, "item": "orange", "n": 4}}},
+	"shop_count_8_got_6": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 4, "item": "strawberry", "n": 8, "got": 6}}},
 }
 
 
@@ -55,7 +61,8 @@ static func names() -> PackedStringArray:
 ## {} when unknown. Shape: { "scene": path (or "node": a script path, built with
 ## new() and given nothing else, for a dev picture that is not a play state), "seed": int, "config": Dictionary of
 ## GameConfig overrides, "theme": theme id (default corner_shop), "state": Dictionary for the scene's apply_fixture,
-## "till": int (closing only) }. Every key but "scene" is optional.
+## "till": int (closing only), "skills": "find,count" (the order kinds; without it a
+## shop plays plain orders unless its state forces a "turn") }. Every key but "scene" is optional.
 static func get_fixture(name: String) -> Dictionary:
 	if not TABLE.has(name):
 		return {}
@@ -82,6 +89,12 @@ static func instantiate(name: String) -> Node:
 		node.call("set_provider_override", InputProvider.new())
 	if node.has_method("set_config_override"):
 		var cfg := GameConfig.new().load_from("res://config.cfg")
+		# The pictures from before counting are of the plain serving loop (M3-2).
+		var state: Dictionary = f.get("state", {})
+		if f.has("skills"):
+			cfg.set_overrides({"order_skills": f["skills"]})
+		elif not state.has("turn"):
+			cfg.set_overrides({"order_skills": "find"})
 		cfg.set_overrides(f.get("config", {}))
 		node.call("set_config_override", cfg)
 	if node.has_method("set_model_seed"):

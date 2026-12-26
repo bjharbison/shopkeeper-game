@@ -18,6 +18,12 @@ const PICTURE_PX := 210.0         ## height of one picture when it is alone
 const TAIL_HALF_WIDTH_PX := 34.0
 const PULSE_PEAK := 1.12
 const _CORNER_STEPS := 8
+## A copy still to be handed over (docs/specs/M3-2.md): drawn pale until it comes.
+const PALE_ALPHA := 0.35
+const BOUNCE_FROM := 1.25
+const BOUNCE_SECONDS := 0.2
+## With six to ten pictures each is at most this share of the gap between two centres.
+const MANY_GAP_SHARE := 0.9
 ## The bubble floats on one soft blob (docs/STYLE_GUIDE.md §5): its middle this far
 ## right and below the body's middle, this much bigger than the body on each side.
 const SHADOW_OFFSET := Vector2(10, 28)
@@ -28,6 +34,9 @@ var _size := Vector2(440, 300)
 var _tail_tip := Vector2(0, 190)
 var _slugs: Array = []
 var _pictures: Array[Sprite2D] = []
+var _fill: Array[bool] = []        ## per picture: it is a copy that fills in
+var _full: Array[bool] = []        ## per picture: drawn at full strength because handed over
+var _base_scale: Array[Vector2] = []
 var _tween: Tween = null
 var _pulses := 0
 var _shadow: Sprite2D = null
@@ -50,31 +59,12 @@ func picture_height() -> float:
 	return _picture_px(_slugs.size())
 
 
-## Draw this prompt and pop in. An empty prompt hides the bubble.
+## Draw this prompt and pop in. An empty prompt hides the bubble. Pictures
+## already handed over ("got") are drawn full; nothing bounces.
 func show_prompt(p: Prompt) -> void:
-	_clear_pictures()
-	if p == null or p.is_empty():
+	if not _draw_prompt(p):
 		visible = false
 		return
-	for pic in p.pictures:
-		var d := pic as Dictionary
-		for i in maxi(0, int(d.get("count", 1))):
-			_slugs.append(str(d.get("sprite", "")))
-	var centers := BubbleLayout.picture_centers(_slugs.size())
-	# Never claim more pictures than are drawn (above five the pattern stops at five).
-	_slugs.resize(centers.size())
-	var area := Rect2(-_size * 0.5 + Vector2(INSET_PX, INSET_PX), _size - Vector2(INSET_PX, INSET_PX) * 2.0)
-	var px := _picture_px(_slugs.size())
-	for i in centers.size():
-		var spr := Sprite2D.new()
-		var tex := AssetLibrary.texture(_slugs[i])
-		spr.texture = tex
-		if tex != null and tex.get_height() > 0:
-			var s := px / float(maxi(tex.get_width(), tex.get_height()))
-			spr.scale = Vector2(s, s)
-		spr.position = area.position + centers[i] * area.size
-		add_child(spr)
-		_pictures.append(spr)
 	_place_shadow()
 	_shadow.visible = true
 	visible = true
@@ -84,6 +74,89 @@ func show_prompt(p: Prompt) -> void:
 		scale = Vector2(0.6, 0.6)
 		_tween = create_tween()
 		_tween.tween_property(self, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The same order, drawn again with no pop-in: a picture newly handed over turns
+## full and bounces once (docs/specs/M3-2.md).
+func update_prompt(p: Prompt) -> void:
+	var was := _full.duplicate()
+	if not _draw_prompt(p):
+		return
+	for i in _pictures.size():
+		if _full[i] and (i >= was.size() or not was[i]):
+			_bounce(i)
+
+
+## The last hand-over: every copy still pale turns full and bounces.
+func fill_all() -> void:
+	for i in _pictures.size():
+		if _fill[i] and not _full[i]:
+			_full[i] = true
+			_pictures[i].modulate.a = 1.0
+			_bounce(i)
+
+
+## The prompt drawn has copies that fill in (false for a plain order and when cleared).
+func fills() -> bool:
+	return visible and _fill.has(true)
+
+
+## Pictures drawn at full strength because they were handed over.
+func shown_got() -> int:
+	var n := 0
+	for i in _full.size():
+		if _fill[i] and _full[i]:
+			n += 1
+	return n
+
+
+## Builds the pictures of p; false (and nothing drawn) when p is empty.
+func _draw_prompt(p: Prompt) -> bool:
+	_clear_pictures()
+	if p == null or p.is_empty():
+		return false
+	var fill_of: Array[bool] = []
+	var full_of: Array[bool] = []
+	for pic in p.pictures:
+		var d := pic as Dictionary
+		var fills_in := bool(d.get("fill", false))
+		var got := int(d.get("got", 0))
+		for i in maxi(0, int(d.get("count", 1))):
+			_slugs.append(str(d.get("sprite", "")))
+			fill_of.append(fills_in)
+			full_of.append(fills_in and i < got)
+	var centers := BubbleLayout.picture_centers(_slugs.size())
+	# Never claim more pictures than are drawn (above ten the pattern stops at ten).
+	_slugs.resize(centers.size())
+	var area := Rect2(-_size * 0.5 + Vector2(INSET_PX, INSET_PX), _size - Vector2(INSET_PX, INSET_PX) * 2.0)
+	var px := _picture_px(_slugs.size())
+	if _slugs.size() >= 6:
+		px = minf(px, MANY_GAP_SHARE * 0.2 * area.size.x)
+	for i in centers.size():
+		var spr := Sprite2D.new()
+		var tex := AssetLibrary.texture(_slugs[i])
+		spr.texture = tex
+		if tex != null and tex.get_height() > 0:
+			var s := px / float(maxi(tex.get_width(), tex.get_height()))
+			spr.scale = Vector2(s, s)
+		spr.position = area.position + centers[i] * area.size
+		_fill.append(fill_of[i])
+		_full.append(full_of[i])
+		_base_scale.append(spr.scale)
+		if fill_of[i] and not full_of[i]:
+			spr.modulate.a = PALE_ALPHA
+		add_child(spr)
+		_pictures.append(spr)
+	return true
+
+
+func _bounce(i: int) -> void:
+	if i < 0 or i >= _pictures.size() or not _can_animate():
+		return
+	var spr := _pictures[i]
+	spr.scale = _base_scale[i] * BOUNCE_FROM
+	var t := spr.create_tween()
+	t.tween_property(spr, "scale", _base_scale[i], BOUNCE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## "Look here": a quick swell and back. Restarts if already pulsing.
@@ -143,6 +216,9 @@ func _clear_pictures() -> void:
 		spr.queue_free()
 	_pictures.clear()
 	_slugs.clear()
+	_fill.clear()
+	_full.clear()
+	_base_scale.clear()
 
 
 # Made the first time it is needed and kept as child 0; pictures never shadow.

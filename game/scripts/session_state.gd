@@ -9,3 +9,6 @@ extends RefCounted
 static var last_till: int = 0
 ## A theme id from data/themes.json; "" until the title has picked one.
 static var theme_id: String = ""
+## Shop scenes started since launch (0 for the first): which skill comes first in
+## the plan (docs/specs/M3-2.md). Not raised by tests or fixtures.
+static var sessions_started: int = 0

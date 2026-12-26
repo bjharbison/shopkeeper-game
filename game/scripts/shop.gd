@@ -111,6 +111,21 @@ var _delivered_slot := -1               ## the thing flying to the customer
 var _return_tween: Tween = null
 var _return_slot := -1                  ## the thing floating home
 
+# Counting orders (docs/specs/M3-2.md). What the shelf shows is remembered here,
+# so nothing drawn per frame asks the activity, which may already describe the
+# next turn while this one is being celebrated.
+var _halos: Array[Sprite2D] = []        ## the hint's halo, one per place, behind the things
+var _drawn: PackedStringArray = []      ## the slug drawn at each place; "" = empty
+var _drawn_scale: Array[float] = []     ## the source's scale drawn at each place
+var _drawn_turn := false                ## this shelf's turn has a Turn
+var _refreshed_once := false
+var _pop_mul: Array[float] = []         ## 0.6 .. 1.0 while a place pops in
+var _pop_tweens: Array = []
+var _look_also := PackedInt32Array()    ## other sources just as right (the rest of a pile)
+var _more_wait := false                 ## after a "more": input back once the count catches up
+var _leaving_slot := -1                 ## after a counted last one: leave once nothing waits
+var _stay := false                      ## this hand-over's customer waits for the count
+
 # Attract-mode overlay (dim + a waving shopkeeper); hidden during play.
 var _attract_overlay: Node2D
 var _attract_dim: ColorRect
@@ -148,6 +163,7 @@ func session() -> Session: return _session
 func shelf_sprite(slot: int) -> Sprite2D: return _shelf_sprites[slot]
 func bubble() -> OrderBubble: return _bubble
 func shelf_shadow(slot: int) -> Sprite2D: return _shadows[slot]
+func shelf_halo(slot: int) -> Sprite2D: return _halos[slot]
 func shelf_boards() -> ShelfBoards: return _boards
 func customer_shadow() -> Sprite2D: return _customer_shadow
 func glow() -> Sprite2D: return _glow
@@ -159,12 +175,20 @@ func _ready() -> void:
 	_config = _config_override if _config_override != null else GameConfig.new().load_from("res://config.cfg")
 	if _config_override == null and dev.has("mode"):
 		_config.set_overrides({"interaction_mode": dev["mode"]})
+	if _config_override == null and dev.has("skills"):
+		_config.set_overrides({"order_skills": dev["skills"]})
 	if _model_seed == 0 and dev.get("bot", false):
 		_model_seed = int(dev.get("bot_seed", 1))   # a bot session is repeatable
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
 	_content = Content.shared()
 	ShopAudio.set_pitches(_content.pitches())
-	_session = Session.new(Session.default_plan(_config), _content, _config, _model_seed, _wanted_theme())
+	# Which skill comes first follows the sessions played since launch; tests and
+	# fixtures always start at 0 (docs/specs/M3-2.md).
+	var offset := 0
+	if _config_override == null and _fixture_state.is_empty():
+		offset = SessionState.sessions_started
+		SessionState.sessions_started += 1
+	_session = Session.new(Session.default_plan(_config, offset), _content, _config, _model_seed, _wanted_theme())
 	_session.start()
 	_activity_index = _session.activity_index()
 	_layout_for(_session.current())
@@ -243,6 +267,8 @@ func _on_screen_resized() -> void:
 ## Put the shop into a named moment without playing up to it (the screenshot
 ## harness, docs/specs/M0-5.md). No tweens, no sound effects; rules still go
 ## through the model. Keys, all optional, applied in this order:
+##   "turn": { "skill", "level", "item", "n", "got" }   this turn is made by
+##                          TurnMaker (rng seeded with the shop's seed) and shown
 ##   "order_slot": int      the customer asks for the item in this slot
 ##   "rounds_done": int     that many correct deliveries already made; coins drawn
 ##   "wrong_attempts": int  that many wrong items already offered
@@ -259,6 +285,15 @@ func apply_fixture(state: Dictionary) -> void:
 	var m := model()
 	if m == null:
 		return   # the fixtures picture serving
+	if state.has("turn") and _session.current() is ServeActivity:
+		var td: Dictionary = state["turn"]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = _model_seed
+		var t := TurnMaker.make(str(td.get("skill", "count")), int(td.get("level", 1)), _content, _session.theme_id(), rng, td)
+		if t != null:
+			(_session.current() as ServeActivity).force_turn(t)
+			_audio.stop_speech()
+			_show_turn()
 	if state.has("order_slot"):
 		m.new_customer(int(state["order_slot"]))
 		_audio.stop_speech()   # the order spoken on _ready is no longer the order
@@ -341,17 +376,34 @@ func bot_observe() -> Dictionary:
 		"till": _session.till(),
 		"rounds_total": _session.turns_total(),
 		"wrong_total": _session.wrong_total,
+		"steps": _session.steps(),
 	}
 
 
 # ---------------------------------------------------------------- per-frame pump
 func _process(delta: float) -> void:
 	_pump_provider(delta)
+	_pump_waits()
 	_animate_idle(delta)
 	_animate_depth(delta)
 	_update_attract(delta)
 	_update_help(delta)
 	_update_close(delta)
+
+
+## The two waits of a counted hand-over (docs/specs/M3-2.md). After a "more":
+## input comes back once at most one line waits, so no number is dropped. After
+## the last one: the customer leaves once the counted total has been said.
+func _pump_waits() -> void:
+	if _more_wait and _audio.waiting_count() <= 1:
+		_more_wait = false
+		_busy = false
+	if _leaving_slot >= 0 and _audio.waiting_count() == 0:
+		var slot := _leaving_slot
+		_leaving_slot = -1
+		_bubble.clear()
+		_stay = false
+		_add_leaving(_start_customer_tween(), slot)
 
 
 ## After the last customer's happy move: wait until nothing is being said, then
@@ -435,6 +487,7 @@ func _animate_idle(_delta: float) -> void:
 	var wiggle := bool(_look.get("wiggle", false))
 	var dim := bool(_look.get("dim_others", false))
 	var block := bool(_look.get("block_others", false))
+	_animate_halos(glow)
 	for i in _shelf_sprites.size():
 		# Not the thing in her hand, and not the one handed over: that one is
 		# with the customer until the shelf is refreshed.
@@ -444,7 +497,13 @@ func _animate_idle(_delta: float) -> void:
 		var b := _b(i)
 		spr.position.y = _rest_pos(i).y + sin(t * 2.0 + float(i)) * 6.0
 		if i == _look_source:
-			spr.modulate = HINT_STRONG if glow >= 2 else (HINT_SOFT if glow == 1 else Color.WHITE)
+			# On a turn that has a Turn the thing keeps its colour; its halo shows the hint.
+			if _drawn_turn:
+				spr.modulate = Color.WHITE
+			else:
+				spr.modulate = HINT_STRONG if glow >= 2 else (HINT_SOFT if glow == 1 else Color.WHITE)
+		elif _look_also.has(i):
+			spr.modulate = Color.WHITE
 		elif block:
 			spr.modulate = Color(HELP_DIM, lerpf(1.0, BACK_ALPHA, b))
 		elif dim:
@@ -457,9 +516,22 @@ func _animate_idle(_delta: float) -> void:
 			spr.scale = _rest_scale(i)
 
 
+## The hint's halo: behind the right thing only, on a turn that has a Turn.
+func _animate_halos(glow: int) -> void:
+	for i in _halos.size():
+		var halo := _halos[i]
+		var on := _drawn_turn and glow >= 1 and i == _look_source and i < _shelf_sprites.size() \
+			and _shelf_sprites[i].texture != null and i != _held_slot and i != _carry_slot and i != _delivered_slot
+		halo.visible = on
+		if on:
+			var px := ITEM_DISPLAY_PX * _drawn_scale_at(i) * Style.HINT_HALO_SIZE
+			SoftBlob.place(halo, _rest_pos(i), Vector2(px, px) * 0.5, 1.0)
+			halo.modulate = Color(Style.HINT_HALO, Style.HINT_HALO_STRONG if glow >= 2 else Style.HINT_HALO_SOFT)
+
+
 ## Stepped back: the others, while the help has blocked them.
 func _stepped_back(i: int) -> bool:
-	return bool(_look.get("block_others", false)) and i != _look_source
+	return bool(_look.get("block_others", false)) and i != _look_source and not _look_also.has(i)
 
 
 ## How far slot i is stepped back right now (0 for anything she can lift).
@@ -473,8 +545,21 @@ func _rest_pos(i: int, settled := false) -> Vector2:
 	return _slot_home(i) - Vector2(0, BACK_RISE_PX * b)
 
 
+## On a turn that has a Turn a stepped-back thing is not shrunk: size may be
+## the thing asked about (M3-3).
 func _rest_scale(i: int) -> Vector2:
-	return _item_scale() * lerpf(1.0, BACK_SCALE, _b(i))
+	var shrink := 1.0 if _drawn_turn else lerpf(1.0, BACK_SCALE, _b(i))
+	var pop: float = _pop_mul[i] if i >= 0 and i < _pop_mul.size() else 1.0
+	return _scale_of(i) * shrink * pop
+
+
+## A place's resting size: the item scale times the scale its source was drawn at.
+func _scale_of(i: int) -> Vector2:
+	return _item_scale() * _drawn_scale_at(i)
+
+
+func _drawn_scale_at(i: int) -> float:
+	return _drawn_scale[i] if i >= 0 and i < _drawn_scale.size() else 1.0
 
 
 ## Shadows, the carried thing's pose and the customer's shadow
@@ -502,8 +587,9 @@ func _animate_depth(delta: float) -> void:
 			# A stepped-back thing takes a smaller, fainter shadow with it.
 			var there := 1.0 if spr.texture != null else 0.0
 			var b := _b(i)
-			SoftBlob.place(_shadows[i], _rest_pos(i) + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX,
-				Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX * lerpf(1.0, BACK_SCALE, b),
+			var drawn := ITEM_DISPLAY_PX * _drawn_scale_at(i)
+			SoftBlob.place(_shadows[i], _rest_pos(i) + Style.SHADOW_REST_OFFSET * drawn,
+				Style.SHADOW_REST_HALF * drawn * (1.0 if _drawn_turn else lerpf(1.0, BACK_SCALE, b)),
 				Style.SHADOW_REST_STRENGTH * _shadow_fade[i] * there * lerpf(1.0, BACK_ALPHA, b))
 	if _customer_shadow != null:
 		# The customer's shadow stays on the floor and shrinks under a hop.
@@ -579,17 +665,22 @@ func _build_view() -> void:
 	_glow.modulate = Color(1, 1, 1, Style.GLOW_REST)
 	add_child(_glow)
 
-	# Every shelf shadow before any shelf sprite, so none covers a neighbour.
-	for i in _session.current().sources().size():
+	# Every shelf shadow before any shelf sprite, so none covers a neighbour;
+	# then the hint's halos (docs/STYLE_GUIDE.md §7, layer 3b).
+	var places := _places()
+	for i in places:
 		_add_shelf_shadow()
+	for i in places:
+		_add_halo()
 
-	# Shelf item sprites (one per source), textured from the activity.
-	for i in _session.current().sources().size():
+	# Shelf item sprites (one per place), textured from the activity.
+	for i in places:
 		var spr := Sprite2D.new()
 		spr.position = _slot_home(i)
 		spr.scale = _item_scale()
 		add_child(spr)
 		_shelf_sprites.append(spr)
+	_size_place_arrays(places)
 
 	_customer_shadow = SoftBlob.make_shadow()
 	add_child(_customer_shadow)
@@ -634,6 +725,35 @@ func _build_view() -> void:
 	_update_till()
 
 	_build_attract_overlay()
+
+
+func _add_halo() -> void:
+	var h := Sprite2D.new()
+	h.centered = true
+	h.texture = SoftBlob.halo_texture()
+	h.visible = false
+	add_child(h)
+	_halos.append(h)
+
+
+## How many shelf places the current turn uses (docs/specs/M3-2.md).
+func _places() -> int:
+	return _places_of(_session.current())
+
+
+func _places_of(act: Activity) -> int:
+	var n := act.slot_count()
+	return n if n > 0 else act.sources().size()
+
+
+func _size_place_arrays(n: int) -> void:
+	_kill_pop_tweens()
+	_drawn.resize(n)
+	_drawn_scale.resize(n)
+	_pop_mul.resize(n)
+	for i in n:
+		_drawn_scale[i] = 1.0 if _drawn_scale[i] == 0.0 else _drawn_scale[i]
+		_pop_mul[i] = 1.0
 
 
 func _add_shelf_shadow() -> void:
@@ -700,17 +820,36 @@ func _on_item_released(slot: int, dest: int) -> void:
 		_return_to_slot(slot, true)   # released on nothing: boing home
 	else:
 		var act := _session.current()   # the activity this turn belongs to
+		var filling := _bubble.fills()
 		match _session.place(slot, dest):
 			"correct":
 				_busy = true
-				_celebrate(slot, act.thanks_line())
+				_stay = filling
+				_celebrate(slot, act.step_line(), act.thanks_line())
+			"more":
+				# One of several: it flies to the customer and is gone; no cheer.
+				_busy = true
+				_fly_to_customer(slot, _on_one_landed.bind(slot))
 			_:
 				_reject(slot, act.again_lines(slot))   # kind: giggle, return, brighten hint
 	_held_slot = -1
 
 
 # ---------------------------------------------------------------- transitions
-func _celebrate(slot: int, thanks: String) -> void:
+func _celebrate(slot: int, step: String, thanks: String) -> void:
+	_audio.play("cheer")
+	if not step.is_empty():
+		_audio.say(step, _customer_no, true)   # "Three! Three apples!" is never dropped
+	if not thanks.is_empty():
+		_audio.say(thanks, _customer_no)
+	_confetti.position = _customer_pos()
+	_confetti.restart()
+	_confetti.emitting = true
+	_fly_to_customer(slot, _on_delivered_landed.bind(slot))
+
+
+## The thing flies into the customer's hands, then `then` runs.
+func _fly_to_customer(slot: int, then: Callable) -> void:
 	var spr := _shelf_sprites[slot]
 	spr.z_index = 10
 	if _carry_slot == slot:
@@ -719,18 +858,27 @@ func _celebrate(slot: int, thanks: String) -> void:
 		_carry_slot = -1
 		_shadows[slot].z_index = 0
 	_delivered_slot = slot
-	_audio.play("cheer")
-	if not thanks.is_empty():
-		_audio.say(thanks, _customer_no)
-	_confetti.position = _customer_pos()
-	_confetti.restart()
-	_confetti.emitting = true
 	var t := create_tween()
 	t.tween_property(spr, "position", _customer_pos(), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(spr, "scale", _item_scale() * 0.6, 0.35)
+	t.parallel().tween_property(spr, "scale", _scale_of(slot) * 0.6, 0.35)
 	t.parallel().tween_property(spr, "rotation", 0.0, 0.15)
 	t.parallel().tween_method(_set_shadow_fade.bind(slot), _shadow_fade[slot], 0.0, 0.35)
-	t.tween_callback(_on_delivered_landed.bind(slot))
+	t.tween_callback(then)
+
+
+## One of several has landed: it is gone, its picture in the bubble turns full,
+## the customer counts it, and the shelf goes on (docs/specs/M3-2.md).
+func _on_one_landed(slot: int) -> void:
+	_audio.play("pop")
+	var act := _session.current()
+	var line := act.step_line()
+	if not line.is_empty():
+		_audio.say(line, _customer_no, true)
+	_prompt = act.prompt()
+	_bubble.update_prompt(_prompt)
+	_refresh_shelf(slot)
+	_help.reset()
+	_more_wait = true
 
 
 func _set_shadow_fade(v: float, slot: int) -> void:
@@ -739,7 +887,10 @@ func _set_shadow_fade(v: float, slot: int) -> void:
 
 
 func _on_delivered_landed(slot: int) -> void:
-	_bubble.clear()        # that order is done; the next one pops in with its customer
+	if _stay:
+		_bubble.fill_all()   # the last picture turns full; the bubble stays for the count
+	else:
+		_bubble.clear()      # that order is done; the next one pops in with its customer
 	_audio.play("coin")
 	_audio.play("till")
 	_spawn_coin()
@@ -753,9 +904,17 @@ func _on_delivered_landed(slot: int) -> void:
 		SessionState.last_till = _session.till()
 		t.tween_callback(func() -> void: _close_wait = 0.0)
 		return
-	# Then slides out to the left and fades, taking the thing she gave; the next
-	# one (already named by the rules) slides in. One chain, so it stops with the
-	# scene and follows Engine.time_scale. Input stays ignored throughout.
+	if _stay:
+		# A counted order: she waits until the total has been said (_pump_waits).
+		t.tween_callback(func() -> void: _leaving_slot = slot)
+		return
+	_add_leaving(t, slot)
+
+
+## Slides out to the left and fades, taking the thing she gave; the next one
+## (already named by the rules) slides in. One chain, so it stops with the scene
+## and follows Engine.time_scale. Input stays ignored throughout.
+func _add_leaving(t: Tween, slot: int) -> void:
 	var spr := _shelf_sprites[slot]
 	t.tween_property(_customer, "position:x", SLIDE_OFF_X, SLIDE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(_customer, "modulate:a", 0.0, SLIDE_OUT)
@@ -769,11 +928,16 @@ func _on_delivered_landed(slot: int) -> void:
 func _on_next_customer_in(slot: int) -> void:
 	if slot < _shelf_sprites.size():
 		_shelf_sprites[slot].z_index = 0
-	if _session.activity_index() != _activity_index:
+	_show_turn()
+	_busy = false
+
+
+## Put a new turn on screen: the shelf sized and drawn for it, then its order.
+func _show_turn() -> void:
+	if _session.activity_index() != _activity_index or _places() != _shelf_sprites.size():
 		_rebuild_for_activity()
 	_refresh_shelf()
 	_present_turn()
-	_busy = false
 
 
 func _reject(slot: int, lines: PackedStringArray) -> void:
@@ -824,21 +988,29 @@ func _present_turn() -> void:
 func _rebuild_for_activity() -> void:
 	_activity_index = _session.activity_index()
 	_layout_for(_session.current())
-	var n := _session.current().sources().size()
+	var n := _places()
+	_more_wait = false
+	_leaving_slot = -1
 	while _shelf_sprites.size() > n:
 		var spr: Sprite2D = _shelf_sprites.pop_back()
+		remove_child(spr)
 		spr.queue_free()
 	while _shelf_sprites.size() < n:
 		var spr := Sprite2D.new()
 		spr.scale = _item_scale()
+		var after := _shelf_sprites[-1].get_index() + 1 if not _shelf_sprites.is_empty() else -1
 		add_child(spr)
+		if after >= 0:
+			move_child(spr, after)
 		_shelf_sprites.append(spr)
+	_size_place_arrays(n)
 	# One shadow per sprite again, all behind the first shelf sprite.
 	_stop_return(-1)
 	_delivered_slot = -1
 	_carry.snap(false)
 	_carry_slot = -1
 	for sh in _shadows:
+		remove_child(sh)
 		sh.queue_free()
 	_shadows.clear()
 	_shadow_fade.clear()
@@ -846,12 +1018,21 @@ func _rebuild_for_activity() -> void:
 		_add_shelf_shadow()
 		if not _shelf_sprites.is_empty():
 			move_child(_shadows[i], _shelf_sprites[0].get_index())
+	# The halos again, after the shadows and before the first shelf thing.
+	for h in _halos:
+		remove_child(h)
+		h.queue_free()
+	_halos.clear()
+	for i in n:
+		_add_halo()
+		if not _shelf_sprites.is_empty():
+			move_child(_halos[i], _shelf_sprites[0].get_index())
 
 
 ## Zones follows the activity: one slot per source, and its own destinations
 ## when every destination carries a rect (else the customer strip).
 func _layout_for(act: Activity) -> void:
-	_zones.configure(act.sources().size(), _config.hit_box_size, _config.drop_zone_size)
+	_zones.configure(_places_of(act), _config.hit_box_size, _config.drop_zone_size)
 	var rects: Array = []
 	for d in act.dests():
 		if (d as Dictionary).has("rect"):
@@ -958,26 +1139,91 @@ func _pose_customer(pose: Dictionary) -> void:
 	_customer.scale = _customer_base * (pose.get("scale", Vector2.ONE) as Vector2)
 
 
-func _refresh_shelf() -> void:
-	var srcs := _session.current().sources()
+## With no argument: the start of a turn. With `given`: the same turn goes on
+## after the thing in that place was handed over (docs/specs/M3-2.md); only that
+## place is put back, and the help's look carries on.
+func _refresh_shelf(given := -1) -> void:
+	_kill_pop_tweens()
+	var by_slot := {}
+	for src in _session.current().sources():
+		by_slot[int(src["slot"])] = src
+	var before := _drawn.duplicate()
+	var before_turn := _drawn_turn
+	if given < 0:
+		_drawn_turn = _turn_now() != null
 	for i in _shelf_sprites.size():
 		var spr := _shelf_sprites[i]
-		var tex := AssetLibrary.texture(String(srcs[i]["sprite"])) if i < srcs.size() else null
-		if tex != null:
-			spr.texture = tex
-		spr.position = _slot_home(i)
-		spr.scale = _item_scale()
-		spr.rotation = 0.0
-		spr.z_index = 0
-		spr.modulate = Color.WHITE
-	for i in _shadow_fade.size():
-		_shadow_fade[i] = 1.0
+		var src: Dictionary = by_slot.get(i, {})
+		if src.is_empty():
+			spr.texture = null
+			spr.visible = false
+			_drawn[i] = ""
+			_drawn_scale[i] = 1.0
+		else:
+			var tex := AssetLibrary.texture(String(src["sprite"]))
+			if tex != null:
+				spr.texture = tex
+			spr.visible = true
+			_drawn[i] = String(src["sprite"])
+			_drawn_scale[i] = float(src.get("scale", 1.0))
+		if given < 0 or i == given:
+			spr.position = _slot_home(i)
+			spr.scale = _scale_of(i)
+			spr.rotation = 0.0
+			spr.z_index = 0
+			spr.modulate = Color.WHITE
+			if i < _shadow_fade.size():
+				_shadow_fade[i] = 1.0
 	_delivered_slot = -1
-	# Whatever the help had stepped back comes back for the new turn.
-	_kill_back_tween()
-	_back = 0.0
-	_select.set_blocked(PackedInt32Array())
+	if given < 0:
+		# Whatever the help had stepped back comes back for the new turn.
+		_kill_back_tween()
+		_back = 0.0
+		if _refreshed_once:
+			for i in _shelf_sprites.size():
+				if _drawn[i] != "" and (i >= before.size() or _drawn[i] != before[i]) and (_drawn_turn or before_turn):
+					_pop_in(i)
+		_refreshed_once = true
+	elif given < _shelf_sprites.size() and _drawn[given] != "":
+		_pop_in(given)   # filled again from the pile
 	_update_hints()
+	if given >= 0:
+		# Drawn now, from a tween after this frame's _process: no frame of the
+		# stepped-back things at home and full colour.
+		_animate_idle(0.0)
+
+
+## The current turn's Turn, when it has one (asked only when the shelf is drawn).
+func _turn_now() -> Turn:
+	var act := _session.current()
+	return (act as ServeActivity).current_turn() if act is ServeActivity else null
+
+
+## A thing pops in from 0.6 of its size (docs/STYLE_GUIDE.md §8).
+func _pop_in(slot: int) -> void:
+	if ViewClock.is_frozen() or slot < 0 or slot >= _pop_mul.size():
+		return
+	_pop_mul[slot] = 0.6
+	var t := create_tween()
+	t.tween_method(_set_pop.bind(slot), 0.6, 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_tweens.append(t)
+
+
+func _set_pop(v: float, slot: int) -> void:
+	if slot < 0 or slot >= _pop_mul.size():
+		return
+	_pop_mul[slot] = v
+	if slot != _held_slot and slot != _carry_slot and slot != _delivered_slot and slot < _shelf_sprites.size():
+		_shelf_sprites[slot].scale = _rest_scale(slot)
+
+
+func _kill_pop_tweens() -> void:
+	for t in _pop_tweens:
+		if t != null and (t as Tween).is_valid():
+			(t as Tween).kill()
+	_pop_tweens.clear()
+	for i in _pop_mul.size():
+		_pop_mul[i] = 1.0
 
 
 func _kill_back_tween() -> void:
@@ -992,15 +1238,11 @@ func _kill_back_tween() -> void:
 func _update_hints(at_once := false) -> void:
 	var h := _session.current().hint()
 	_look_source = int(h.get("source", -1))
+	_look_also = PackedInt32Array(h.get("also", PackedInt32Array()))
 	_look = TurnHelp.shown(int(h.get("strength", 0)), _help.quiet_step())
 	if _look_source < 0 or _look_source >= _shelf_sprites.size():
 		_look["block_others"] = false   # never block everything
-	var blocked := PackedInt32Array()
-	if bool(_look["block_others"]):
-		for i in _shelf_sprites.size():
-			if i != _look_source:
-				blocked.append(i)
-	_select.set_blocked(blocked)
+	_apply_blocked()
 	if bool(_look["block_others"]):
 		if at_once or ViewClock.is_frozen():
 			_kill_back_tween()
@@ -1011,6 +1253,18 @@ func _update_hints(at_once := false) -> void:
 	else:
 		_kill_back_tween()
 		_back = 0.0
+
+
+## The one owner of Select's blocked list: every empty place, and at full help
+## every source but the right one and the others just as right.
+func _apply_blocked() -> void:
+	var blocked := PackedInt32Array()
+	var block := bool(_look.get("block_others", false))
+	for i in _shelf_sprites.size():
+		var empty := i >= _drawn.size() or _drawn[i] == ""
+		if empty or (block and i != _look_source and not _look_also.has(i)):
+			blocked.append(i)
+	_select.set_blocked(blocked)
 
 
 # ---------------------------------------------------------------- small helpers

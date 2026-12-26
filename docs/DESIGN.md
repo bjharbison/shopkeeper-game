@@ -106,6 +106,9 @@ these names.
 | `voice/` | `order_<id>.ogg` | the customer asking for `item_<id>` |
 | `voice/` | `oops_<id>.ogg` | the customer naming `item_<id>` when it was handed over by mistake ("Hee hee, that's a teddy!") |
 | `voice/` | `thanks.ogg` | the thank-you after a correct delivery |
+| `voice/` | `order_<id>_x<n>.ogg` | a counting order, n = 1..10, for each thing in a shop's `count_items` ("Can I have three apples, please?"; M3-2) |
+| `voice/` | `count_<k>.ogg` | the customer counting a thing handed over, k = 1..10 ("One...", "Two...") |
+| `voice/` | `counted_<id>_x<n>.ogg` | the last one of a counting order ("Three! Three apples!") |
 | `sfx/` | `pop` / `boing` / `cheer` / `giggle` / `coin` / `till` | event sounds |
 
 Resolution rules (`AssetLibrary`):

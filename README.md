@@ -169,6 +169,8 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `help_clear_after` | `3` | wrong tries in one turn before the other things step back (2..5) |
 | `[session]` | `attract_idle_seconds` | `20` | quiet seconds before the attract pause; never less than 2.5 × `idle_repeat_seconds` |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
+| `[learning]` | `order_skills` | `find,count` | which kinds of order customers make: `find` (one named thing) is always on; `count` = "Can I have three apples, please?" (every other customer, never the last). Missing key = `find` alone |
+| `[learning]` | `fixed_level` | `0` | 0 = the game picks the level (level 1 until M3-8); 1..4 = every kind of order at that level, for a grown-up trying things out |
 | `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
 | `[voice]` | `tts` | `on` | device speech says a line when it has no recorded clip |
 | `[voice]` | `tts_voice` | `""` | part of a voice name to prefer; empty = first English voice |
@@ -282,7 +284,10 @@ Fixtures today: `title`, `shop_order`, `shop_hint_strong`, `shop_drag`,
 `shop_customer_9`, `shop_move_stretch`, `shop_move_hop`, `shop_help_1` (one
 wrong try: soft glow), `shop_help_3` (three: only the right one left),
 `shop_quiet_2` (quiet: the right thing wiggles; `shop_hint_strong` is now two
-wrong tries). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+wrong tries), and the counting orders (M3-2): `shop_count_3` (three apples
+asked, six on the shelf, a halo behind one), `shop_count_3_got_2`,
+`shop_count_5`, `shop_count_others` (four oranges among other fruit) and
+`shop_count_8_got_6` (two rows in the bubble). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
@@ -335,7 +340,7 @@ It imports the project, runs the headless unit suite
 (`game/test/run_tests.gd`), lets the bot play a whole session in every shop
 (see above), then runs the pack check (below). Exit code is `0` only when every
 assertion passes, every bot line is `BOT ok` and the last line is `PACK ok`
-(**1076 assertions** as of 2026-12-25). Any `SCRIPT ERROR` in any step also
+(**1254 assertions** as of 2026-12-25, after M3-2). Any `SCRIPT ERROR` in any step also
 makes it red, as does a suite that never prints its `== N passed, 0 failed ==`
 line: Godot carries on after a test section dies of a script error, so without
 this a section that stopped early could still end `0 failed` (M3-14).

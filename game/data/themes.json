@@ -22,6 +22,7 @@
 			"apple",
 			"hat"
 		],
+		"count_items": ["apple", "balloon", "flower", "fish"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -49,6 +50,7 @@
 			"apple",
 			"strawberry"
 		],
+		"count_items": ["apple", "banana", "orange", "strawberry"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -76,6 +78,7 @@
 			"bread",
 			"cookie"
 		],
+		"count_items": ["cookie", "cupcake", "donut", "bun"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -103,6 +106,7 @@
 			"teddy",
 			"duck"
 		],
+		"count_items": ["ball", "car", "duck", "block"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -130,6 +134,7 @@
 			"fish",
 			"turtle"
 		],
+		"count_items": ["bone", "carrot", "bell", "fish"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	}
 ]

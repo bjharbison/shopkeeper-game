@@ -1,0 +1,13 @@
+{
+	"skills": {
+		"count": {
+			"stretch_from": 4,
+			"levels": [
+				{ "min": 1, "max": 3, "slots": 6, "others": 0 },
+				{ "min": 1, "max": 5, "slots": 6, "others": 0 },
+				{ "min": 1, "max": 5, "slots": 8, "others": 3 },
+				{ "min": 6, "max": 10, "slots": 8, "others": 0 }
+			]
+		}
+	}
+}

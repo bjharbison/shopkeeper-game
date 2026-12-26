@@ -14,6 +14,16 @@ const DIR := "res://data/"
 const COLORS := ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"]
 const SHAPES := ["circle", "square", "triangle", "star", "heart", "rectangle"]
 const ARTICLES := ["a", "an", "some"]
+## How numbers are said (docs/specs/M3-2.md); never shown as numerals.
+const NUMBER_WORDS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+## Level recipes (skills.json), as built in: the fallback and the default of from_tables.
+const BUILTIN_SKILLS := {
+	"count": {"stretch_from": 4, "levels": [
+		{"min": 1, "max": 3, "slots": 6, "others": 0},
+		{"min": 1, "max": 5, "slots": 6, "others": 0},
+		{"min": 1, "max": 5, "slots": 8, "others": 3},
+		{"min": 6, "max": 10, "slots": 8, "others": 0}]},
+}
 
 const ITEM_KEYS := ["id", "name", "plural", "article", "color", "shape", "subject"]
 const CUSTOMER_KEYS := ["id", "slug", "name", "tts_pitch", "move", "subject"]
@@ -30,6 +40,7 @@ var _themes: Array = []
 var _item_by_id: Dictionary = {}
 var _customer_by_id: Dictionary = {}
 var _theme_by_id: Dictionary = {}
+var _skills: Dictionary = {}  ## skill id → { "stretch_from": int, "levels": [ { recipe } ] }, file order
 
 
 # --- making one -----------------------------------------------------------------
@@ -75,6 +86,7 @@ static func builtin() -> Content:
 		"background_subject": "the warm cosy interior of a little shop with shelves and a counter",
 		"items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
 		"icon_items": ["flower", "apple", "hat"],
+		"count_items": ["apple", "balloon", "flower", "fish"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
 	}]
 	var c := from_tables(items, customers, themes)
@@ -82,8 +94,8 @@ static func builtin() -> Content:
 	return c
 
 
-## Reads the three files. Any missing file, bad JSON or problem → builtin(), with
-## a warning per reason. Never crashes, never returns null.
+## Reads the three files and skills.json. Any missing file, bad JSON or problem
+## → builtin(), with a warning per reason. Never crashes, never returns null.
 static func from_dir(dir: String) -> Content:
 	var tables := []
 	var reasons := PackedStringArray()
@@ -97,8 +109,20 @@ static func from_dir(dir: String) -> Content:
 			reasons.append("%s is not a JSON array" % path)
 			continue
 		tables.append(parsed)
+	var skills := {}
+	var skills_path := dir.path_join("skills.json")
+	if not FileAccess.file_exists(skills_path):
+		reasons.append("%s is missing" % skills_path)
+	else:
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(skills_path))
+		if not parsed is Dictionary or not parsed.get("skills") is Dictionary:
+			reasons.append("%s is not a JSON object with a skills object" % skills_path)
+		else:
+			skills = parsed["skills"]
+			if skills.is_empty():
+				reasons.append("%s has no skill" % skills_path)
 	if reasons.is_empty():
-		var c := from_tables(tables[0], tables[1], tables[2])
+		var c := from_tables(tables[0], tables[1], tables[2], skills)
 		if c.problems().is_empty():
 			c._source = "files"
 			return c
@@ -109,8 +133,12 @@ static func from_dir(dir: String) -> Content:
 
 
 ## Straight from tables (tests). No fallback: check problems() yourself.
-static func from_tables(items: Array, customers: Array, themes: Array) -> Content:
+## `skills` is the value of skills.json's "skills" key; {} = the built-in one.
+static func from_tables(items: Array, customers: Array, themes: Array, skills: Dictionary = {}) -> Content:
 	var c := Content.new()
+	var sk: Dictionary = skills if not skills.is_empty() else BUILTIN_SKILLS
+	for id in sk:
+		c._skills[str(id)] = _norm_skill(sk[id])
 	for row in items:
 		if row is Dictionary:
 			c._items.append(_norm_item(row))
@@ -228,11 +256,57 @@ func problems() -> PackedStringArray:
 			for icon in icons:
 				if not th["items"].has(str(icon)):
 					out.append("theme %s has icon %s, which it does not sell" % [tid, str(icon)])
+		# Things a customer may ask for several of (M3-2). Not checked on a shop
+		# already faulted for too few things; "no plural" only for an item whose
+		# own row is sound (one with "some": any other article is faulted above).
+		var counts = th.get("count_items", [])
+		if th["items"].size() >= 2:
+			if not counts is Array:
+				out.append("theme %s has count_items that is not a list" % tid)
+			else:
+				for cid in counts:
+					var s := str(cid)
+					if not th["items"].has(s):
+						out.append("theme %s counts %s, which it does not sell" % [tid, s])
+					elif _item_by_id.has(s):
+						var it: Dictionary = _item_by_id[s]
+						if str(it.get("plural", "")).strip_edges() == "" and str(it.get("article", "")) == "some":
+							out.append("theme %s counts %s, which has no plural" % [tid, s])
 		if th["customers"].is_empty():
 			out.append("theme %s has no customer" % tid)
 		for cid in th["customers"]:
 			if not _customer_by_id.has(cid):
 				out.append("theme %s names unknown customer %s" % [tid, str(cid)])
+	for sid in _skills:
+		var sk: Dictionary = _skills[sid]
+		if not sk.get("levels") is Array:
+			out.append("skill %s has no levels list" % sid)
+			continue
+		var levels: Array = sk["levels"]
+		var from := int(sk.get("stretch_from", 0))
+		if from < 0 or from > levels.size():
+			out.append("skill %s has stretch_from %d, outside 0..%d" % [sid, from, levels.size()])
+		if sid != "count":
+			continue
+		for i in levels.size():
+			var r = levels[i]
+			if not r is Dictionary:
+				out.append("skill count level %d is not a recipe" % (i + 1))
+				continue
+			var lo := int(r.get("min", 0))
+			var hi := int(r.get("max", 0))
+			var slots := int(r.get("slots", 0))
+			var others := int(r.get("others", 0))
+			if lo < 1:
+				out.append("skill count level %d has min %d, below 1" % [i + 1, lo])
+			if hi > 10:
+				out.append("skill count level %d has max %d, above 10" % [i + 1, hi])
+			if lo >= 1 and hi <= 10 and lo > hi:
+				out.append("skill count level %d has min %d above max %d" % [i + 1, lo, hi])
+			if slots < 2 or slots > 8:
+				out.append("skill count level %d has %d slots, outside 2..8" % [i + 1, slots])
+			elif others >= slots or others < 0:
+				out.append("skill count level %d has %d others for %d slots" % [i + 1, others, slots])
 	return out
 
 
@@ -318,6 +392,86 @@ func theme_icons(id: String) -> PackedStringArray:
 	return PackedStringArray(_theme_by_id.get(id, {}).get("icon_items", []))
 
 
+## A theme's list under `key` (count_items, and later lists); [] when missing.
+func theme_list(theme_id: String, key: String) -> PackedStringArray:
+	var v = _theme_by_id.get(theme_id, {}).get(key, [])
+	return PackedStringArray(v) if v is Array else PackedStringArray()
+
+
+# --- skills and their levels (docs/specs/M3-2.md) ---------------------------------
+
+func skill_ids() -> PackedStringArray:
+	return PackedStringArray(_skills.keys())
+
+
+## 0 when unknown.
+func level_count(skill: String) -> int:
+	var lv = _skills.get(skill, {}).get("levels", [])
+	return lv.size() if lv is Array else 0
+
+
+## The first level only the ceiling "high" allows; 0 = none.
+func stretch_from(skill: String) -> int:
+	return int(_skills.get(skill, {}).get("stretch_from", 0))
+
+
+## A copy of the recipe; level clamped to 1..level_count; {} when unknown.
+func recipe(skill: String, level: int) -> Dictionary:
+	var n := level_count(skill)
+	if n == 0:
+		return {}
+	var r = _skills[skill]["levels"][clampi(level, 1, n) - 1]
+	return (r as Dictionary).duplicate(true) if r is Dictionary else {}
+
+
+# --- counting words -------------------------------------------------------------
+
+## "one apple", "three apples"; "" when the thing has no plural or n is outside 1..10.
+func count_phrase(item_id: String, n: int) -> String:
+	if n < 1 or n > 10 or not _item_by_id.has(item_id):
+		return ""
+	var it: Dictionary = _item_by_id[item_id]
+	var plural := str(it.get("plural", "")).strip_edges()
+	if plural == "":
+		return ""
+	return "%s %s" % [NUMBER_WORDS[n], str(it.get("name", "")) if n == 1 else plural]
+
+
+## "Can I have three apples, please?"
+func count_order_text(item_id: String, n: int) -> String:
+	return "Can I have %s, please?" % count_phrase(item_id, n)
+
+
+## "Three! Three apples!" / "One! One apple!"
+func counted_text(item_id: String, n: int) -> String:
+	var phrase := count_phrase(item_id, n)
+	return "%s! %s!" % [str(NUMBER_WORDS[clampi(n, 0, 10)]).capitalize(), phrase.substr(0, 1).to_upper() + phrase.substr(1)]
+
+
+## slug → text for every line the data implies, in a stable order: order_ and
+## oops_ for every item, theme_ for every theme, count_1..count_10, then for every
+## count item of any theme, n = 1..10: order_<id>_x<n> and counted_<id>_x<n>.
+func all_lines() -> Dictionary:
+	var out := {}
+	for id in item_ids():
+		out["order_" + id] = order_text(id)
+		out["oops_" + id] = oops_text(id)
+	for tid in theme_ids():
+		out["theme_" + tid] = theme_text(tid)
+	for n in range(1, 11):
+		out["count_%d" % n] = "%s..." % str(NUMBER_WORDS[n]).capitalize()
+	var counted := {}
+	for tid in theme_ids():
+		for id in theme_list(tid, "count_items"):
+			if counted.has(id) or count_phrase(id, 2) == "":
+				continue
+			counted[id] = true
+			for n in range(1, 11):
+				out["order_%s_x%d" % [id, n]] = count_order_text(id, n)
+				out["counted_%s_x%d" % [id, n]] = counted_text(id, n)
+	return out
+
+
 func order_text(item_id: String) -> String:
 	return "Can I have %s, please?" % phrase(item_id)
 
@@ -365,10 +519,35 @@ static func _norm_theme(row: Dictionary) -> Dictionary:
 		out["items"] = Array(out["items"]).map(func(v): return str(v)) if out["items"] is Array else []
 	if out.has("icon_items"):
 		out["icon_items"] = Array(out["icon_items"]).map(func(v): return str(v)) if out["icon_items"] is Array else []
+	if out.has("count_items") and out["count_items"] is Array:
+		out["count_items"] = Array(out["count_items"]).map(func(v): return str(v))
 	if out.has("customers"):
 		out["customers"] = Array(out["customers"]).map(func(v): return _whole(v)) if out["customers"] is Array else []
 	if out.has("listed"):
 		out["listed"] = bool(out["listed"])
+	return out
+
+
+## JSON numbers arrive as floats: a recipe's numbers are kept as ints.
+static func _norm_skill(v: Variant) -> Dictionary:
+	if not v is Dictionary:
+		return {}
+	var out := {}
+	for k in v:
+		out[str(k)] = v[k]
+	if out.has("stretch_from"):
+		out["stretch_from"] = int(out["stretch_from"])
+	if out.get("levels") is Array:
+		var levels := []
+		for r in out["levels"]:
+			if r is Dictionary:
+				var rr := {}
+				for k in r:
+					rr[str(k)] = int(r[k]) if (r[k] is float or r[k] is int) else r[k]
+				levels.append(rr)
+			else:
+				levels.append(r)
+		out["levels"] = levels
 	return out
 
 
