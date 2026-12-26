@@ -1,0 +1,608 @@
+diff --git a/game/test/run_tests.gd b/game/test/run_tests.gd
+index 7c12b91..2f28b92 100644
+--- a/game/test/run_tests.gd
++++ b/game/test/run_tests.gd
+@@ -291,6 +291,7 @@ func _initialize() -> void:
+ 		_test_export_presets()
+ 
+ 	await _m32_run()
++	await _m52a_run()
+ 
+ 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
+ 	quit(1 if _fail > 0 else 0)
+@@ -6217,3 +6218,595 @@ func _test_count_words() -> void:
+ 	_check(ok and _log_slugs(shop).size() >= 6, "every line is an order, an oops, a count, a counted total or a thanks")
+ 	_drop_scene(shop)
+ 	await _idle(0.1)
++
++
++# ============================ M5-2a tablet manners ============================
++# docs/specs/M5-2a.md, built early (its section 0): no panel halves.
++const AWAKE_CLOCK_PATH := "res://input/awake_clock.gd"
++
++
++func _m52a_run() -> void:
++	print("\n== M5-2a tablet manners ==")
++	var ok := ResourceLoader.exists(AWAKE_CLOCK_PATH)
++	_check(ok, "awake_clock.gd exists")
++	if not ok:
++		return
++	_test_tablet_project()
++	_test_tablet_hub_signals()
++	_test_tablet_release_all()
++	_test_tablet_hub_touch()
++	await _test_tablet_shop_carry()
++	await _test_tablet_shop_came_back()
++	await _test_tablet_shop_clocks()
++	await _test_tablet_shop_back()
++	await _test_tablet_shop_counting()
++	await _test_tablet_shop_hand_over()
++	await _test_tablet_shop_closing_wait()
++	await _test_tablet_title_closing()
++	_test_tablet_awake()
++	_test_tablet_voice_looks()
++	_test_tablet_pick_voice()
++	_test_tablet_source()
++	print("  end of M5-2a")
++
++
++func _test_tablet_project() -> void:
++	print("\n[M5-2a 1 project settings]")
++	var o = ProjectSettings.get_setting("display/window/handheld/orientation")
++	_check(typeof(o) == TYPE_INT and o == 4, "orientation is the int 4 (got %s of type %d)" % [str(o), typeof(o)])
++	_check(o == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "4 is SCREEN_SENSOR_LANDSCAPE")
++	_check(ProjectSettings.get_setting("application/config/quit_on_go_back") == false, "quit_on_go_back is false")
++	_check(ProjectSettings.get_setting("rendering/renderer/rendering_method") == "gl_compatibility", "rendering_method is gl_compatibility")
++	_check(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "gl_compatibility", "rendering_method.mobile is gl_compatibility")
++	_check(ProjectSettings.get_setting("audio/general/text_to_speech", false) == true, "text_to_speech is still true")
++	_check(quit_on_go_back == false, "the running tree does not quit on Back")
++
++
++func _test_tablet_hub_signals() -> void:
++	print("\n[M5-2a 2 hub: back, away, back again]")
++	InputHubCls.shutdown()
++	var hub = InputHubCls.install(self, StepProvider.new())
++	var n := {"back": 0, "away": 0, "came": 0}
++	hub.back_pressed.connect(func() -> void: n["back"] += 1)
++	hub.went_away.connect(func() -> void: n["away"] += 1)
++	hub.came_back.connect(func() -> void: n["came"] += 1)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	_check(n["came"] == 0 and not hub.is_away(), "RESUMED with no pause before it emits nothing")
++	hub.notify_for_test(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
++	_check(n["back"] == 1 and n["away"] == 0 and n["came"] == 0, "GO_BACK emits back_pressed once and nothing else")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
++	_check(n["away"] == 1 and hub.is_away(), "PAUSED then FOCUS_OUT: went_away once, is_away()")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
++	_check(n["came"] == 1 and not hub.is_away(), "RESUMED then FOCUS_IN: came_back once")
++	InputHubCls.shutdown()
++
++
++func _test_tablet_release_all() -> void:
++	print("\n[M5-2a 3 TouchProvider.release_all]")
++	var tp := TouchProviderCls.new(Vector2(1000, 1000))
++	tp.start()
++	tp.release_all()
++	_check(tp.poll() == null, "with nothing down: nothing")
++	tp.feed_event(_touch(0, Vector2(400, 500), true))
++	tp.poll()
++	tp.release_all()
++	var lift = tp.poll()
++	_check(lift != null and not lift.down and is_equal_approx(lift.x, 0.4) and is_equal_approx(lift.y, 0.5), "finger 0 down at (0.4, 0.5): one lift there")
++	_check(tp.poll() == null, "then null")
++	tp.feed_event(_drag(0, Vector2(600, 500)))
++	_check(tp.poll() == null, "a drag of finger 0 after that gives nothing")
++	tp.feed_event(_touch(0, Vector2(600, 500), false))
++	_check(tp.poll() == null, "its real lift gives nothing either")
++	tp.feed_event(_touch(0, Vector2(300, 300), true))
++	var press = tp.poll()
++	_check(press != null and press.down and is_equal_approx(press.x, 0.3), "a new press of finger 0 gives a press")
++	# After a drag the lift is where the finger was last.
++	tp.feed_event(_drag(0, Vector2(700, 200)))
++	tp.release_all()
++	tp.poll()
++	var lift2 = tp.poll()
++	_check(lift2 != null and not lift2.down and is_equal_approx(lift2.x, 0.7) and is_equal_approx(lift2.y, 0.2), "after a drag the lift is at the last position")
++	# Call: a finger that stayed down through release_all and then presses again
++	# without lifting cannot happen (Android sends a press only after a lift).
++
++
++func _test_tablet_hub_touch() -> void:
++	print("\n[M5-2a 4 hub + touch: PAUSED lifts the finger]")
++	InputHubCls.shutdown()
++	var tp := TouchProviderCls.new(Vector2(1000, 1000))
++	var hub = InputHubCls.install(self, tp)
++	tp.feed_event(_touch(0, Vector2(400, 500), true))
++	hub.drain()
++	_check(hub.last().down, "a finger is down")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	var got: Array = hub.drain()
++	_check(got.size() == 1 and not got[0].down, "draining gives a lift")
++	# The same through a Recorder.
++	InputHubCls.shutdown()
++	var tp2 := TouchProviderCls.new(Vector2(1000, 1000))
++	var hub2 = InputHubCls.install(self, RecorderCls.new(tp2, "user://m52a_test.jsonl"))
++	tp2.feed_event(_touch(0, Vector2(400, 500), true))
++	hub2.drain()
++	hub2.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
++	var got2: Array = hub2.drain()
++	_check(got2.size() == 1 and not got2[0].down, "wrapped in a Recorder: a lift too")
++	InputHubCls.shutdown()
++
++
++func _test_tablet_shop_carry() -> void:
++	print("\n[M5-2a 5 shop: Home while carrying]")
++	var ctx: Array = await _help_shop({"hint_glow": "off"})
++	var shop = ctx[0]
++	var sp: StepProvider = ctx[1]
++	var fake: FakeSpeech = ctx[2]
++	shop.set_process(false)
++	var slot: int = shop.model().order_slot()
++	var c: Vector2 = shop._zones.slot_center(slot)
++	var cust := _customer_point(shop._zones)
++	_help_touch(shop, sp, c.x, c.y, true)
++	_help_touch(shop, sp, cust.x, cust.y, true)
++	_check(shop._select.held_slot() == slot and shop._held_slot == slot, "she is carrying the right thing over the customer")
++	shop.audio().say("thanks", 1)   # something waiting behind the order
++	var till: int = shop.session().till()
++	var n := _slugs(shop).size()
++	var cues: int = shop.audio().cue_log().size()
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	_check(shop._select.held_slot() == -1 and shop._held_slot == -1, "went_away: nothing is held")
++	_check(shop.session().till() == till, "the till is unchanged")
++	_check(not shop.audio().is_speaking() and shop.audio().waiting_count() == 0 and fake.stopped >= 1, "the spoken queue is empty and the voice was stopped")
++	_check(not Array(shop.audio().cue_log().slice(cues)).has("boing"), "no boing was asked for")
++	_help_touch(shop, sp, cust.x, cust.y, false)
++	_check(shop.session().till() == till and shop.model().wrong_attempts() == 0, "the lift that follows delivers nothing")
++	_check(_slugs(shop).size() == n, "and repeats nothing")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	# The thing floats home and settles upright.
++	await _idle(0.6)
++	shop._process(0.25)
++	shop._process(0.25)
++	_check(shop.shelf_sprite(slot).position.distance_to(shop._rest_pos(slot)) < 12.0 and is_zero_approx(shop.shelf_sprite(slot).rotation) and shop._carry_slot == -1,
++		"the thing is back on the shelf, upright")
++	fake.finish()
++	_help_touch(shop, sp, c.x, c.y, true)
++	_check(shop._select.held_slot() == slot, "after the lift while away, her first press grabs it")
++	_help_touch(shop, sp, c.x, c.y, false)
++	_drop_fixture(shop)
++
++	# No finger down at went_away.
++	ctx = await _help_shop({"hint_glow": "off"})
++	shop = ctx[0]
++	sp = ctx[1]
++	fake = ctx[2]
++	shop.set_process(false)
++	slot = shop.model().order_slot()
++	c = shop._zones.slot_center(slot)
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
++	_help_touch(shop, sp, c.x, c.y, true)
++	_check(shop._select.held_slot() == slot, "no finger down at went_away: her first press after came_back grabs the thing")
++	_drop_fixture(shop)
++
++	# A finger down through the whole time away (a provider that is not touch).
++	ctx = await _help_shop({"hint_glow": "off"})
++	shop = ctx[0]
++	sp = ctx[1]
++	shop.set_process(false)
++	slot = shop.model().order_slot()
++	c = shop._zones.slot_center(slot)
++	_help_touch(shop, sp, c.x, c.y, true)
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	_help_touch(shop, sp, c.x, c.y, true)
++	_check(shop._select.held_slot() == -1, "a finger still down at came_back grabs nothing")
++	_help_touch(shop, sp, c.x, c.y, false)
++	_help_touch(shop, sp, c.x, c.y, true)
++	_check(shop._select.held_slot() == slot, "after it lifts, a new press grabs")
++	_drop_fixture(shop)
++
++	# tap_tap: a thing held between taps goes home too.
++	var pair: Array = await _depth_shop("tap_tap", {"hint_glow": "off"})
++	shop = pair[0]
++	sp = pair[1]
++	shop.set_process(false)
++	slot = shop.model().order_slot()
++	c = shop._zones.slot_center(slot)
++	_help_touch(shop, sp, c.x, c.y, true)
++	_help_touch(shop, sp, c.x, c.y, false)
++	_check(shop._select.held_slot() == slot, "tap_tap: a thing is held between taps")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	_check(shop._select.held_slot() == -1 and shop._held_slot == -1, "tap_tap: went_away sends it home")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	_drop_fixture(shop)
++
++
++func _test_tablet_shop_came_back() -> void:
++	print("\n[M5-2a 6 shop: coming back says the order again]")
++	var ctx: Array = await _help_shop({"hint_glow": "off"})
++	var shop = ctx[0]
++	var fake: FakeSpeech = ctx[2]
++	shop.set_process(false)
++	fake.finish()
++	var hub = shop._hub
++	var n := _slugs(shop).size()
++	var pulses: int = shop.bubble().pulse_count()
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	_check(_slugs(shop).size() == n, "went_away says nothing")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	var said := _slugs(shop)
++	_check(said.size() == n + 1 and said[-1] == "order_" + shop.model().order_item(), "came_back: the current order once more")
++	_check(shop.bubble().pulse_count() == pulses + 1, "and the bubble pulsed")
++	# Calls where the spec is silent: nothing is said into a hand-over or the attract pause.
++	fake.finish()
++	shop._busy = true
++	n = _slugs(shop).size()
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	_check(_slugs(shop).size() == n, "during a hand-over came_back says nothing")
++	shop._busy = false
++	shop._attract.notice_absent()
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	_check(_slugs(shop).size() == n, "in the attract pause came_back says nothing (the waking touch will)")
++	get_root().remove_child(shop)
++	_check(hub.went_away.get_connections().is_empty() and hub.came_back.get_connections().is_empty(), "a shop that left the tree no longer listens to the hub")
++	shop.free()
++	InputHubCls.shutdown()
++
++
++func _test_tablet_shop_clocks() -> void:
++	print("\n[M5-2a 7 shop: no clock runs while away]")
++	var ctx: Array = await _help_shop({"hint_glow": "off"})
++	var shop = ctx[0]
++	var fake: FakeSpeech = ctx[2]
++	shop.set_process(false)
++	fake.finish()
++	shop._attract.notice_activity()
++	var n := _slugs(shop).size()
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	await _help_step(shop, 60.0, fake)
++	_check(not shop._attract.is_attracting(), "60 s away: no attract pause")
++	_check(_slugs(shop).size() == n and shop._help.quiet_step() == 0, "no quiet repeat, no wiggle")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	fake.finish()
++	# The first frame back carries the time away as its delta (Android).
++	shop._process(300.0)
++	_check(not shop._attract.is_attracting() and shop._help.quiet_step() == 0, "the first frame back does not count the time away")
++	await _help_step(shop, 7.75, fake)
++	var m := _slugs(shop).size()
++	# Home just before the quiet repeat was due: back, the order is said once, not twice.
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	fake.finish()
++	await _help_step(shop, 1.0, fake)
++	_check(_slugs(shop).size() == m + 1, "back just before a quiet repeat was due: the order once, not twice")
++	await _help_step(shop, 8.0, fake)
++	_check(shop._help.quiet_step() >= 1 and _slugs(shop).size() == m + 2, "after that the quiet clock runs again")
++	_drop_fixture(shop)
++
++
++func _test_tablet_shop_back() -> void:
++	print("\n[M5-2a 8 shop: Back does nothing]")
++	var ctx: Array = await _help_shop({"hint_glow": "off"})
++	var shop = ctx[0]
++	shop.set_process(false)
++	var n := _slugs(shop).size()
++	var cues: int = shop.audio().cue_log().size()
++	var speaking: bool = shop.audio().is_speaking()
++	shop._hub.notify_for_test(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
++	shop._process(0.25)
++	_check(_slugs(shop).size() == n and shop.audio().cue_log().size() == cues and shop.audio().is_speaking() == speaking,
++		"back_pressed: nothing said, no sound, the order goes on")
++	_check(not shop.closing_asked() and shop.is_inside_tree(), "the shop is still there")
++	_drop_fixture(shop)
++
++
++func _test_tablet_title_closing() -> void:
++	print("\n[M5-2a 9 title and closing]")
++	SessionState.theme_id = ""
++	var b := _first_button()
++	var sp := StepProvider.new()
++	var title := _hub_scene("res://scenes/title.tscn", sp)
++	await process_frame
++	title.set_process(false)
++	var hub = title._hub
++	hub.notify_for_test(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
++	title._process(0.1)
++	_check(title.requested_scene == "" and title._chosen == -1 and title.is_inside_tree(), "title: back_pressed leaves the title where it is")
++	sp.samples = [_pt(0.5, 0.98, true)]
++	sp.start()
++	title._process(0.1)
++	_check(title._chosen == -1, "a press off any button chooses nothing")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	_check(not title.audio().is_speaking(), "title: went_away stops the invitation")
++	var said: int = title.audio().spoken_log().size()
++	for i in 40:
++		title._process(0.5)
++	_check(title.audio().spoken_log().size() == said, "title: 20 s away, the invitation is not said again")
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	sp.samples = [_pt(b.x, b.y, true)]
++	sp.start()
++	title._process(0.1)
++	title._process(0.1)
++	_check(title._chosen == -1 and SessionState.theme_id == "", "title: a press from before went_away, still down at came_back, starts nothing when it slides onto a button")
++	sp.samples = [_pt(b.x, b.y, false)]
++	sp.start()
++	title._process(0.1)
++	sp.samples = [_pt(b.x, b.y, true)]
++	sp.start()
++	title._process(0.1)
++	_check(title._chosen == 0, "title: after a lift, a new press chooses")
++	_drop_scene(title)
++
++	var sp2 := StepProvider.new()
++	var closing := _hub_scene("res://scenes/closing.tscn", sp2)
++	await process_frame
++	closing.set_process(false)
++	hub = closing._hub
++	hub.notify_for_test(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
++	closing._process(0.1)
++	_check(closing.requested_scene == "", "closing: back_pressed leaves the closing screen where it is")
++	# On the closing screen every press but one in the grown-up corner replays,
++	# so the press "from before" begins there.
++	sp2.samples = [_pt(0.97, 0.03, true)]
++	sp2.start()
++	closing._process(0.1)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	sp2.samples = [_pt(0.5, 0.6, true)]
++	sp2.start()
++	closing._process(0.1)
++	closing._process(0.1)
++	_check(closing.requested_scene == "", "closing: a press from before went_away starts nothing when it slides onto the replay target")
++	_drop_scene(closing)
++
++
++func _test_tablet_awake() -> void:
++	print("\n[M5-2a 10 AwakeClock and the hub's screen keeper]")
++	var AC = load(AWAKE_CLOCK_PATH)
++	var c = AC.new(180)
++	_check(c.keep_on(), "on at 0 s")
++	c.tick(179.0)
++	_check(c.keep_on(), "on at 179 s")
++	c.tick(2.0)
++	_check(not c.keep_on(), "off at 181 s")
++	c.touched()
++	_check(c.keep_on(), "touched: on")
++	var never = AC.new(0)
++	never.tick(100000.0)
++	_check(never.keep_on(), "AwakeClock(0) never turns off")
++	var short = AC.new(5)
++	short.tick(29.0)
++	_check(short.keep_on(), "5 is clamped up to 30")
++	_check(is_equal_approx(GameConfigCls.new().load_from("res://config.cfg").screen_awake_seconds, 180.0), "the knob screen_awake_seconds is 180")
++
++	InputHubCls.shutdown()
++	var sp := StepProvider.new()
++	var hub = InputHubCls.install(self, sp)
++	hub._awake = AC.new(180)
++	var calls: Array = []
++	hub._screen_keeper = func(v: bool) -> void: calls.append(v)
++	hub._force_mobile = true
++	for i in 179:
++		hub._process(1.0)
++		hub.drain()
++	_check(calls.is_empty(), "179 quiet seconds: the keeper was not called")
++	hub._process(1.0)
++	hub._process(1.0)
++	_check(calls == [false], "181 quiet seconds: called once with false")
++	for i in 60:
++		hub._process(1.0)
++		hub.drain()
++	_check(calls == [false], "never again while quiet")
++	sp.samples = [_pt(0.5, 0.5, true)]
++	sp.start()
++	hub.drain()
++	_check(calls == [false, true], "the next touch: called once with true")
++	for i in 30:
++		hub._process(1.0)
++	_check(calls == [false, true], "and not again")
++	InputHubCls.shutdown()
++
++	var hub2 = InputHubCls.install(self, StepProvider.new())
++	hub2._awake = AC.new(180)
++	var calls2: Array = []
++	hub2._screen_keeper = func(v: bool) -> void: calls2.append(v)
++	for i in 400:
++		hub2._process(1.0)
++	_check(calls2.is_empty(), "without _force_mobile the keeper is never called")
++	InputHubCls.shutdown()
++
++
++class FakeVoices extends RefCounted:
++	var now := 0.0
++	var looks: Array = []      # the times of every look
++	var answer: Array = []
++	func clock() -> float:
++		return now
++	func voices() -> Array:
++		looks.append(now)
++		return answer
++
++
++func _fake_device(fv: FakeVoices, tablet: bool) -> ShopAudio.DeviceSpeech:
++	var d := ShopAudio.DeviceSpeech.new("", 80)
++	d._clock = fv.clock
++	d._voices = fv.voices
++	d._is_tablet = tablet
++	return d
++
++
++func _test_tablet_voice_looks() -> void:
++	print("\n[M5-2a 11 DeviceSpeech looks again on a tablet]")
++	var fv := FakeVoices.new()
++	var d := _fake_device(fv, true)
++	_check(fv.looks.is_empty(), "_init does not look")
++	fv.now = 1.0
++	var a1 := d.available()
++	fv.now = 3.0
++	var a3 := d.available()
++	_check(not a1 and not a3 and fv.looks.is_empty(), "asked at 1 s and 3 s: no look at all")
++	fv.now = 4.0
++	_check(not d.available() and fv.looks == [4.0], "4 s: the first look, no voice")
++	fv.now = 5.0
++	_check(not d.available() and fv.looks.size() == 1, "a call 1 s later does not look")
++	fv.now = 6.0
++	_check(not d.available() and fv.looks == [4.0, 6.0], "2 s later: the second look, no voice")
++	fv.answer = [{"id": "en-us-x-iob-local", "name": "en-us-x-iob-local", "language": "en_US"}]
++	fv.now = 7.0
++	_check(not d.available(), "a voice that arrived is not seen before the next look is due")
++	fv.now = 8.0
++	_check(d.available() and fv.looks.size() == 3, "third look: the voice is found")
++	fv.now = 20.0
++	_check(d.available() and fv.looks.size() == 3 and d._callbacks_set == 1, "never looks again; the callbacks were set once")
++
++	fv = FakeVoices.new()
++	d = _fake_device(fv, true)
++	var t := 0.0
++	while t <= 100.0:
++		fv.now = t
++		d.available()
++		t += 0.25
++	_check(fv.looks.size() == 15, "never any voice: exactly 15 looks over 100 s (got %d)" % fv.looks.size())
++	_check(fv.looks[0] == 4.0 and fv.looks[-1] == 32.0, "from 4 s to 32 s")
++	var before := fv.looks.size()
++	d.stop()
++	d.speak("hello", 1.0, 1.0, Callable())
++	_check(fv.looks.size() == before, "stop() and speak() with no voice: no look")
++
++	fv = FakeVoices.new()
++	d = _fake_device(fv, false)
++	d.stop()
++	d.speak("hello", 1.0, 1.0, Callable())
++	_check(fv.looks.is_empty(), "desktop: stop() and speak() do not look either")
++	fv.now = 0.1
++	d.available()
++	_check(fv.looks == [0.1], "not a tablet: one look at the first ask, however early")
++	t = 0.0
++	while t <= 100.0:
++		fv.now = t
++		d.available()
++		t += 0.5
++	_check(fv.looks.size() == 1, "and exactly one, whatever is asked later")
++	_check(ShopAudio.DeviceSpeech.VOICE_RETRY_SECONDS == 2.0 and ShopAudio.DeviceSpeech.VOICE_RETRY_LIMIT == 15
++		and ShopAudio.DeviceSpeech.FIRST_LOOK_AFTER_SECONDS == 4.0, "2 s apart, 15 looks, none before 4 s")
++
++
++func _v(id: String, lang: String) -> Dictionary:
++	return {"id": id, "name": id, "language": lang}
++
++
++func _test_tablet_pick_voice() -> void:
++	print("\n[M5-2a 12 _pick_voice: offline, the same one every time]")
++	var DS = ShopAudio.DeviceSpeech
++	var list := [_v("en-gb-x-rjs-local", "en_GB"), _v("en-us-x-sfg-network", "en_US"), _v("en-us-x-tpf-local", "en_US"),
++		_v("en-us-x-iob-local", "en_US"), _v("es-es-x-eea-local", "es_ES")]
++	_check(DS._pick_voice(list, "") == "en-us-x-iob-local", "the first local en_US voice by id")
++	var rev := list.duplicate()
++	rev.reverse()
++	_check(DS._pick_voice(rev, "") == "en-us-x-iob-local", "the list reversed: the same answer")
++	_check(DS._pick_voice([_v("en-gb-x-aaa-network", "en_GB"), _v("en-us-x-sfg-network", "en_US"), _v("en-us-x-abc-network", "en_US")], "") == "en-us-x-abc-network",
++		"only network voices: the first en_US one by id")
++	_check(DS._pick_voice(list, "rjs") == "en-gb-x-rjs-local", "hint rjs")
++	_check(DS._pick_voice(list, "RJS ") == "en-gb-x-rjs-local", "the hint in any case")
++	_check(DS._pick_voice(list, "nosuch") == "en-us-x-iob-local", "a hint that matches nothing is ignored")
++	_check(DS._pick_voice([_v("fr-fr-x-b-local", "fr_FR"), _v("es-es-x-a-local", "es_ES")], "") == "es-es-x-a-local", "no English at all: the first by id")
++	_check(DS._pick_voice([], "") == "", "empty list: nothing")
++	_check(DS._pick_voice([_v("b", "en-US"), _v("a", "EN-gb"), _v("c", "en")], "") == "b", "en-US with a hyphen, any case, ranks first")
++
++
++func _test_tablet_source() -> void:
++	print("\n[M5-2a 13 source: only audio.gd talks to the speech engine; screens hear the window from the hub]")
++	var files: Array = []
++	_collect_gd("res://scripts", files)
++	var tts: Array = []
++	var keep: Array = []
++	for path in files:
++		var text := FileAccess.get_file_as_string(path)
++		if text.contains("DisplayServer.tts_") and path != "res://scripts/audio.gd":
++			tts.append(path)
++		if text.contains("screen_set_keep_on"):
++			keep.append(path)
++	_check(files.size() > 10, "read %d scripts under scripts/" % files.size())
++	_check(tts.is_empty(), "none but audio.gd contains DisplayServer.tts_ (%s)" % ", ".join(tts))
++	_check(keep.is_empty(), "none contains screen_set_keep_on (%s)" % ", ".join(keep))
++	for f in ["shop", "title", "closing"]:
++		var text := FileAccess.get_file_as_string("res://scripts/%s.gd" % f)
++		_check(not text.contains("NOTIFICATION_APPLICATION") and not text.contains("NOTIFICATION_WM_GO_BACK"), "%s.gd hears the window from the hub" % f)
++
++
++func _test_tablet_shop_counting() -> void:
++	print("\n[M5-2a shop: Home in the middle of a counting order]")
++	var made := await _count_shop(1, "apple", 3, false)
++	var shop = made[0]
++	var sp: StepProvider = made[1]
++	var fake: FakeSpeech = made[2]
++	var t = _count_turn(shop)
++	await _count_hand(shop, t.hint_slots()[0], 1.0)
++	await _count_hand(shop, t.hint_slots()[0], 1.0)
++	_check(shop._busy and shop.audio().waiting_count() == 2, "two of three given, the count is behind, input is held")
++	var steps: int = shop.session().steps()
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	_check(shop.audio().waiting_count() == 0 and not shop.audio().is_speaking(), "went_away: the count stops")
++	await _idle(0.3)
++	_check(shop._busy, "while away the shop stays as it was")
++	var n := _log_slugs(shop).size()
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	var log := _log_slugs(shop)
++	print("    back, said: %s busy=%s" % [str(log.slice(n)), str(shop._busy)])
++	_check(not shop._busy, "came_back: input is back at once")
++	_check(log.size() == n + 1 and log[-1] == "order_apple_x3", "and the order is said again")
++	_check(shop.session().steps() == steps and shop.session().till() == 0, "the two she gave still count; nothing else changed")
++	fake.auto = true
++	fake.finish()
++	await _count_hand(shop, _count_turn(shop).hint_slots()[0])
++	_check(shop.session().till() == 1, "the third finishes the order")
++	_drop_scene(shop)
++	await _idle(0.1)
++
++
++func _test_tablet_shop_closing_wait() -> void:
++	print("\n[M5-2a shop: Home while the shop waits for the last thank-you]")
++	var ctx: Array = await _close_shop()
++	var shop = ctx[0]
++	var fake: FakeSpeech = ctx[2]
++	await _idle(2.0)
++	_check(shop.audio().is_speaking() and not shop.closing_asked(), "the shop is waiting for the thank-you")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_PAUSED)
++	await _idle(0.3)
++	_check(not shop.closing_asked(), "away: the shop does not close behind her back")
++	var n := _slugs(shop).size()
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_RESUMED)
++	await process_frame
++	await process_frame
++	_check(shop.closing_asked() and _slugs(shop).size() == n, "back: it closes, and nothing is said again")
++	shop.queue_free()
++	await process_frame
++	InputHubCls.shutdown()
++
++
++func _test_tablet_shop_hand_over() -> void:
++	print("\n[M5-2a shop: Home while a right thing is flying to the customer]")
++	var ctx: Array = await _help_shop({"hint_glow": "off"})
++	var shop = ctx[0]
++	var fake: FakeSpeech = ctx[2]
++	fake.auto = true
++	fake.finish()
++	var right: int = shop.model().order_slot()
++	shop._on_item_grabbed(right)
++	shop._on_item_moved(Vector2(0.15, 0.6))
++	shop._on_item_released(right, 0)
++	_check(shop._busy and shop.session().till() == 1, "the hand-over has begun")
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
++	var n := _slugs(shop).size()
++	var cues: int = shop.audio().cue_log().size()
++	var said: int = fake.utterances.size()
++	await _idle(3.0)   # frames go on: a desktop that lost focus, Android between onPause and onStop
++	_check(_slugs(shop).size() == n and fake.utterances.size() == said, "3 s away with frames running: nothing is said (%s)" % str(_slugs(shop).slice(n)))
++	_check(shop.audio().cue_log().size() == cues, "and no sound is asked for (%s)" % str(shop.audio().cue_log().slice(cues)))
++	shop._hub.notify_for_test(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
++	_check(_slugs(shop).size() == n, "came_back in the middle of the hand-over says nothing by itself")
++	await _idle(3.0)
++	var log := _slugs(shop)
++	_check(not shop._busy and log.size() == n + 1 and String(log[-1]).begins_with("order_"), "the hand-over finishes after she is back: the next order, once (%s)" % str(log.slice(n)))
++	_drop_fixture(shop)

@@ -1,0 +1,616 @@
+diff --git a/game/config.cfg b/game/config.cfg
+index d5f9abe..3d346c3 100644
+--- a/game/config.cfg
++++ b/game/config.cfg
+@@ -48,6 +48,10 @@ help_clear_after=3
+ ; this instantly when the room is empty. Never less than two and a half times
+ ; idle_repeat_seconds, so the wiggle always comes first. 3..600.
+ attract_idle_seconds=20
++; After this long with no touch the tablet may dim and sleep as it usually does.
++; Touching it brings the game back where it was. 30..3600 seconds; 0 = never
++; let the screen sleep.
++screen_awake_seconds=180
+ ; How long a grown-up must HOLD the extreme top-right corner to quit the game.
+ ; Deliberately never shown on screen; a 4-year-old playing normally won't do it.
+ ; 1..10 seconds.
+diff --git a/game/input/awake_clock.gd b/game/input/awake_clock.gd
+new file mode 100644
+index 0000000..9a91d0b
+--- /dev/null
++++ b/game/input/awake_clock.gd
+@@ -0,0 +1,31 @@
++class_name AwakeClock
++extends RefCounted
++
++## When the tablet may sleep (docs/specs/M5-2a.md §3). Plain: no nodes, no
++## engine calls. The hub ticks it and tells the screen when keep_on() changes.
++
++var _awake_seconds := 180.0
++var _quiet := 0.0
++
++
++## 30..3600; 0 (or less) = never let it sleep.
++static func clamp_seconds(s: float) -> float:
++	return 0.0 if s <= 0.0 else clampf(s, 30.0, 3600.0)
++
++
++func _init(awake_seconds: float = 180.0) -> void:
++	_awake_seconds = clamp_seconds(awake_seconds)
++
++
++## Any sample with the finger down, or any press.
++func touched() -> void:
++	_quiet = 0.0
++
++
++func tick(delta: float) -> void:
++	_quiet += maxf(0.0, delta)
++
++
++## True until awake_seconds have passed since the last touch.
++func keep_on() -> bool:
++	return _awake_seconds <= 0.0 or _quiet < _awake_seconds
+diff --git a/game/input/awake_clock.gd.uid b/game/input/awake_clock.gd.uid
+new file mode 100644
+index 0000000..5f89d6c
+--- /dev/null
++++ b/game/input/awake_clock.gd.uid
+@@ -0,0 +1 @@
++uid://b2bbk5attt423
+diff --git a/game/input/input_hub.gd b/game/input/input_hub.gd
+index cd27b8a..3b89488 100644
+--- a/game/input/input_hub.gd
++++ b/game/input/input_hub.gd
+@@ -20,8 +20,19 @@ extends Node
+ const NODE_NAME := "InputHub"
+ const DEFAULT_RECORD_PATH := "user://tuning_session.jsonl"
+ 
++## The window, as the game hears it (docs/specs/M5-2a.md §2).
++signal back_pressed            ## Android Back (button or edge swipe)
++signal went_away               ## the app left the screen: Home, recents, screen off
++signal came_back               ## it is in front again
++
+ static var _instance: InputHub = null
+ 
++var _away := false
++var _awake: AwakeClock = null
++var _keep_on := true                       ## what the screen was last told
++var _screen_keeper: Callable = Callable()  ## tests put a recorder here
++var _force_mobile := false                 ## tests: act as on a tablet
++
+ var _provider: InputProvider = null
+ var _last: InputProvider.Pointer = InputProvider.Pointer.new(0.0, 0.0, 0.0, false, true)
+ var _pressed := false
+@@ -61,6 +72,7 @@ static func shutdown() -> void:
+ static func _create(tree: SceneTree) -> InputHub:
+ 	var hub := InputHub.new()
+ 	hub.name = NODE_NAME
++	hub._awake = AwakeClock.new(GameConfig.new().load_from("res://config.cfg").screen_awake_seconds)
+ 	# Scenes call this from _ready, while the root may still be setting up its
+ 	# children, so the hub joins the tree at the end of the frame. drain() and
+ 	# last() work before then; only live touch events need it in the tree.
+@@ -121,6 +133,9 @@ func drain() -> Array:
+ 	var p: InputProvider.Pointer = _provider.poll()
+ 	while p != null:
+ 		out.append(p)
++		if p.down and _awake != null:
++			_awake.touched()
++			_tell_screen()
+ 		if p.down and not was_down:
+ 			_pressed = true
+ 		was_down = p.down
+@@ -144,6 +159,65 @@ func _ready() -> void:
+ 	_on_viewport_resized()
+ 
+ 
++func _process(delta: float) -> void:
++	if _awake != null:
++		_awake.tick(delta)
++		_tell_screen()
++
++
++## Tell the screen only when keep_on() changes, and only on a tablet.
++func _tell_screen() -> void:
++	var want := _awake.keep_on()
++	if want == _keep_on:
++		return
++	_keep_on = want
++	if not (_force_mobile or OS.has_feature("mobile")):
++		return
++	if _screen_keeper.is_valid():
++		_screen_keeper.call(want)
++	else:
++		DisplayServer.screen_set_keep_on(want)
++
++
++func _notification(what: int) -> void:
++	match what:
++		NOTIFICATION_WM_GO_BACK_REQUEST:
++			back_pressed.emit()
++		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
++			_leave()
++		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
++			_return()
++
++
++func is_away() -> bool:
++	return _away
++
++
++## Tests have no window.
++func notify_for_test(what: int) -> void:
++	_notification(what)
++
++
++func _leave() -> void:
++	if _away:
++		return
++	_away = true
++	var tp := _touch_provider()
++	if tp != null:
++		tp.release_all()
++	went_away.emit()
++
++
++func _return() -> void:
++	if not _away:
++		return
++	_away = false
++	if _awake != null:
++		_awake.touched()   # the first frame back carries the time away as its delta
++		_tell_screen()
++	came_back.emit()
++
++
+ func _input(event: InputEvent) -> void:
+ 	var tp := _touch_provider()
+ 	if tp != null:
+diff --git a/game/input/touch_provider.gd b/game/input/touch_provider.gd
+index b163932..7b8671a 100644
+--- a/game/input/touch_provider.gd
++++ b/game/input/touch_provider.gd
+@@ -25,6 +25,7 @@ var _stage: Rect2 = Rect2(0, 0, 1920, 1080)   ## where the stage is, in event co
+ var _active_index: int = -1               ## finger index that owns the pointer, -1 = none
+ var _queue: Array[InputProvider.Pointer] = []   ## waiting for poll(), oldest first
+ var _last_is_move: bool = false           ## the newest queued sample is a drag move
++var _last_pos: Vector2 = Vector2.ZERO     ## the owner's last position, in event coordinates
+ 
+ 
+ func _init(viewport_size: Vector2 = Vector2(1920, 1080)) -> void:
+@@ -66,6 +67,7 @@ func _handle_touch(index: int, position: Vector2, pressed: bool) -> void:
+ 	if pressed:
+ 		if _active_index == -1:
+ 			_active_index = index          # first finger wins
++			_last_pos = position
+ 			_emit(position, true, false)
+ 		# a second finger while one is already down: ignored
+ 	else:
+@@ -76,9 +78,21 @@ func _handle_touch(index: int, position: Vector2, pressed: bool) -> void:
+ 
+ func _handle_drag(index: int, position: Vector2) -> void:
+ 	if index == _active_index:
++		_last_pos = position
+ 		_emit(position, true, true)
+ 
+ 
++## The app is leaving the screen (docs/specs/M5-2a.md): if a finger owns the
++## pointer, queue a lift at its last position and forget the owner. A finger
++## still on the glass is ignored until it has lifted and pressed again (its
++## drags and its lift match no owner; a press always starts fresh).
++func release_all() -> void:
++	if _active_index == -1:
++		return
++	_emit(_last_pos, false, false)
++	_active_index = -1
++
++
+ ## Queue one sample. A move replaces a move still waiting; a press or a lift is
+ ## always added, and a press keeps its own position (the grab is tried there).
+ func _emit(position: Vector2, down: bool, is_move: bool) -> void:
+diff --git a/game/project.godot b/game/project.godot
+index 16449d6..3114dcb 100644
+--- a/game/project.godot
++++ b/game/project.godot
+@@ -13,6 +13,7 @@ config/name="Shopkeeper"
+ config/description="A touch-based kids' game. Phase 3: code-complete v1 with placeholder art — title/closing screens, attract pause, parent-exit, asset-swap seam, Mac asset tooling."
+ run/main_scene="res://scenes/boot.tscn"
+ config/features=PackedStringArray("4.4")
++config/quit_on_go_back=false
+ 
+ [display]
+ 
+@@ -22,7 +23,12 @@ window/stretch/mode="canvas_items"
+ window/stretch/aspect="expand"
+ ; Landscape locked: the shop is authored 16:9 and never rotates (on the Spectre,
+ ; a tablet, or a future Android build).
+-window/handheld/orientation="landscape"
++window/handheld/orientation=4
++
++[rendering]
++
++renderer/rendering_method="gl_compatibility"
++renderer/rendering_method.mobile="gl_compatibility"
+ 
+ [input_devices]
+ 
+diff --git a/game/scripts/audio.gd b/game/scripts/audio.gd
+index 8bcd1bd..abfefb5 100644
+--- a/game/scripts/audio.gd
++++ b/game/scripts/audio.gd
+@@ -39,48 +39,105 @@ class SpeechBackend extends RefCounted:
+ ## it reports unavailable and never touches the speech engine again (under xvfb
+ ## the feature exists but has no voices, and speaking would log errors).
+ class DeviceSpeech extends SpeechBackend:
++	const VOICE_RETRY_SECONDS := 2.0
++	const VOICE_RETRY_LIMIT := 15            ## 30 seconds in all; after that, silent for this run
++	const FIRST_LOOK_AFTER_SECONDS := 4.0    ## on a tablet only: no look before the process is this old
++
+ 	var _voice_id := ""
++	var _voice_hint := ""
+ 	var _volume := 80
+ 	var _utterance := 0
+ 	var _on_done: Callable = Callable()
++	var _clock: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
++	var _voices: Callable = _device_voices
++	var _is_tablet: bool = OS.has_feature("mobile")
++	var _looks := 0
++	var _last_look := 0.0
++	var _callbacks_set := 0                  ## tests
+ 
+ 	func _init(voice_hint: String = "", volume: int = 80) -> void:
+ 		_volume = clampi(volume, 0, 100)
++		_voice_hint = voice_hint
++
++	## The device's voices; [] when the machine or the project has no speech.
++	static func _device_voices() -> Array:
+ 		if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+-			return
++			return []
+ 		if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
+-			return
+-		_voice_id = _pick_voice(DisplayServer.tts_get_voices(), voice_hint)
++			return []
++		return DisplayServer.tts_get_voices()
++
++	## The one place that asks for voices.
++	func _look(now_s: float) -> void:
++		_looks += 1
++		_last_look = now_s
++		_voice_id = _pick_voice(_voices.call(), _voice_hint)
+ 		if _voice_id == "":
+ 			return
++		_callbacks_set += 1
+ 		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _utterance_over)
+ 		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _utterance_over)
+ 
+-	## Preferred name among English voices, else first English, else first of any.
++	func _may_look(now_s: float) -> bool:
++		if not _is_tablet:
++			return _looks == 0
++		if now_s < FIRST_LOOK_AFTER_SECONDS or _looks >= VOICE_RETRY_LIMIT:
++			return false
++		return _looks == 0 or now_s - _last_look >= VOICE_RETRY_SECONDS
++
++	static func _is_english(v: Dictionary) -> bool:
++		return str(v.get("language", "")).to_lower().begins_with("en")
++
++	static func _rank(v: Dictionary) -> int:
++		var lang := str(v.get("language", "")).to_lower().replace("-", "_")
++		return 0 if lang.begins_with("en_us") else (1 if lang.begins_with("en_gb") else 2)
++
++	static func _before(a: Dictionary, b: Dictionary) -> bool:
++		var ra := _rank(a)
++		var rb := _rank(b)
++		if ra != rb:
++			return ra < rb
++		return str(a.get("id", "")) < str(b.get("id", ""))
++
++	## Offline first, the same one every time (docs/specs/M5-2a.md §4.2).
+ 	static func _pick_voice(voices: Array, voice_hint: String) -> String:
+-		var english: Array = []
++		var pool: Array = []
+ 		for v in voices:
+-			if str(v.get("language", "")).to_lower().begins_with("en"):
+-				english.append(v)
++			if _is_english(v):
++				pool.append(v)
+ 		var hint := voice_hint.strip_edges().to_lower()
+ 		if hint != "":
+-			for v in english:
+-				if str(v.get("name", "")).to_lower().contains(hint):
+-					return str(v.get("id", ""))
+-		if not english.is_empty():
+-			return str(english[0].get("id", ""))
+-		if not voices.is_empty():
+-			return str(voices[0].get("id", ""))
+-		return ""
++			var hinted: Array = []
++			for v in pool:
++				if str(v.get("name", "")).to_lower().contains(hint) or str(v.get("id", "")).to_lower().contains(hint):
++					hinted.append(v)
++			if not hinted.is_empty():
++				pool = hinted
++		if pool.is_empty():
++			pool = voices.duplicate()
++		var local: Array = []
++		for v in pool:
++			if not (str(v.get("id", "")).to_lower().contains("network") or str(v.get("name", "")).to_lower().contains("network")):
++				local.append(v)
++		if not local.is_empty():
++			pool = local
++		if pool.is_empty():
++			return ""
++		pool.sort_custom(_before)
++		return str(pool[0].get("id", ""))
+ 
+ 	func set_volume(volume: int) -> void:
+ 		_volume = clampi(volume, 0, 100)
+ 
+ 	func available() -> bool:
++		if _voice_id == "":
++			var now := float(_clock.call())
++			if _may_look(now):
++				_look(now)
+ 		return _voice_id != ""
+ 
+ 	func speak(text: String, pitch: float, rate: float, on_done: Callable) -> void:
+-		if not available():
++		if _voice_id == "":
+ 			if on_done.is_valid():
+ 				on_done.call_deferred()
+ 			return
+@@ -90,7 +147,7 @@ class DeviceSpeech extends SpeechBackend:
+ 
+ 	func stop() -> void:
+ 		_on_done = Callable()
+-		if available():
++		if _voice_id != "":
+ 			DisplayServer.tts_stop()
+ 
+ 	func _utterance_over(id: int) -> void:
+@@ -158,6 +215,7 @@ var _current: Dictionary = {}     # the line being spoken; empty when idle
+ var _token := 0                   # identifies the current line to late callbacks
+ var _line_age := 0.0
+ var _log: Array = []
++var _cue_log: PackedStringArray = []   ## every cue asked for (tests)
+ 
+ 
+ func config(cfg: GameConfig) -> void:
+@@ -199,6 +257,9 @@ func play(cue: String) -> void:
+ 	if not _CUES.has(cue):
+ 		push_warning("ShopAudio: unknown cue '%s'" % cue)
+ 		return
++	_cue_log.append(cue)
++	if _cue_log.size() > _LOG_CAP:
++		_cue_log.remove_at(0)
+ 	var stream := AssetLibrary.sfx(_CUES[cue])
+ 	if stream == null:
+ 		return
+@@ -295,6 +356,10 @@ func spoken_log() -> Array:
+ 	return _log.duplicate(true)
+ 
+ 
++func cue_log() -> PackedStringArray:
++	return _cue_log.duplicate()
++
++
+ func clear_spoken_log() -> void:
+ 	_log.clear()
+ 
+diff --git a/game/scripts/closing.gd b/game/scripts/closing.gd
+index 9ae0be3..0b62663 100644
+--- a/game/scripts/closing.gd
++++ b/game/scripts/closing.gd
+@@ -57,6 +57,8 @@ func _ready() -> void:
+ func _process(delta: float) -> void:
+ 	queue_redraw()
+ 	_hub.drain()
++	if _hub.is_away():
++		return
+ 	var p := _hub.last()
+ 	if _corner != null and _corner.update(p.x, p.y, p.down, delta):
+ 		get_tree().quit()
+diff --git a/game/scripts/game_config.gd b/game/scripts/game_config.gd
+index e352cfc..8a48ec0 100644
+--- a/game/scripts/game_config.gd
++++ b/game/scripts/game_config.gd
+@@ -38,6 +38,7 @@ var tts_volume: int = 80        ## device speech volume, 0..100
+ # --- [session] (attract / exit) ---
+ var attract_idle_seconds: float = 20.0      ## idle seconds before the attract pause
+ var parent_exit_hold_seconds: float = 3.0   ## top-right-corner hold to quit (hidden)
++var screen_awake_seconds: float = 180.0     ## quiet seconds before the tablet may sleep; 0 = never (docs/specs/M5-2a.md)
+ 
+ const _VALID_MODES := ["drag", "tap_tap"]
+ ## Every kind of order the game knows (M3-3 and M3-7 build the rest).
+@@ -67,6 +68,7 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
+ 	help_clear_after = clampi(int(cfg.get_value("session", "help_clear_after", help_clear_after)), 2, 5)
+ 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
+ 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
++	screen_awake_seconds = AwakeClock.clamp_seconds(float(cfg.get_value("session", "screen_awake_seconds", screen_awake_seconds)))
+ 
+ 	order_skills = _as_skills(cfg.get_value("learning", "order_skills", order_skills))
+ 	fixed_level = clampi(int(cfg.get_value("learning", "fixed_level", fixed_level)), 0, 4)
+@@ -96,6 +98,7 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
+ 			"help_clear_after": help_clear_after = clampi(int(overrides[key]), 2, 5)
+ 			"attract_idle_seconds": attract_idle_seconds = float(overrides[key])
+ 			"parent_exit_hold_seconds": parent_exit_hold_seconds = float(overrides[key])
++			"screen_awake_seconds": screen_awake_seconds = AwakeClock.clamp_seconds(float(overrides[key]))
+ 			"voice_speed": voice_speed = clampf(float(overrides[key]), 0.5, 2.0)
+ 			"tts": tts = _as_bool(overrides[key])
+ 			"tts_voice": tts_voice = str(overrides[key]).strip_edges()
+diff --git a/game/scripts/select.gd b/game/scripts/select.gd
+index 9f453b1..688f4fd 100644
+--- a/game/scripts/select.gd
++++ b/game/scripts/select.gd
+@@ -65,6 +65,17 @@ func reset() -> void:
+ 	_was_down = false
+ 
+ 
++## Let go of a held thing without delivering it and without a signal: the
++## caller sends it home (docs/specs/M5-2a.md). Returns the slot, -1 when empty.
++## The press in progress is forgotten, so its lift does nothing.
++func cancel() -> int:
++	var slot := _held
++	_held = -1
++	_was_down = false
++	_press_touched_item = true
++	return slot
++
++
+ ## These sources cannot be grabbed; [] clears. A held item is never dropped by
+ ## this call. A point inside only blocked hit boxes is empty space.
+ func set_blocked(slots: PackedInt32Array) -> void:
+diff --git a/game/scripts/shop.gd b/game/scripts/shop.gd
+index 6353cd1..84cd0ac 100644
+--- a/game/scripts/shop.gd
++++ b/game/scripts/shop.gd
+@@ -67,6 +67,7 @@ var _select: Select
+ var _hub: InputHub
+ ## A finger still down from the previous scene is ignored until it lifts.
+ var _ignore_until_up := false
++var _skip_delta := false     ## the next frame's delta is the time away: do not count it
+ 
+ var _attract: Attract
+ var _corner: CornerHold
+@@ -219,6 +220,8 @@ func _ready() -> void:
+ 		_hub = InputHub.ensure(get_tree())
+ 		_hub.drain()
+ 		_ignore_until_up = _hub.last().down
++	_hub.went_away.connect(_on_went_away)
++	_hub.came_back.connect(_on_came_back)
+ 	get_viewport().size_changed.connect(_on_screen_resized)
+ 	_on_screen_resized()
+ 	if not _fixture_state.is_empty():
+@@ -380,8 +383,73 @@ func bot_observe() -> Dictionary:
+ 	}
+ 
+ 
++func _exit_tree() -> void:
++	if _hub != null and is_instance_valid(_hub):
++		if _hub.went_away.is_connected(_on_went_away):
++			_hub.went_away.disconnect(_on_went_away)
++		if _hub.came_back.is_connected(_on_came_back):
++			_hub.came_back.disconnect(_on_came_back)
++
++
++# ------------------------------------------------- Home and back (docs/specs/M5-2a.md)
++## The app left the screen: nothing goes on talking, and a carried thing goes
++## home quietly, never delivered by the lift the system makes up.
++func _on_went_away() -> void:
++	_audio.stop_speech()
++	var slot := _select.cancel()
++	_select.reset()
++	if slot >= 0:
++		_set_drop_highlight(false, false)
++		_held_slot = -1
++		if slot < _shelf_sprites.size():
++			_return_to_slot(slot, false)
++	_hub.drain()   # the lift release_all() queued, and anything before it
++	_ignore_until_up = _hub.last().down
++	_press_down = _hub.last().down
++	# Everything stands still while she is away: this node's tweens and its
++	# children stop with it, so no hand-over in flight says a line or plays a
++	# sound to an empty room (Android goes on drawing frames until onStop).
++	process_mode = Node.PROCESS_MODE_DISABLED
++
++
++func _on_came_back() -> void:
++	process_mode = Node.PROCESS_MODE_INHERIT
++	_skip_delta = true
++	# A lift that arrived while away was drained unseen: read the finger again.
++	_hub.drain()
++	_ignore_until_up = _hub.last().down
++	_press_down = _hub.last().down
++	# A counted hand-over was waiting for lines that went_away dropped.
++	_pump_waits()
++	# Coming back is a fresh start for the quiet clocks: the order is about to
++	# be said, so the quiet repeat must not say it again a moment later.
++	_help.reset()
++	if not _attract.is_attracting():
++		_attract.notice_activity()
++	_welcome_back()
++
++
++## The order once more, with the bubble's pulse: on coming back, and on waking
++## from the attract pause. Nothing during a hand-over or the attract pause.
++func _welcome_back() -> void:
++	if _busy or _attract.is_attracting() or _prompt.is_empty():
++		return
++	_audio.say_once(_prompt.line_slug, _customer_no)
++	_bubble.pulse()
++
++
+ # ---------------------------------------------------------------- per-frame pump
+ func _process(delta: float) -> void:
++	if _hub.is_away():
++		# Nothing runs while she is away: no clocks, no gestures. A thing sent
++		# home still settles upright (a desktop that only lost focus).
++		_hub.drain()
++		_animate_depth(delta)
++		return
++	if _skip_delta:
++		# The first frame after coming back carries the whole time away.
++		_skip_delta = false
++		delta = 0.0
+ 	_pump_provider(delta)
+ 	_pump_waits()
+ 	_animate_idle(delta)
+@@ -449,9 +517,7 @@ func _pump_provider(delta: float) -> void:
+ 			if resumed:
+ 				_ignore_until_up = p.down
+ 				# Waking says the order once more, with the bubble's pulse.
+-				if not _busy and not _prompt.is_empty():
+-					_audio.say_once(_prompt.line_slug, _customer_no)
+-					_bubble.pulse()
++				_welcome_back()
+ 			# Feed the gesture machine only during live play: not while the
+ 			# success celebration runs, not while attracting, and not on the
+ 			# sample that just woke us from attract.
+diff --git a/game/scripts/title.gd b/game/scripts/title.gd
+index 2b9a644..37ae4d8 100644
+--- a/game/scripts/title.gd
++++ b/game/scripts/title.gd
+@@ -105,6 +105,7 @@ class ThemeCard extends Node2D:
+ 
+ 
+ var _started := false
++var _skip_delta := false
+ var _corner: CornerHold
+ var _fill: ColorRect
+ var _bg: Sprite2D
+@@ -175,6 +176,7 @@ func _ready() -> void:
+ 	else:
+ 		_hub = InputHub.ensure(get_tree())
+ 		_hub.drain()
++	_hub.went_away.connect(_on_went_away)
+ 
+ 	get_viewport().size_changed.connect(_on_screen_resized)
+ 	_on_screen_resized()
+@@ -185,9 +187,27 @@ func _ready() -> void:
+ 		_invite()
+ 
+ 
++func _exit_tree() -> void:
++	if _hub != null and is_instance_valid(_hub) and _hub.went_away.is_connected(_on_went_away):
++		_hub.went_away.disconnect(_on_went_away)
++
++
++## The app left the screen (docs/specs/M5-2a.md): nothing goes on talking. A
++## finger still down starts nothing later: only a fresh press edge acts here.
++func _on_went_away() -> void:
++	_audio.stop_speech()
++
++
+ func _process(delta: float) -> void:
+ 	queue_redraw()   # keep the single target pulsing
+ 	_animate_idle()
++	if _hub.is_away():
++		_hub.drain()   # no clocks while away: no invitation said to an empty room
++		_skip_delta = true
++		return
++	if _skip_delta:
++		_skip_delta = false
++		delta = 0.0
+ 	var press := _first_press(_hub.last().down, _hub.drain())
+ 	var p := _hub.last()
+ 	if _corner != null and _corner.update(p.x, p.y, p.down, delta):
