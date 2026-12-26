@@ -625,3 +625,7 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** nothing new. The M2 checkpoint is on `playtest-builds` (`m2/`). Still open: `ANDROID_KEY_PASSWORD` (M5-1c); freeze the ComfyUI style stem when he first runs it. 370 new lines have no recorded clip yet (the device voice says them).
 - **Progress:** 35 of 61 backlog items done.
 - **Next:** Tomorrow's Design run reads the playtest notes, then re-reads `M4-2a` and `M4-2b` against `main` as planned, and `M3-3` against M3-2 as built. Next Build run takes M3-3 (colour, shape and size orders).
+
+## 2026-12-25 Interactive session (Brian, evening)
+- Decision by Brian: his child plays on a real tablet before the rest of M3 is built. `M5-2a`, `M5-1c` and `M5-2b` moved to the top of M3; new `M3-16` [BRIAN] (first tablet play) and `M5-2c` [O] (the panel parts of M5-2a, which wait for M4-4 and M3-10). M5-2a gained a section 0 and M5-2b a section "Built early" saying what to leave out. No game code changed; no tests run.
+- Next: the Design run reads both specs against `main`, tidies anything section 0 missed, and does so before M4-2a, M4-2b or M3-3. The next Build run takes M5-2a, then M5-2b.
