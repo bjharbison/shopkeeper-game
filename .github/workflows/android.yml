@@ -1,0 +1,185 @@
+name: Android build
+
+# Builds a debug APK of the game and checks it. Every build is kept as an
+# artifact for 14 days. The APK is put on the playtest-builds branch only when
+# asked: run this workflow by hand, or push to main with "[apk]" in the top
+# commit message. Spec: docs/specs/M5-2b.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Put the APK on the playtest-builds branch"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "game/**"
+      - "tools/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.4.1"
+      APK: build/shopkeeper-debug.apk
+      PACKAGE: io.github.bjharbison.shopkeeper
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK pieces Godot 4.4 builds with
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses >/dev/null || true
+          "$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" >/dev/null
+
+      - name: Godot editor and Android export templates
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir"
+          unzip -q -j templates.tpz "templates/android_source.zip" "templates/android_debug.apk" "templates/android_release.apk" "templates/version.txt" -d "$dir"
+          rm templates.tpz
+
+      - name: Tests and the pack check
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1
+          GODOT_BIN="$PWD/godot" bash tools/run_tests.sh
+
+      - name: The signing key (private; kept encrypted on playtest-builds, so each build can update the last)
+        env:
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/shopkeeper.keystore"
+          # The branch exists since the M2 checkpoint. "Missing" and "could not be
+          # fetched" must not look alike: the second would make a second key.
+          if git ls-remote --exit-code --heads origin playtest-builds >/dev/null; then
+            git fetch --depth=1 origin playtest-builds:refs/remotes/origin/playtest-builds
+          else
+            echo "::error::playtest-builds is missing or cannot be reached; refusing to guess about the saved key"; exit 1
+          fi
+          if [ -z "${KEY_PASSWORD}" ]; then
+            # No secret yet (M5-1c): build and check with a throwaway key, never publish.
+            keytool -genkeypair -keystore "$key" -storepass throwaway -alias shopkeeper -keypass throwaway \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Shopkeeper check only"
+            { echo "KEY_STATE=throwaway"; echo "KEY_PASS=throwaway"; } >> "$GITHUB_ENV"
+            echo "::warning::ANDROID_KEY_PASSWORD is not set: this APK is signed with a throwaway key and will not be published (backlog M5-1c)."
+          elif git cat-file -e origin/playtest-builds:android/shopkeeper.keystore.enc 2>/dev/null; then
+            git show origin/playtest-builds:android/shopkeeper.keystore.enc > "$RUNNER_TEMP/key.enc"
+            openssl enc -d -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 -pass env:KEY_PASSWORD -in "$RUNNER_TEMP/key.enc" -out "$key" \
+              || { echo "::error::The saved key does not open with ANDROID_KEY_PASSWORD. Do not make a new key: builds signed with it would not update her tablet."; exit 1; }
+            { echo "KEY_STATE=kept"; echo "KEY_PASS=from-secret"; } >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore "$key" -storepass:env KEY_PASSWORD -alias shopkeeper -keypass:env KEY_PASSWORD \
+              -keyalg RSA -keysize 4096 -validity 25000 -dname "CN=Shopkeeper,O=bjharbison"
+            openssl enc -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 -salt -pass env:KEY_PASSWORD -in "$key" -out "$RUNNER_TEMP/shopkeeper.keystore.enc"
+            { echo "KEY_STATE=new"; echo "KEY_PASS=from-secret"; } >> "$GITHUB_ENV"
+          fi
+
+      - name: Export the APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/shopkeeper.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: shopkeeper
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ${{ env.KEY_PASS == 'throwaway' && 'throwaway' || secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set +e
+          set -uo pipefail
+          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"0.5.${GITHUB_RUN_NUMBER}\"|" game/export_presets.cfg
+          mkdir -p build
+          ./godot --headless --path game --install-android-build-template --export-debug "Android" "$PWD/$APK" 2>&1 | tee export.log
+          if [ ! -s "$APK" ]; then
+            echo "::error::No APK was produced. Last lines: $(grep -E 'ERROR|error:|FAILED|What went wrong' export.log | tail -5 | tr '\n' ' ')"
+            exit 1
+          fi
+
+      - name: Check the APK (no permissions, right name, both chip families, speech query, signed)
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          # Each tool's output is read into a variable first: under pipefail,
+          # "tool | grep -q" fails now and then on a match (grep leaves early and
+          # the tool dies of a closed pipe; seen 1 time in 6 on a short listing).
+          perms="$("$bt/aapt2" dump permissions "$APK")"
+          # One line is allowed: a private marker AndroidX may add for the app's own use. It grants nothing.
+          perms="$(grep -E "uses-permission" <<<"$perms" | grep -v "${PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)"
+          if [ -n "$perms" ]; then echo "::error::The APK asks for permissions: $perms"; exit 1; fi
+          badging="$("$bt/aapt2" dump badging "$APK")"
+          manifest="$("$bt/aapt2" dump xmltree "$APK" --file AndroidManifest.xml)"
+          listing="$(unzip -l "$APK")"
+          native="$(grep "native-code" <<<"$badging" || true)"
+          grep -q "package: name='${PACKAGE}'" <<<"$badging" || { echo "::error::Wrong package name"; exit 1; }
+          grep -q "arm64-v8a" <<<"$native" || { echo "::error::arm64-v8a missing"; exit 1; }
+          grep -q "armeabi-v7a" <<<"$native" || { echo "::error::armeabi-v7a missing"; exit 1; }
+          grep -q "android.intent.action.TTS_SERVICE" <<<"$manifest" || { echo "::error::The speech query is not in the manifest"; exit 1; }
+          "$bt/apksigner" verify "$APK" || { echo "::error::The APK is not signed"; exit 1; }
+          grep -q "assets/data/items.json" <<<"$listing" || { echo "::error::The data files are not in the APK"; exit 1; }
+          grep -q "assets/config.cfg" <<<"$listing" || { echo "::error::config.cfg is not in the APK"; exit 1; }
+          # Which key signed it. Every published build must carry the same one.
+          certs="$("$bt/apksigner" verify --print-certs "$APK")"
+          cert="$(grep -m1 -i "SHA-256 digest" <<<"$certs" | sed 's/.*: *//' || true)"
+          [ -n "$cert" ] || { echo "::error::Could not read the signing certificate"; exit 1; }
+          echo "CERT_SHA256=$cert" >> "$GITHUB_ENV"
+          if [ "$KEY_STATE" = "kept" ]; then
+            was="$(git show origin/playtest-builds:android/BUILD.txt 2>/dev/null | sed -n 's/^key sha256: *//p' || true)"
+            if [ -n "$was" ] && [ "$was" != "$cert" ]; then
+              echo "::error::This APK is signed with a different key from the last published one; it would not update her tablet. Nothing is published."; exit 1
+            fi
+          fi
+          echo "::notice::APK ok: no permissions, $(du -h "$APK" | cut -f1), version 0.5.${GITHUB_RUN_NUMBER}, key: ${KEY_STATE}"
+
+      - name: Keep the APK with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: shopkeeper-debug-apk
+          path: ${{ env.APK }}
+          retention-days: 14
+
+      - name: Put it on playtest-builds (only when asked, and only with the private key)
+        if: ${{ env.KEY_STATE != 'throwaway' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[apk]'))) }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add pb origin/playtest-builds
+          git -C pb checkout -B playtest-builds
+          mkdir -p pb/android
+          cp "$APK" pb/android/shopkeeper-debug.apk
+          # The encrypted key is written once, the first time, and never replaced.
+          if [ "$KEY_STATE" = "new" ]; then
+            [ -f pb/android/shopkeeper.keystore.enc ] && { echo "::error::A saved key already exists; refusing to replace it"; exit 1; }
+            cp "$RUNNER_TEMP/shopkeeper.keystore.enc" pb/android/shopkeeper.keystore.enc
+          fi
+          printf 'Shopkeeper Android playtest build\nversion: 0.5.%s\nmain commit: %s\nbuilt: %s\nkey sha256: %s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%MZ)" "$CERT_SHA256" > pb/android/BUILD.txt
+          # The branch keeps its own copy of the install guide; keep it true.
+          mkdir -p pb/docs
+          cp docs/INSTALL.md pb/docs/INSTALL.md
+          git -C pb add android docs/INSTALL.md
+          git -C pb commit -q -m "Android playtest build 0.5.${GITHUB_RUN_NUMBER} (main ${GITHUB_SHA::7})"
+          git -C pb push origin playtest-builds
+          echo "::notice::Published: https://github.com/${GITHUB_REPOSITORY}/raw/playtest-builds/android/shopkeeper-debug.apk"
