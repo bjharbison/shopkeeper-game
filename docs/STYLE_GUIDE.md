@@ -107,7 +107,7 @@ Back to front. Lower rows never draw over higher ones.
 | 3b | the hint's halo, on turns that have a `Turn` (counting and later orders): a soft yellow blob behind the right thing, `Style.HINT_HALO`, alpha `HINT_HALO_SOFT` / `HINT_HALO_STRONG`, `HINT_HALO_SIZE` × the thing's height; the thing itself is never tinted there (M3-2) | scene |
 | 4 | shelf things | sprites |
 | 5 | customer's shadow, then the customer | scene, sprite |
-| 6 | counter, till and coins | scene |
+| 6 | till and coins. (The counter itself is drawn by `ShelfBoards` in layer 2, under the shelf things, and a customer stands above it; M4-2b clips the shopkeeper at the counter's back edge for that reason. Noted 2026-12-27; no code changed.) | scene |
 | 7 | order bubble | `OrderBubble` |
 | 8 | the carried thing's shadow, then the carried thing | scene |
 | 9 | confetti; the attract dim and the shopkeeper | scene |
