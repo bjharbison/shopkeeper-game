@@ -105,6 +105,8 @@ class ThemeCard extends Node2D:
 
 
 var _started := false
+var _skip_delta := false
+var _invite_held := false   ## the first invitation waits for the device voice (M5-2a §4.4)
 var _corner: CornerHold
 var _fill: ColorRect
 var _bg: Sprite2D
@@ -175,19 +177,46 @@ func _ready() -> void:
 	else:
 		_hub = InputHub.ensure(get_tree())
 		_hub.drain()
+	_hub.went_away.connect(_on_went_away)
 
 	get_viewport().size_changed.connect(_on_screen_resized)
 	_on_screen_resized()
 
 	if not _fixture_state.is_empty():
 		apply_fixture(_fixture_state)
+	elif _audio.speech_warming():
+		# On a tablet the speech engine wakes in the background: asked now, the
+		# line would be silent. The buttons are live meanwhile (at most 4 s).
+		_invite_held = true
 	else:
 		_invite()
+
+
+func _exit_tree() -> void:
+	if _hub != null and is_instance_valid(_hub) and _hub.went_away.is_connected(_on_went_away):
+		_hub.went_away.disconnect(_on_went_away)
+
+
+## The app left the screen (docs/specs/M5-2a.md): nothing goes on talking. A
+## finger still down starts nothing later: only a fresh press edge acts here.
+func _on_went_away() -> void:
+	_audio.stop_speech()
 
 
 func _process(delta: float) -> void:
 	queue_redraw()   # keep the single target pulsing
 	_animate_idle()
+	if _hub.is_away():
+		_hub.drain()   # no clocks while away: no invitation said to an empty room
+		_skip_delta = true
+		return
+	if _skip_delta:
+		_skip_delta = false
+		delta = 0.0
+	if _invite_held and not _audio.speech_warming():
+		_invite_held = false
+		_quiet = 0.0
+		_invite()
 	var press := _first_press(_hub.last().down, _hub.drain())
 	var p := _hub.last()
 	if _corner != null and _corner.update(p.x, p.y, p.down, delta):
@@ -268,6 +297,7 @@ func _on_press(at: Vector2) -> void:
 
 
 func _choose(i: int) -> void:
+	_invite_held = false   # she has already chosen
 	_chosen = i
 	_since_choice = 0.0
 	SessionState.theme_id = _shown[i]

@@ -65,6 +65,17 @@ func reset() -> void:
 	_was_down = false
 
 
+## Let go of a held thing without delivering it and without a signal: the
+## caller sends it home (docs/specs/M5-2a.md). Returns the slot, -1 when empty.
+## The press in progress is forgotten, so its lift does nothing.
+func cancel() -> int:
+	var slot := _held
+	_held = -1
+	_was_down = false
+	_press_touched_item = true
+	return slot
+
+
 ## These sources cannot be grabbed; [] clears. A held item is never dropped by
 ## this call. A point inside only blocked hit boxes is empty space.
 func set_blocked(slots: PackedInt32Array) -> void:

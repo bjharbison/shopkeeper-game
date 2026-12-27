@@ -34,53 +34,121 @@ class SpeechBackend extends RefCounted:
 	func stop() -> void:
 		pass
 
+	## True while a voice may still turn up and none may be asked for yet
+	## (docs/specs/M5-2a.md §4.4). Never causes a look.
+	func warming() -> bool:
+		return false
 
-## The device's built-in text-to-speech. Looks for a voice once; with no voice
-## it reports unavailable and never touches the speech engine again (under xvfb
-## the feature exists but has no voices, and speaking would log errors).
+
+## The device's built-in text-to-speech. Looks for a voice at the first ask; on a
+## tablet not before the process is four seconds old, and again every two
+## seconds while none is found (the engine wakes in the background), at most 15
+## times. On a desktop one look is all there is: with no voice it reports
+## unavailable and never touches the speech engine again (under xvfb the feature
+## exists but has no voices, and speaking would log errors).
 class DeviceSpeech extends SpeechBackend:
+	const VOICE_RETRY_SECONDS := 2.0
+	const VOICE_RETRY_LIMIT := 15            ## 30 seconds in all; after that, silent for this run
+	const FIRST_LOOK_AFTER_SECONDS := 4.0    ## on a tablet only: no look before the process is this old
+
 	var _voice_id := ""
+	var _voice_hint := ""
 	var _volume := 80
 	var _utterance := 0
 	var _on_done: Callable = Callable()
+	var _clock: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
+	var _voices: Callable = _device_voices
+	var _is_tablet: bool = OS.has_feature("mobile")
+	var _looks := 0
+	var _last_look := 0.0
+	var _callbacks_set := 0                  ## tests
 
 	func _init(voice_hint: String = "", volume: int = 80) -> void:
 		_volume = clampi(volume, 0, 100)
+		_voice_hint = voice_hint
+
+	## The device's voices; [] when the machine or the project has no speech.
+	static func _device_voices() -> Array:
 		if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-			return
+			return []
 		if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
-			return
-		_voice_id = _pick_voice(DisplayServer.tts_get_voices(), voice_hint)
+			return []
+		return DisplayServer.tts_get_voices()
+
+	## The one place that asks for voices.
+	func _look(now_s: float) -> void:
+		_looks += 1
+		_last_look = now_s
+		_voice_id = _pick_voice(_voices.call(), _voice_hint)
 		if _voice_id == "":
 			return
+		_callbacks_set += 1
 		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _utterance_over)
 		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _utterance_over)
 
-	## Preferred name among English voices, else first English, else first of any.
+	func _may_look(now_s: float) -> bool:
+		if not _is_tablet:
+			return _looks == 0
+		if now_s < FIRST_LOOK_AFTER_SECONDS or _looks >= VOICE_RETRY_LIMIT:
+			return false
+		return _looks == 0 or now_s - _last_look >= VOICE_RETRY_SECONDS
+
+	static func _is_english(v: Dictionary) -> bool:
+		return str(v.get("language", "")).to_lower().begins_with("en")
+
+	static func _rank(v: Dictionary) -> int:
+		var lang := str(v.get("language", "")).to_lower().replace("-", "_")
+		return 0 if lang.begins_with("en_us") else (1 if lang.begins_with("en_gb") else 2)
+
+	static func _before(a: Dictionary, b: Dictionary) -> bool:
+		var ra := _rank(a)
+		var rb := _rank(b)
+		if ra != rb:
+			return ra < rb
+		return str(a.get("id", "")) < str(b.get("id", ""))
+
+	## Offline first, the same one every time (docs/specs/M5-2a.md §4.2).
 	static func _pick_voice(voices: Array, voice_hint: String) -> String:
-		var english: Array = []
+		var pool: Array = []
 		for v in voices:
-			if str(v.get("language", "")).to_lower().begins_with("en"):
-				english.append(v)
+			if _is_english(v):
+				pool.append(v)
 		var hint := voice_hint.strip_edges().to_lower()
 		if hint != "":
-			for v in english:
-				if str(v.get("name", "")).to_lower().contains(hint):
-					return str(v.get("id", ""))
-		if not english.is_empty():
-			return str(english[0].get("id", ""))
-		if not voices.is_empty():
-			return str(voices[0].get("id", ""))
-		return ""
+			var hinted: Array = []
+			for v in pool:
+				if str(v.get("name", "")).to_lower().contains(hint) or str(v.get("id", "")).to_lower().contains(hint):
+					hinted.append(v)
+			if not hinted.is_empty():
+				pool = hinted
+		if pool.is_empty():
+			pool = voices.duplicate()
+		var local: Array = []
+		for v in pool:
+			if not (str(v.get("id", "")).to_lower().contains("network") or str(v.get("name", "")).to_lower().contains("network")):
+				local.append(v)
+		if not local.is_empty():
+			pool = local
+		if pool.is_empty():
+			return ""
+		pool.sort_custom(_before)
+		return str(pool[0].get("id", ""))
 
 	func set_volume(volume: int) -> void:
 		_volume = clampi(volume, 0, 100)
 
+	func warming() -> bool:
+		return _is_tablet and _voice_id == "" and float(_clock.call()) < FIRST_LOOK_AFTER_SECONDS
+
 	func available() -> bool:
+		if _voice_id == "":
+			var now := float(_clock.call())
+			if _may_look(now):
+				_look(now)
 		return _voice_id != ""
 
 	func speak(text: String, pitch: float, rate: float, on_done: Callable) -> void:
-		if not available():
+		if _voice_id == "":
 			if on_done.is_valid():
 				on_done.call_deferred()
 			return
@@ -90,7 +158,7 @@ class DeviceSpeech extends SpeechBackend:
 
 	func stop() -> void:
 		_on_done = Callable()
-		if available():
+		if _voice_id != "":
 			DisplayServer.tts_stop()
 
 	func _utterance_over(id: int) -> void:
@@ -158,6 +226,7 @@ var _current: Dictionary = {}     # the line being spoken; empty when idle
 var _token := 0                   # identifies the current line to late callbacks
 var _line_age := 0.0
 var _log: Array = []
+var _cue_log: PackedStringArray = []   ## every cue asked for (tests)
 
 
 func config(cfg: GameConfig) -> void:
@@ -199,6 +268,9 @@ func play(cue: String) -> void:
 	if not _CUES.has(cue):
 		push_warning("ShopAudio: unknown cue '%s'" % cue)
 		return
+	_cue_log.append(cue)
+	if _cue_log.size() > _LOG_CAP:
+		_cue_log.remove_at(0)
 	var stream := AssetLibrary.sfx(_CUES[cue])
 	if stream == null:
 		return
@@ -279,6 +351,12 @@ func stop_speech() -> void:
 
 
 ## Use this voice instead of the device's (tests). Call before or after _ready.
+## The device voice may still be on its way and must not be asked for yet
+## (docs/specs/M5-2a.md §4.4): the title holds its first invitation meanwhile.
+func speech_warming() -> bool:
+	return _tts_on and _speech_backend().warming()
+
+
 func set_speech_backend(b: SpeechBackend) -> void:
 	_backend = b
 
@@ -293,6 +371,10 @@ func set_clip_lookup(lookup: Callable) -> void:
 ## { slug, text, backend ("clip" | "tts" | "none"), customer }.
 func spoken_log() -> Array:
 	return _log.duplicate(true)
+
+
+func cue_log() -> PackedStringArray:
+	return _cue_log.duplicate()
 
 
 func clear_spoken_log() -> void:

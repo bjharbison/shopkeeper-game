@@ -38,6 +38,7 @@ var tts_volume: int = 80        ## device speech volume, 0..100
 # --- [session] (attract / exit) ---
 var attract_idle_seconds: float = 20.0      ## idle seconds before the attract pause
 var parent_exit_hold_seconds: float = 3.0   ## top-right-corner hold to quit (hidden)
+var screen_awake_seconds: float = 180.0     ## quiet seconds before the tablet may sleep; 0 = never (docs/specs/M5-2a.md)
 
 const _VALID_MODES := ["drag", "tap_tap"]
 ## Every kind of order the game knows (M3-3 and M3-7 build the rest).
@@ -67,6 +68,7 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
 	help_clear_after = clampi(int(cfg.get_value("session", "help_clear_after", help_clear_after)), 2, 5)
 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
+	screen_awake_seconds = AwakeClock.clamp_seconds(float(cfg.get_value("session", "screen_awake_seconds", screen_awake_seconds)))
 
 	order_skills = _as_skills(cfg.get_value("learning", "order_skills", order_skills))
 	fixed_level = clampi(int(cfg.get_value("learning", "fixed_level", fixed_level)), 0, 4)
@@ -96,6 +98,7 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"help_clear_after": help_clear_after = clampi(int(overrides[key]), 2, 5)
 			"attract_idle_seconds": attract_idle_seconds = float(overrides[key])
 			"parent_exit_hold_seconds": parent_exit_hold_seconds = float(overrides[key])
+			"screen_awake_seconds": screen_awake_seconds = AwakeClock.clamp_seconds(float(overrides[key]))
 			"voice_speed": voice_speed = clampf(float(overrides[key]), 0.5, 2.0)
 			"tts": tts = _as_bool(overrides[key])
 			"tts_voice": tts_voice = str(overrides[key]).strip_edges()

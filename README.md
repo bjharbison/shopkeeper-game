@@ -11,7 +11,7 @@ Android app later.
 **Status: v1 is code-complete with placeholder art.** Phase 3 (this) added the
 packaging and polish around the Phase 2 loop: a title screen with a big start
 target, a closing screen with a replay target, a 20-second attract/"come and
-play" pause, a hidden parent-exit gesture, landscape lock, the full Mac
+play" pause, a hidden parent-exit gesture, landscape (either way up), the full Mac
 asset-generation tooling, and an asset-swap seam so real art/voice drop in with
 **zero code change**. Item pictures, the shop backgrounds, the ten customers, the coin
 and the shopkeeper are drawn in the chosen style; sound is still placeholder; the remaining v1 work — generating the real art and voice on the
@@ -23,7 +23,7 @@ contract.
 
 ```
 game/                 # the Godot 4 project (open THIS folder in Godot)
-  project.godot       # main scene = scenes/boot.tscn; landscape-locked; SFX/Voice buses
+  project.godot       # main scene = scenes/boot.tscn; landscape either way up; gl_compatibility renderer; Back never quits; SFX/Voice buses
   config.cfg          # ALL difficulty / layout knobs, no code (see below)
   export_presets.cfg  # Windows Desktop and Linux exports (checkpoint builds; docs/INSTALL.md)
   audio_bus_layout.tres
@@ -131,7 +131,7 @@ docs/
    on the desktop and on the Spectre's touchscreen.
 4. **Full-screen for the real thing.** For a play session, run full-screen
    (Project → Project Settings → Display, or press the OS full-screen key). The
-   layout is authored 16:9 and locked to landscape; on any other shape (4:3 to
+   layout is authored 16:9 and always landscape (on a tablet, either way up); on any other shape (4:3 to
    21:9) the 16:9 stage is centered and the background runs to every edge.
 
 **Parent exit:** to quit during play, **press and hold the extreme top-right
@@ -142,6 +142,10 @@ button) so a 4-year-old can't trigger or discover it. Tune the hold time with
 **Attract pause:** after ~20 seconds with no touch the game dims and the
 shopkeeper waves ("come and play"); the next touch resumes instantly. Tune with
 `attract_idle_seconds`.
+
+**On a tablet:** Back does nothing; Home stops the voice and sends a carried thing
+home, and coming back the customer asks once more; the screen may sleep after
+`screen_awake_seconds` without a touch (see `docs/PLAYTEST.md`, "On a tablet").
 
 > **Play-test note:** the whole build is validated headless (see "Run the tests
 > headless"), but the *feel* — drag thresholds, hit-box size, pacing for a
@@ -168,6 +172,7 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `idle_repeat_seconds` | `8` | quiet seconds before the start screen says "Let's open a shop!" again, and before the customer asks again; twice this and the right thing wiggles (3..60) |
 | `[session]` | `help_clear_after` | `3` | wrong tries in one turn before the other things step back (2..5) |
 | `[session]` | `attract_idle_seconds` | `20` | quiet seconds before the attract pause; never less than 2.5 × `idle_repeat_seconds` |
+| `[session]` | `screen_awake_seconds` | `180` | quiet seconds before a tablet may dim and sleep; a touch brings the game back (30..3600; 0 = never) |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
 | `[learning]` | `order_skills` | `find,count` | which kinds of order customers make: `find` (one named thing) is always on; `count` = "Can I have three apples, please?" (every other customer, never the last). Missing key = `find` alone |
 | `[learning]` | `fixed_level` | `0` | 0 = the game picks the level (level 1 until M3-8); 1..4 = every kind of order at that level, for a grown-up trying things out |
@@ -340,7 +345,7 @@ It imports the project, runs the headless unit suite
 (`game/test/run_tests.gd`), lets the bot play a whole session in every shop
 (see above), then runs the pack check (below). Exit code is `0` only when every
 assertion passes, every bot line is `BOT ok` and the last line is `PACK ok`
-(**1254 assertions** as of 2026-12-25, after M3-2). Any `SCRIPT ERROR` in any step also
+(**1381 assertions** as of 2026-12-26, after M5-2a). Any `SCRIPT ERROR` in any step also
 makes it red, as does a suite that never prints its `== N passed, 0 failed ==`
 line: Godot carries on after a test section dies of a script error, so without
 this a section that stopped early could still end `0 failed` (M3-14).

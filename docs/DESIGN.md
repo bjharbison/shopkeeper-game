@@ -40,6 +40,13 @@ again after `idle_repeat_seconds` and the right item wiggles after twice that
 difficulty knob — hit-box size, round count, items on shelf, voice speed — lives
 in `config.cfg`, never in code.
 
+On a tablet, Back does nothing (it never quits and never makes a sound), and Home
+stops the voice and sends a carried thing back to its shelf, never delivering
+it; coming back, the shop is where she left it and the customer asks once more.
+Nothing moves while the game is away. The screen may sleep after three quiet
+minutes (`screen_awake_seconds`); a touch brings the game back
+(`docs/specs/M5-2a.md`).
+
 ## Architecture: one seam
 
 The only code that knows about hardware is the input layer. Everything above the
@@ -71,7 +78,9 @@ press; a finger still down from the previous screen does nothing until it lifts.
 
 ## Technology
 
-Engine is Godot 4 with GDScript for the game. Python is reserved for the asset
+Engine is Godot 4 with GDScript for the game, drawn everywhere (desktop, tablet,
+cloud screenshots) by the OpenGL "Compatibility" renderer (`gl_compatibility`).
+Landscape, either way up. Python is reserved for the asset
 pipeline and the future pose tracker. Art is pre-rendered PNGs (placeholder
 shapes until Brian's Mac ComfyUI pipeline replaces them wholesale). Voice lines
 are pre-rendered audio, one voice per character.

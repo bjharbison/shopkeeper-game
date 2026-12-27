@@ -25,6 +25,7 @@ var _stage: Rect2 = Rect2(0, 0, 1920, 1080)   ## where the stage is, in event co
 var _active_index: int = -1               ## finger index that owns the pointer, -1 = none
 var _queue: Array[InputProvider.Pointer] = []   ## waiting for poll(), oldest first
 var _last_is_move: bool = false           ## the newest queued sample is a drag move
+var _last_pos: Vector2 = Vector2.ZERO     ## the owner's last position, in event coordinates
 
 
 func _init(viewport_size: Vector2 = Vector2(1920, 1080)) -> void:
@@ -66,6 +67,7 @@ func _handle_touch(index: int, position: Vector2, pressed: bool) -> void:
 	if pressed:
 		if _active_index == -1:
 			_active_index = index          # first finger wins
+			_last_pos = position
 			_emit(position, true, false)
 		# a second finger while one is already down: ignored
 	else:
@@ -76,7 +78,19 @@ func _handle_touch(index: int, position: Vector2, pressed: bool) -> void:
 
 func _handle_drag(index: int, position: Vector2) -> void:
 	if index == _active_index:
+		_last_pos = position
 		_emit(position, true, true)
+
+
+## The app is leaving the screen (docs/specs/M5-2a.md): if a finger owns the
+## pointer, queue a lift at its last position and forget the owner. A finger
+## still on the glass is ignored until it has lifted and pressed again (its
+## drags and its lift match no owner; a press always starts fresh).
+func release_all() -> void:
+	if _active_index == -1:
+		return
+	_emit(_last_pos, false, false)
+	_active_index = -1
 
 
 ## Queue one sample. A move replaces a move still waiting; a press or a lift is

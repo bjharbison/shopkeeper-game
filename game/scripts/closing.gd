@@ -57,6 +57,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	queue_redraw()
 	_hub.drain()
+	if _hub.is_away():
+		return
 	var p := _hub.last()
 	if _corner != null and _corner.update(p.x, p.y, p.down, delta):
 		get_tree().quit()

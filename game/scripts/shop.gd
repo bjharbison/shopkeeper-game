@@ -67,6 +67,7 @@ var _select: Select
 var _hub: InputHub
 ## A finger still down from the previous scene is ignored until it lifts.
 var _ignore_until_up := false
+var _skip_delta := false     ## the next frame's delta is the time away: do not count it
 
 var _attract: Attract
 var _corner: CornerHold
@@ -219,6 +220,8 @@ func _ready() -> void:
 		_hub = InputHub.ensure(get_tree())
 		_hub.drain()
 		_ignore_until_up = _hub.last().down
+	_hub.went_away.connect(_on_went_away)
+	_hub.came_back.connect(_on_came_back)
 	get_viewport().size_changed.connect(_on_screen_resized)
 	_on_screen_resized()
 	if not _fixture_state.is_empty():
@@ -380,8 +383,73 @@ func bot_observe() -> Dictionary:
 	}
 
 
+func _exit_tree() -> void:
+	if _hub != null and is_instance_valid(_hub):
+		if _hub.went_away.is_connected(_on_went_away):
+			_hub.went_away.disconnect(_on_went_away)
+		if _hub.came_back.is_connected(_on_came_back):
+			_hub.came_back.disconnect(_on_came_back)
+
+
+# ------------------------------------------------- Home and back (docs/specs/M5-2a.md)
+## The app left the screen: nothing goes on talking, and a carried thing goes
+## home quietly, never delivered by the lift the system makes up.
+func _on_went_away() -> void:
+	_audio.stop_speech()
+	var slot := _select.cancel()
+	_select.reset()
+	if slot >= 0:
+		_set_drop_highlight(false, false)
+		_held_slot = -1
+		if slot < _shelf_sprites.size():
+			_return_to_slot(slot, false)
+	_hub.drain()   # the lift release_all() queued, and anything before it
+	_ignore_until_up = _hub.last().down
+	_press_down = _hub.last().down
+	# Everything stands still while she is away: this node's tweens and its
+	# children stop with it, so no hand-over in flight says a line or plays a
+	# sound to an empty room (Android goes on drawing frames until onStop).
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _on_came_back() -> void:
+	process_mode = Node.PROCESS_MODE_INHERIT
+	_skip_delta = true
+	# A lift that arrived while away was drained unseen: read the finger again.
+	_hub.drain()
+	_ignore_until_up = _hub.last().down
+	_press_down = _hub.last().down
+	# A counted hand-over was waiting for lines that went_away dropped.
+	_pump_waits()
+	# Coming back is a fresh start for the quiet clocks: the order is about to
+	# be said, so the quiet repeat must not say it again a moment later.
+	_help.reset()
+	if not _attract.is_attracting():
+		_attract.notice_activity()
+	_welcome_back()
+
+
+## The order once more, with the bubble's pulse: on coming back, and on waking
+## from the attract pause. Nothing during a hand-over or the attract pause.
+func _welcome_back() -> void:
+	if _busy or _attract.is_attracting() or _prompt.is_empty():
+		return
+	_audio.say_once(_prompt.line_slug, _customer_no)
+	_bubble.pulse()
+
+
 # ---------------------------------------------------------------- per-frame pump
 func _process(delta: float) -> void:
+	if _hub.is_away():
+		# Nothing runs while she is away: no clocks, no gestures. A thing sent
+		# home still settles upright (a desktop that only lost focus).
+		_hub.drain()
+		_animate_depth(delta)
+		return
+	if _skip_delta:
+		# The first frame after coming back carries the whole time away.
+		_skip_delta = false
+		delta = 0.0
 	_pump_provider(delta)
 	_pump_waits()
 	_animate_idle(delta)
@@ -449,9 +517,7 @@ func _pump_provider(delta: float) -> void:
 			if resumed:
 				_ignore_until_up = p.down
 				# Waking says the order once more, with the bubble's pulse.
-				if not _busy and not _prompt.is_empty():
-					_audio.say_once(_prompt.line_slug, _customer_no)
-					_bubble.pulse()
+				_welcome_back()
 			# Feed the gesture machine only during live play: not while the
 			# success celebration runs, not while attracting, and not on the
 			# sample that just woke us from attract.

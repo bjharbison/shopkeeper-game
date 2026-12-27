@@ -101,6 +101,11 @@ is spoken, not while she holds something. Raise it if the repeats annoy her; the
 attract pause then waits at least two and a half times this, so the wiggle
 always comes first.
 
+**`screen_awake_seconds`** — default `180`, range `30`–`3600`, `0` = never. After
+this many seconds with no touch the tablet may dim and sleep as it usually does;
+touching it brings the game back where it was (in the attract pause). Only a
+tablet acts on it.
+
 **`help_clear_after`** — default `3`, range `2`–`5`. Wrong tries in one turn
 before the other things shrink, fade and cannot be picked up, so only the right
 one is left to hand over. She still makes the delivery herself.
@@ -128,14 +133,29 @@ Recorded clips, once they exist, play at their own speed and ignore this knob.
 **`tts`** — default `"on"`. `"off"` silences the device speech (recorded clips
 still play).
 
-**`tts_voice`** — default `""` (the first English voice the device offers). Put
-part of a voice name here to prefer it, for example `"Samantha"` or `"Zira"`.
+**`tts_voice`** — default `""`: an offline English voice, US first, then British,
+the same one every time the game opens (a voice that needs the internet is never
+picked when another will do). Put part of a voice name or id here to prefer it,
+for example `"Samantha"`, `"Zira"` or `"rjs"`.
 
 **`tts_volume`** — default `80`, range `0`–`100`. Loudness of the device speech.
 
 If the customers are silent: the device has no speech voice installed. On
 Windows add one under Settings → Time & language → Speech; on Linux install
 `speech-dispatcher` and a voice. The game plays fine without one.
+
+## On a tablet
+
+Back (the button or a swipe in from the edge) does nothing: it never quits and
+never makes a sound. Home stops the voice at once and sends anything she was
+carrying back to its shelf; when she comes back the shop is where she left it,
+and the customer asks once more. The picture turns with the tablet (either
+landscape way up, when auto-rotate is on), never portrait. The speech engine
+wakes a few seconds after the app opens, so "Let's open a shop!" can come up to
+four seconds after the buttons; if no voice turns up, the game keeps looking for
+half a minute and shows every order as a picture meanwhile. The tablet may sleep
+after `screen_awake_seconds` without a touch. To quit, hold the top-right corner
+(as on a computer).
 
 ## A good first session
 

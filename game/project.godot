@@ -13,6 +13,7 @@ config/name="Shopkeeper"
 config/description="A touch-based kids' game. Phase 3: code-complete v1 with placeholder art — title/closing screens, attract pause, parent-exit, asset-swap seam, Mac asset tooling."
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4")
+config/quit_on_go_back=false
 
 [display]
 
@@ -20,9 +21,15 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-; Landscape locked: the shop is authored 16:9 and never rotates (on the Spectre,
-; a tablet, or a future Android build).
-window/handheld/orientation="landscape"
+; Landscape, either way up (4 = sensor landscape): the shop is authored 16:9 and
+; is never shown in portrait; on a tablet it turns with the tablet when
+; auto-rotate is on (docs/specs/M5-2a.md).
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 
 [input_devices]
 

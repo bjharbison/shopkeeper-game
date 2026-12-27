@@ -20,7 +20,18 @@ extends Node
 const NODE_NAME := "InputHub"
 const DEFAULT_RECORD_PATH := "user://tuning_session.jsonl"
 
+## The window, as the game hears it (docs/specs/M5-2a.md §2).
+signal back_pressed            ## Android Back (button or edge swipe)
+signal went_away               ## the app left the screen: Home, recents, screen off
+signal came_back               ## it is in front again
+
 static var _instance: InputHub = null
+
+var _away := false
+var _awake: AwakeClock = null
+var _keep_on := true                       ## what the screen was last told
+var _screen_keeper: Callable = Callable()  ## tests put a recorder here
+var _force_mobile := false                 ## tests: act as on a tablet
 
 var _provider: InputProvider = null
 var _last: InputProvider.Pointer = InputProvider.Pointer.new(0.0, 0.0, 0.0, false, true)
@@ -61,6 +72,7 @@ static func shutdown() -> void:
 static func _create(tree: SceneTree) -> InputHub:
 	var hub := InputHub.new()
 	hub.name = NODE_NAME
+	hub._awake = AwakeClock.new(GameConfig.new().load_from("res://config.cfg").screen_awake_seconds)
 	# Scenes call this from _ready, while the root may still be setting up its
 	# children, so the hub joins the tree at the end of the frame. drain() and
 	# last() work before then; only live touch events need it in the tree.
@@ -121,6 +133,9 @@ func drain() -> Array:
 	var p: InputProvider.Pointer = _provider.poll()
 	while p != null:
 		out.append(p)
+		if p.down and _awake != null:
+			_awake.touched()
+			_tell_screen()
 		if p.down and not was_down:
 			_pressed = true
 		was_down = p.down
@@ -142,6 +157,65 @@ func pressed_this_frame() -> bool:
 func _ready() -> void:
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_on_viewport_resized()
+
+
+func _process(delta: float) -> void:
+	if _awake != null:
+		_awake.tick(delta)
+		_tell_screen()
+
+
+## Tell the screen only when keep_on() changes, and only on a tablet.
+func _tell_screen() -> void:
+	var want := _awake.keep_on()
+	if want == _keep_on:
+		return
+	_keep_on = want
+	if not (_force_mobile or OS.has_feature("mobile")):
+		return
+	if _screen_keeper.is_valid():
+		_screen_keeper.call(want)
+	else:
+		DisplayServer.screen_set_keep_on(want)
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			back_pressed.emit()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_leave()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_return()
+
+
+func is_away() -> bool:
+	return _away
+
+
+## Tests have no window.
+func notify_for_test(what: int) -> void:
+	_notification(what)
+
+
+func _leave() -> void:
+	if _away:
+		return
+	_away = true
+	var tp := _touch_provider()
+	if tp != null:
+		tp.release_all()
+	went_away.emit()
+
+
+func _return() -> void:
+	if not _away:
+		return
+	_away = false
+	if _awake != null:
+		_awake.touched()   # the first frame back carries the time away as its delta
+		_tell_screen()
+	came_back.emit()
 
 
 func _input(event: InputEvent) -> void:
