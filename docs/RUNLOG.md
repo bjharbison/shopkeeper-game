@@ -720,3 +720,23 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Waiting on Brian:** M5-1c, two steps: the secret `ANDROID_KEY_PASSWORD`, and default branch → `main`. Without the secret tonight's build is checked but no APK is published. M5-1d (where later builds are kept), not urgent. Still open: freeze the ComfyUI style stem when he first runs it.
 - **Progress:** 36 of 64 backlog items done.
 - **Next:** Build run takes M5-2b (the APK), then M3-3. Tomorrow's Design run reads the playtest notes and the Actions result, then re-reads `M4-3`, `M4-4` and `M4-5`.
+
+## 2026-12-27 — Build run
+
+- **Item:** M5-2b (an APK Brian can install, `docs/specs/M5-2b.md`). On `main`: 6803a4f. Suite 1381 → 1422 assertions, green.
+- **Start state:** `main` green (1381), every `run/*` branch merged. `add_repo` was not offered; used the clone in the working directory, which has push access. Godot 4.4.1 from the GitHub release.
+- **How:** the workflow file was pushed alone on the run branch first, to learn early whether a run may push under `.github/workflows/`: accepted, so no step-5 fallback. Then the M5-2b test section, seen red (no Android preset, and the M2-7 exclude-filter check), then the preset (all three presets exclude `test/*,addons/*`; the M2-7 comparison changed to match, as the spec says), the plugin, the three `project.godot` lines, `game/.gitignore`, `tools/gen_sprites.sh --icon`, `tests.yml` on `tools/run_tests.sh`, and the docs (INSTALL "Android tablet", README, DESIGN, ARCHITECTURE D8 and §2.9).
+- **Result on GitHub:** "Android build" run 1 on `6803a4f` **green on its first try**: `APK ok: no permissions, 57M, version 0.5.1, key: throwaway`. **Not published:** `ANDROID_KEY_PASSWORD is not set` (M5-1c). Tests on CI green too, now through `tools/run_tests.sh`.
+- **Calls made and why:**
+  - **M5-2b counted done** without a published APK: the spec's acceptance allows exactly this ("green with the not-published warning … the report says M5-1c is what is left"). Publishing is one `[apk]` push by a later run once the secret exists; noted in the backlog, not a new item.
+  - **Five stripes kept** on the icon: looked at at 432, 192 and 48 px; the awning still reads as red and white stripes at 48.
+  - The permission test reads only boolean `permissions/*` options (its first version hit a script error comparing the array `custom_permissions` with `true`; the guard of M3-14 caught it).
+- **Budget (spec, "Built early"):** repo about 67 MB; the first published APK adds about 57 MB; the 300 MB rule is passed at the next desktop checkpoint after it (M3-11). Where builds go after the first APK is Brian's call (M5-1d); no second APK is published before he has chosen.
+- **Child fit:** nothing in play changes. The APK asks for no permission (checked by machine on every build), and the icon is a picture with no words.
+- **Failed:** nothing.
+- **Bot (on `main`):** `BOT ok theme=fruit_stand seed=1 mode=drag rounds=10/10 wrong=1 actions=16 game_seconds=27.6 max_idle=1.7` · `BOT ok theme=fruit_stand seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=29 game_seconds=37.9 max_idle=3.1` · bakery, toy_shop, pet_shop the same rounds, wrong tries and actions in both modes · `BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=0 actions=16 game_seconds=27.6 max_idle=1.7` · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=31 game_seconds=39.8 max_idle=3.1`. Ten of ten finished. `PACK ok data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/459 config=yes`.
+- **Screenshot:** no game screen changed (the title fixture is byte-identical with its baseline); the picture sent is the new launcher icon, `game/assets/icon/icon_192.png`.
+- **Waiting on Brian:** M5-1c, the secret `ANDROID_KEY_PASSWORD` (and default branch → `main`). It is now the only step between her and the tablet. M5-1d (where builds after the first APK go). M3-16 once the APK is out.
+- **Progress:** 37 of 64 backlog items done.
+- **Next:** tomorrow's Design run reads the playtest notes and checks whether the secret has appeared (a throwaway-key warning on the next Android build means not yet), then re-reads `M4-3`, `M4-4` and `M4-5`. Next Build run: the `[apk]` publish if the secret exists, then M3-3.
+
