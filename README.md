@@ -25,7 +25,8 @@ contract.
 game/                 # the Godot 4 project (open THIS folder in Godot)
   project.godot       # main scene = scenes/boot.tscn; landscape either way up; gl_compatibility renderer; Back never quits; SFX/Voice buses
   config.cfg          # ALL difficulty / layout knobs, no code (see below)
-  export_presets.cfg  # Windows Desktop and Linux exports (checkpoint builds; docs/INSTALL.md)
+  export_presets.cfg  # Windows Desktop, Linux and Android exports (checkpoint builds; docs/INSTALL.md)
+  addons/shopkeeper_android/  # editor-only export plugin: the speech-engine query in the APK manifest (docs/specs/M5-2b.md)
   audio_bus_layout.tres
   input/              # the portable input seam (Phase 1)
     input_provider.gd # InputProvider + Pointer data class
@@ -100,13 +101,16 @@ tools/                # Mac-side asset pipeline (NOT run on the console)
   make_placeholders.py# regenerate the placeholder art + beeps (Phase 2 stand-in)
   pyproject.toml      # uv; dependencies for tools/ ONLY
 CLAUDE.md             # hard boundaries for anyone (or any run) working in this repo
+.github/workflows/
+  tests.yml           # CI: tools/run_tests.sh on every push to main and every PR
+  android.yml         # builds and checks the tablet APK; publishes it to playtest-builds on "[apk]" (docs/specs/M5-2b.md)
 docs/
   ARCHITECTURE.md     # how the code fits together today, and the changes v1.0 needs
   LEARNING.md         # what a 4-5 year old can do, the skills ladder, wording rules for spoken lines
   ART_STYLE.md        # the three art styles compared; Brian picked B with A's motion (pictures in screenshots/art-bakeoff/)
   STYLE_GUIDE.md      # the chosen style in numbers: colour, line, light, shadows, motion, asset sizes, ComfyUI words
   DESIGN.md           # what is built today + asset naming contract
-  INSTALL.md          # how to run a checkpoint build from the playtest-builds branch
+  INSTALL.md          # how to run a checkpoint build from the playtest-builds branch, and the tablet APK ("Android tablet")
   PLAYTEST.md         # knob-by-knob tuning guide for the Spectre play-test
   PLAYTEST_NOTES.md   # what happened when a child played; Brian's decisions
   BACKLOG.md          # the work queue to v1.0

@@ -12,3 +12,6 @@ export.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# The Android build template the export unpacks (about 200 MB); never committed.
+android/

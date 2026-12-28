@@ -14,6 +14,7 @@ config/description="A touch-based kids' game. Phase 3: code-complete v1 with pla
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4")
 config/quit_on_go_back=false
+config/icon="res://assets/icon/icon_192.png"
 
 [display]
 
@@ -30,6 +31,9 @@ window/handheld/orientation=4
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+; The Android export refuses to start without this (docs/specs/M5-2b.md). It
+; changes no picture: every sprite is imported lossless.
+textures/vram_compression/import_etc2_astc=true
 
 [input_devices]
 
@@ -46,3 +50,7 @@ general/text_to_speech=true
 
 ; Default input provider when no --provider CLI arg is given: touch | replay
 input/provider="touch"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/shopkeeper_android/plugin.cfg")

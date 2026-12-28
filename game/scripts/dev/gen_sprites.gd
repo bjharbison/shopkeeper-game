@@ -19,6 +19,9 @@ extends SceneTree
 ##   --extras       paint the coin (coin.png, 96x96) and the shopkeeper
 ##                  (shopkeeper.png, 300x420) instead (docs/specs/M1-4b.md);
 ##                  --only=coin or --only=shopkeeper picks one; --sheet is ignored
+##   --icon         paint the launcher icon instead (docs/specs/M5-2b.md):
+##                  icon_192.png, icon_fg_432.png and icon_bg_432.png, to
+##                  res://assets/icon unless --out is given
 ##
 ## Prints SPRITES wrote=N skipped=M, or SPRITES fail ... and exit 1.
 
@@ -35,6 +38,15 @@ const CUSTOMER_SHEET_COLUMNS := 5
 ## about as thick on screen as its neighbours' (docs/STYLE_GUIDE.md §3).
 const COIN_OUTLINE_PX := 18.0
 const EXTRAS := ["coin", "shopkeeper"]
+## The launcher icon (docs/specs/M5-2b.md): an apple 180 px tall centred on
+## (216, 240) under a striped awning, inside the middle 264 px circle of 432.
+const ICON_PX := 432
+const ICON_SMALL_PX := 192
+const ICON_CORNER_PX := 40
+const ICON_APPLE_SCALE := 99.45
+const ICON_APPLE_ORIGIN := Vector2(216, 242.5)
+const ICON_OUTLINE_PX := 4.5
+const ICON_FILES := ["icon_192.png", "icon_fg_432.png", "icon_bg_432.png"]
 
 
 class BackgroundPainter extends Node2D:
@@ -53,6 +65,14 @@ class CustomerPainter extends Node2D:
 		Art.paint(self, parts, Transform2D(0.0, Vector2(CUSTOMER_UNIT_PX, CUSTOMER_UNIT_PX), 0.0, CUSTOMER_FEET), Art.Mode.SHADED, Style.OUTLINE_PX_AT_512)
 
 
+class IconPainter extends Node2D:
+	func _draw() -> void:
+		var apple := SpriteArtCls.item_parts("apple")
+		var s := ICON_APPLE_SCALE
+		Art.paint(self, apple, Transform2D(0.0, Vector2(s, s), 0.0, ICON_APPLE_ORIGIN), Art.Mode.SHADED, ICON_OUTLINE_PX)
+		Art.paint(self, SpriteArtCls.icon_awning_parts(), Transform2D.IDENTITY, Art.Mode.SHADED, ICON_OUTLINE_PX)
+
+
 class Painter extends Node2D:
 	var parts: Array = []
 	var fill := Style.ITEM_FILL
@@ -64,7 +84,7 @@ class Painter extends Node2D:
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false, "icon": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -80,8 +100,13 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["customers"] = true
 		elif a == "--extras":
 			o["extras"] = true
+		elif a == "--icon":
+			o["icon"] = true
 	if o["out"] == "":
-		o["out"] = "res://assets/backgrounds" if o["backgrounds"] else "res://assets/sprites"
+		if o["icon"]:
+			o["out"] = "res://assets/icon"
+		else:
+			o["out"] = "res://assets/backgrounds" if o["backgrounds"] else "res://assets/sprites"
 	return o
 
 
@@ -99,6 +124,9 @@ func _run() -> void:
 		return
 	if o["extras"]:
 		await _run_extras(o)
+		return
+	if o["icon"]:
+		await _run_icon(o)
 		return
 	var ids: PackedStringArray = SpriteArtCls.item_ids()
 	if not o["only"].is_empty():
@@ -254,6 +282,71 @@ func _run_extras(o: Dictionary) -> void:
 		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
 	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
 	quit(0)
+
+
+func _run_icon(o: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var skipped := PackedStringArray()
+	for n in ICON_FILES:
+		if FileAccess.file_exists(str(o["out"]).path_join(n)) and not o["force"]:
+			skipped.append(n)
+	if skipped.size() == ICON_FILES.size():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+		print("SPRITES wrote=0 skipped=%d" % skipped.size())
+		quit(0)
+		return
+	var fg := await _paint_icon_fg()
+	var theme: Dictionary = Content.from_dir(Content.DIR).theme("corner_shop")
+	var wall: Color = SpriteArtCls.wall_colours(Color(theme["color"]))[0]
+	wall.a = 1.0
+	var bg := Image.create(ICON_PX, ICON_PX, false, Image.FORMAT_RGBA8)
+	bg.fill(wall)
+	var small := bg.duplicate() as Image
+	small.blend_rect(fg, Rect2i(0, 0, ICON_PX, ICON_PX), Vector2i.ZERO)
+	small.resize(ICON_SMALL_PX, ICON_SMALL_PX, Image.INTERPOLATE_LANCZOS)
+	_round_corners(small, ICON_CORNER_PX)
+	var images := {"icon_192.png": small, "icon_fg_432.png": fg, "icon_bg_432.png": bg}
+	var wrote := 0
+	for n in ICON_FILES:
+		if skipped.has(n):
+			continue
+		var path := str(o["out"]).path_join(n)
+		if (images[n] as Image).save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
+
+
+func _paint_icon_fg() -> Image:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(ICON_PX, ICON_PX)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.add_child(IconPainter.new())
+	root.add_child(vp)
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	vp.queue_free()
+	return img
+
+
+## Every pixel outside a quarter circle of radius r in each corner is cleared.
+static func _round_corners(img: Image, r: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in r:
+		for x in r:
+			var d := Vector2(r - x - 0.5, r - y - 0.5).length()
+			if d <= r:
+				continue
+			for p in [Vector2i(x, y), Vector2i(w - 1 - x, y), Vector2i(x, h - 1 - y), Vector2i(w - 1 - x, h - 1 - y)]:
+				img.set_pixelv(p, Color(0, 0, 0, 0))
 
 
 func _fail(why: String) -> void:

@@ -1226,6 +1226,29 @@ static func coin_parts() -> Array:
 	]
 
 
+## The launcher icon's awning (docs/specs/M5-2b.md, "The icon"): five stripes
+## 26 px wide, red and white by turns, red at both ends, x 151 to 281 and y 110 to
+## 142, in the 432 px icon canvas's own pixels (paint it with an identity
+## transform). Its top corners stay inside the middle 264 px circle launchers keep.
+const ICON_AWNING_LEFT := 151.0
+const ICON_AWNING_TOP := 110.0
+const ICON_AWNING_BOTTOM := 142.0
+const ICON_STRIPE_PX := 26.0
+const ICON_STRIPES := 5
+
+
+static func icon_awning_parts() -> Array:
+	var parts := []
+	for i in ICON_STRIPES:
+		var x0 := ICON_AWNING_LEFT + ICON_STRIPE_PX * i
+		var x1 := x0 + ICON_STRIPE_PX
+		var col := _pal("red") if i % 2 == 0 else _pal("white")
+		parts.append(Art.fill(col, PackedVector2Array([
+			Vector2(x0, ICON_AWNING_TOP), Vector2(x1, ICON_AWNING_TOP),
+			Vector2(x1, ICON_AWNING_BOTTOM), Vector2(x0, ICON_AWNING_BOTTOM)])))
+	return parts
+
+
 ## The shopkeeper, waving: hair bunches on top, a yellow top, a white apron with a
 ## pink pocket, green trousers, pink shoes; the raised hand drawn last so it is in
 ## front of her hair. Customer unit space: feet at (0, 0), y up is negative.

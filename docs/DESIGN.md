@@ -8,8 +8,10 @@ ships the scaffold and the input seam only; the game loop is Phase 2.
 Shopkeeper is a touch game for a 4-year-old. She runs a little shop: a customer
 walks up, asks for something, she drags the item off the shelf and hands it over.
 That is the whole loop, repeated with different customers and items for about a
-five-minute session. v1 is built and played on a touchscreen laptop; it ships as
-an Android app later.
+five-minute session. v1 is built and played on a touchscreen laptop; an Android
+tablet build (a debug APK signed with the app's own key, asking for no
+permission) is made and checked by GitHub Actions on every change to `main`
+(`docs/INSTALL.md`, "Android tablet").
 
 There are four shops (fruit stand, bakery, toy shop, pet shop) with ten things
 each (`game/data/themes.json`). The start screen shows one big picture button

@@ -292,6 +292,7 @@ func _initialize() -> void:
 
 	await _m32_run()
 	await _m52a_run()
+	_m52b_run()
 
 	print("\n== %d passed, %d failed ==" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
@@ -5337,10 +5338,10 @@ func _test_export_presets() -> void:
 			continue
 		var n := str(cf.get_value(sec, "name", ""))
 		names.append(n)
-		if str(cf.get_value(sec, "include_filter", "")) != "data/*.json,config.cfg" or str(cf.get_value(sec, "exclude_filter", "")) != "test/*":
+		if str(cf.get_value(sec, "include_filter", "")) != "data/*.json,config.cfg" or str(cf.get_value(sec, "exclude_filter", "")) != "test/*,addons/*":
 			bad.append(n)
 	_check(names.has("Windows Desktop") and names.has("Linux"), "Windows Desktop and Linux presets exist (%s)" % ", ".join(names))
-	_check(bad.is_empty(), "every preset includes data/*.json,config.cfg and excludes test/* (%s)" % ", ".join(bad))
+	_check(bad.is_empty(), "every preset includes data/*.json,config.cfg and excludes test/*,addons/* (%s)" % ", ".join(bad))
 
 
 # ================================ M3-2 counting ================================
@@ -6894,3 +6895,146 @@ func _test_tablet_title_waits_for_voice() -> void:
 	fv3.now = 1.0   # a clock that reads early again: the found voice still wins
 	_check(not d3.warming(), "after a look found a voice: false")
 	_check(fv.looks.is_empty(), "warming() never causes a look")
+
+
+# ============================ M5-2b android preset ============================
+# docs/specs/M5-2b.md, "Tests to write first". The preset file, the project, the
+# icon, the plugin and the workflow are read from the project folder; this file
+# is excluded from builds, so these run in the project only.
+func _m52b_run() -> void:
+	print("\n== M5-2b android preset ==")
+	var cf := ConfigFile.new()
+	_check(cf.load("res://export_presets.cfg") == OK, "export_presets.cfg loads")
+	var sec := ""
+	for s in cf.get_sections():
+		if not s.ends_with(".options") and str(cf.get_value(s, "name", "")) == "Android":
+			sec = s
+	_check(sec != "", "an Android preset exists")
+	if sec == "":
+		return
+	var opt := sec + ".options"
+	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var backlog := FileAccess.get_file_as_string(root.path_join("docs/BACKLOG.md"))
+	var fallback := backlog.contains("M5-6 [O] Bug: the Android build uses the ready-made template")
+	# 1
+	_check(str(cf.get_value(sec, "platform", "")) == "Android", "platform is Android")
+	var inc := str(cf.get_value(sec, "include_filter", ""))
+	_check(inc.contains("data/*.json") and inc.contains("config.cfg"), "include_filter carries data/*.json and config.cfg (%s)" % inc)
+	_check(str(cf.get_value(sec, "export_filter", "")) == "all_resources", "export_filter is all_resources")
+	# 3
+	_check(str(cf.get_value(opt, "package/unique_name", "")) == "io.github.bjharbison.shopkeeper", "package name is io.github.bjharbison.shopkeeper")
+	var gradle = cf.get_value(opt, "gradle_build/use_gradle_build", null)
+	var min_sdk := str(cf.get_value(opt, "gradle_build/min_sdk", "?"))
+	if gradle == true:
+		_check(min_sdk == "21", "Gradle build: min_sdk is 21 (got %s)" % min_sdk)
+	else:
+		_check(gradle == false and fallback, "no Gradle build only in the fallback, with M5-6 in the backlog")
+		_check(min_sdk == "", "fallback: min_sdk is empty (got %s)" % min_sdk)
+	_check(str(cf.get_value(sec, "exclude_filter", "")) == "test/*,addons/*", "Android exclude_filter is test/*,addons/*")
+	_check(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc", false) == true, "project imports ETC2/ASTC (the Android export needs it)")
+	var lossy := PackedStringArray()
+	for f in _m52b_files(root.path_join("game/assets")):
+		if f.ends_with(".png.import"):
+			var ic := ConfigFile.new()
+			if ic.load(f) == OK and int(ic.get_value("params", "compress/mode", 0)) != 0:
+				lossy.append(f.get_file())
+	_check(lossy.is_empty(), "every sprite is imported lossless (%s)" % ", ".join(lossy))
+	_check(cf.get_value(opt, "architectures/arm64-v8a", false) == true and cf.get_value(opt, "architectures/armeabi-v7a", false) == true, "both ARM chip families are on")
+	_check(cf.get_value(opt, "architectures/x86", true) == false and cf.get_value(opt, "architectures/x86_64", true) == false, "both x86 chip families are off")
+	_check(cf.get_value(opt, "screen/immersive_mode", false) == true, "immersive mode is on")
+	_check(cf.get_value(opt, "user_data_backup/allow", true) == false, "no cloud backup of her save")
+	# 4
+	var perm_on := PackedStringArray()
+	for k in cf.get_section_keys(opt):
+		if k.begins_with("permissions/") and typeof(cf.get_value(opt, k)) == TYPE_BOOL and cf.get_value(opt, k) == true:
+			perm_on.append(k)
+	var custom = cf.get_value(opt, "permissions/custom_permissions", PackedStringArray())
+	_check(perm_on.is_empty() and custom.size() == 0, "The Android build must ask for nothing (CLAUDE.md boundary 8) (%s)" % ", ".join(perm_on))
+	# 5
+	var secret_keys := PackedStringArray()
+	for k in cf.get_section_keys(opt):
+		if k.begins_with("keystore/") and str(cf.get_value(opt, k)) != "":
+			secret_keys.append(k)
+	_check(secret_keys.is_empty(), "no keystore value in the preset (%s)" % ", ".join(secret_keys))
+	var keys := PackedStringArray()
+	var all := _m52b_files(root, true)
+	for f in all:
+		if f.ends_with(".keystore") or f.ends_with(".jks"):
+			keys.append(f)
+	_check(all.size() > 100 and keys.is_empty(), "no keystore file in the repo (%d files walked; %s)" % [all.size(), ", ".join(keys)])
+	# 6
+	var sizes := {"icon_192.png": 192, "icon_fg_432.png": 432, "icon_bg_432.png": 432}
+	var imgs := {}
+	for n in sizes:
+		var img := Image.load_from_file(root.path_join("game/assets/icon").path_join(n))
+		var ok: bool = img != null and not img.is_empty() and img.get_width() == sizes[n] and img.get_height() == sizes[n]
+		_check(ok, "%s is %d square" % [n, sizes[n]])
+		if ok:
+			imgs[n] = img
+	if imgs.has("icon_fg_432.png"):
+		var fg: Image = imgs["icon_fg_432.png"]
+		var corners := true
+		for p in [Vector2i(0, 0), Vector2i(431, 0), Vector2i(0, 431), Vector2i(431, 431)]:
+			corners = corners and fg.get_pixelv(p).a == 0.0
+		_check(corners, "the foreground's corners are transparent")
+		var outside := true
+		for p in [Vector2i(216 + 99, 216 + 99), Vector2i(216 - 99, 216 + 99), Vector2i(216 + 99, 216 - 99), Vector2i(216 - 99, 216 - 99)]:
+			outside = outside and fg.get_pixelv(p).a == 0.0
+		_check(outside, "nothing opaque at 140 px from the centre on the diagonals (launchers crop there)")
+		_check(fg.get_pixel(216, 240).a > 0.9, "the apple is in the middle of the foreground")
+	if imgs.has("icon_bg_432.png"):
+		var bg: Image = imgs["icon_bg_432.png"]
+		var opaque := true
+		for y in range(0, 432, 8):
+			for x in range(0, 432, 8):
+				opaque = opaque and bg.get_pixel(x, y).a == 1.0
+		_check(opaque and bg.get_pixel(431, 431).a == 1.0, "the background has no transparent pixel")
+	if imgs.has("icon_192.png"):
+		var ic192: Image = imgs["icon_192.png"]
+		_check(ic192.get_pixel(0, 0).a == 0.0 and ic192.get_pixel(191, 191).a == 0.0, "icon_192's corners are rounded off")
+		_check(ic192.get_pixel(96, 96).a == 1.0, "icon_192 is opaque in the middle")
+	# 7
+	var plugins = ProjectSettings.get_setting("editor_plugins/enabled", PackedStringArray())
+	_check(plugins is PackedStringArray and plugins.has("res://addons/shopkeeper_android/plugin.cfg"), "project.godot enables the Android plugin")
+	_check(str(ProjectSettings.get_setting("application/config/icon", "")) == "res://assets/icon/icon_192.png", "project.godot names the icon")
+	for n in ["plugin.cfg", "plugin.gd", "speech_queries.gd"]:
+		_check(FileAccess.file_exists("res://addons/shopkeeper_android/" + n), "addons/shopkeeper_android/%s exists" % n)
+	var q := FileAccess.get_file_as_string("res://addons/shopkeeper_android/speech_queries.gd")
+	_check(q.contains("android.intent.action.TTS_SERVICE") and not q.contains("uses-permission"), "the plugin adds the speech query and no permission")
+	# 8
+	var gi := FileAccess.get_file_as_string(root.path_join("game/.gitignore"))
+	_check(Array(gi.split("\n")).map(func(l): return l.strip_edges()).has("android/"), "game/.gitignore has android/")
+	# 9
+	var wf_path := root.path_join(".github/workflows/android.yml")
+	if not FileAccess.file_exists(wf_path):
+		print("  NOTE: .github/workflows/android.yml is absent (M5-2b step 5); workflow checks skipped")
+	else:
+		var wf := FileAccess.get_file_as_string(wf_path)
+		for want in ['aapt2" dump permissions', "TTS_SERVICE", "[apk]", "retention-days", "tools/run_tests.sh", "key sha256", "io.github.bjharbison.shopkeeper"]:
+			_check(wf.contains(want), "android.yml contains %s" % want)
+		_check(not wf.contains("permissions/internet") and not wf.contains("GODOT_BIN=./godot"), "android.yml has no internet permission and no relative GODOT_BIN")
+	print("  end of M5-2b")
+
+
+func _m52b_files(dir: String, top := false) -> PackedStringArray:
+	var out := PackedStringArray()
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	d.include_hidden = true
+	d.list_dir_begin()
+	var n := d.get_next()
+	while n != "":
+		var p := dir.path_join(n)
+		if d.current_is_dir():
+			var skip := n == ".git" or n == "." or n == ".."
+			if p.ends_with("game/.godot") or p.ends_with("game/android"):
+				skip = true
+			if top and n == "pb":
+				skip = true
+			if not skip:
+				out.append_array(_m52b_files(p))
+		else:
+			out.append(p)
+		n = d.get_next()
+	return out
