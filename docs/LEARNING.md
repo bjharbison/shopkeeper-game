@@ -140,7 +140,7 @@ Every spoken line has a slug, a row in `tools/voice_lines.csv`, and a picture sh
 
 ## 6. Knobs this design adds
 
-All in `game/config.cfg`, with the grown-up corner (M4-4) able to override the first four.
+All in `game/config.cfg`, with the grown-up corner (M4-4) able to override five of them: session length, sound, speech rate, the difficulty ceiling and drag or tap (`docs/specs/M4-4.md`).
 
 | Key | Default | Meaning |
 | --- | --- | --- |

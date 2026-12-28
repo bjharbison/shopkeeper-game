@@ -740,3 +740,42 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Progress:** 37 of 64 backlog items done.
 - **Next:** tomorrow's Design run reads the playtest notes and checks whether the secret has appeared (a throwaway-key warning on the next Android build means not yet), then re-reads `M4-3`, `M4-4` and `M4-5`. Next Build run: the `[apk]` publish if the secret exists, then M3-3.
 
+
+## 2026-12-28 — Design run
+
+- **Item:** no `[F]` item is open until M5 is built, so, as yesterday's entries planned: `M4-3`, `M4-4` and `M4-5` read against `main` for the first time since they were written, each by a trial build of everything that needs no unbuilt item, and corrected in place; the specs around them brought into step. On `main`. No game code changed; suite 1422, green.
+- **Start state:** `main` green (1422), every `run/*` branch merged, CI green on `75902fa` (Tests) and `6803a4f` (Android build), no new playtest notes, no new decision from Brian in `docs/PLAYTEST_NOTES.md`. The default branch is still `phase-1-scaffold` (M5-1c); whether the secret exists cannot be read from here (the Actions secrets path is refused). `add_repo` was not offered; used the clone in the working directory, which has push access.
+- **`M4-3` (sounds and music).** The reader built the synthesiser, `tools/gen_sounds.sh`, all twelve OGG files, `MusicBox`, the stepped `play`, the buses and knobs in a copy outside the repo: 1587 pass, ten bot lines the same in rounds, wrong tries and actions, `PACK ok … sfx=10/10 music=2/2`, the pack 0.36 MB larger. Every recipe held as written. Found:
+  - **Right answers would have crackled.** `cheer` is still ringing when `coin` and `till` land: 1.10 of full scale at the shipped volume, up to 1.37 on the last thing of a counted order. A hard limiter on Master, −1 dB.
+  - **The tune played on after Home** on a desktop (and M5-2a's "Godot pauses its audio" is true of Android at most). `MusicBox` now pauses itself while away.
+  - **The encode was not the same twice** (ffmpeg's random stream serial); `-fflags +bitexact` makes it so.
+  - `MusicBox` could not join the tree from a scene's `_ready`; fade and duck both tweened one number on a node tests cannot step; a pooled player kept the last pitch; the last thing of a counted order plays no `pop` on `main`, so "its step" had nowhere to go; "at their moments" is now named places in `shop.gd`.
+  - **Two tests would have gone red the day Brian dropped in a sound of his own** (every sfx is an OGG of the recipe's length; no `.wav` in the folder). Moved to the tool's acceptance; hard boundary 5 kept.
+  - Nothing counted the tunes in a pack (M2-8's lesson): the `ASSETS` line gains `music=N/M`.
+- **`M4-4` (grown-up corner).** The reader built the panel on all three screens, its model, the layering and the save on disk, on stubs of what is not built: 1547 pass, bot lines unchanged, fixtures looked at in three sizes, a held "Quit" through the real game by replay. Found:
+  - **A hold could not be timed as written:** a still finger sends no samples. `feed` takes edges, `tick(delta)` runs the holds.
+  - **Changing the length in the panel could have ended the day being played** (M3-9's far-over-time rule). Sound, speech rate and drag-or-tap apply at once; length and level from the next shop day, and the panel says so.
+  - **Home with the panel open** would have had the customer speak behind it. Built and tested here now (M5-2c keeps only Back).
+  - A wrong-typed value in a hand-edited save gave the slowest voice; a test that reaches `quit()` ends the suite with exit 0 and no summary (only `tools/run_tests.sh` catches it), so each scene gets `quit_requested`; `--mode=` over a saved choice could not be tested; the highlight for minutes disagreed with what M3-9 plays; "Back to the shop" did not fit its button.
+- **`M4-5` (speech polish).** The reader built all of it for the orders that exist today: 1569 pass, bot lines unchanged, 105 pictures byte-identical, `voice=0/500`. Found:
+  - **The thank-you would have named the next customer's thing** (by the time it is asked for, the model has moved on). Remembered at the hand-over, with a test.
+  - **Seventeen earlier test functions change (25 assertions), none listed.** All named now, with the one helper that mends most.
+  - Named thank-yous placed after each order would have moved every row M3-3's tests pin; they go last. A line asked for during a pause jumped the queue. The sync tool with the checker first refuses `main`'s own CSV (191 rows, speeds only): the order of work is written.
+  - Counts: 459 → 500 today, 703 → 866 with M3-3, 817 → 1004 with everything specified.
+- **Between specs, done by me:** `M4-3` test 10 knows M4-5's pause; `M3-3` test 15 and `M3-7` test 13 know the named thank-you; `M3-8` and `M3-9` know the save loads before the config and that the day's length is read once; `M5-2a`, `M5-3` and `M5-4` in the one sentence each that touches the tune or the panel; `docs/LEARNING.md` §6 (five knobs in the panel, not "the first four"); backlog lines of M4-3, M4-4, M4-5 and M5-2c.
+- **Calls made and why:**
+  - **The limiter stays** (`M4-3`). It is one effect and goes a little beyond "correct what is wrong", but the other way out is turning every sound down until three at once fit, which leaves each one alone too quiet under a tablet's small speaker.
+  - **A hand-over in flight when the panel opens is let finish** (`M4-4`): its coin sounds play and the next order is said behind the panel, then again on closing. It needs a grown-up's three-second hold to start within 1.6 s of her hand-over; freezing the shop under the panel is a larger change than the fault.
+  - **A shared named thank-you clip beats a customer's own plain one** (`M4-5`), as specified. Every order clip is already the one shared voice (`af_heart`), so this is how orders sound today.
+  - **The queue's cap may still drop a thank-you for a very fast child,** as on `main`. Keeping it would let the voice fall further behind her hands, which is worse.
+  - **A long named thank-you may end after the bubble has cleared.** No turn gets longer for it.
+  - **No trial patches kept,** as on 27 December: all three items are weeks from being built and their patches would not apply by then.
+  - **Left for Brian's ears:** the shutter's roll is very quiet beside its thud, and the giggle's last blip starts lower than the one before. Both are one number each on the listening sheet M4-3 sends.
+- **Review:** each spec was read by a separate agent by building it. I checked the claims I built on in the code (`cue_log` and what `clear_spoken_log` clears, the three `quit()` lines, where `thanks_line()` is asked for, where `pop`, `coin` and `till` play, the queue cap, the voice column of the CSV), looked at the panel at 1280x800, and made the cross-spec changes the readers listed.
+- **Not checked, cannot be in the cloud or needs unbuilt items:** how any sound is heard, and what the limiter does to it; real device speech and Kokoro clips; anything on a tablet; every row of the three specs that stands on M3-3 to M3-10, M4-2a or M4-2b (read against those specs only); the line counts after M3-3 are sums of the specs' own numbers.
+- **Specs ready for the Build run:** every open `[O]` item has one. Read against `main` on 27-28 December: `M3-3`, `M4-2a`, `M4-2b`, `M4-3`, `M4-4`, `M4-5`; on 23-26 December: `M3-4` to `M3-10`, `M3-12`. Not yet re-read: `M5-3`, `M5-4`.
+- **Failed:** nothing.
+- **Bot:** `BOT ok theme=fruit_stand seed=1 mode=drag rounds=10/10 wrong=1 actions=16 game_seconds=27.4 max_idle=1.7` · bakery, toy_shop, pet_shop the same rounds, wrong tries and actions · `BOT ok theme=corner_shop seed=2 mode=tap_tap rounds=10/10 wrong=1 actions=31 game_seconds=39.6 max_idle=3.1` · `PACK ok data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/459 config=yes`
+- **Waiting on Brian:** M5-1c, two steps: the secret `ANDROID_KEY_PASSWORD`, and default branch → `main`. It is the only thing between her and the tablet. M5-1d (where builds after the first APK go). M3-16 once the APK is out.
+- **Progress:** 37 of 64 backlog items done.
+- **Next:** Build run: the `[apk]` publish if the secret exists, then M3-3. Tomorrow's Design run reads the playtest notes, then re-reads `M5-3` and `M5-4`, then `M3-4` against M3-3 as built.
