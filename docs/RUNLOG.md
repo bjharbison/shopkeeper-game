@@ -797,4 +797,4 @@ Newest entry last. One entry per run: date and role, item, what reached `main` (
 - **Screenshot:** `shop_color_1` at 1920x1080 (three balloons, the red one asked for).
 - **Waiting on Brian:** M5-1c (secret `ANDROID_KEY_PASSWORD`, default branch → `main`), M5-1d, M3-16 once an APK is out.
 - **Progress:** 38 of 64 backlog items done.
-- **Next:** tomorrow's Design run reads the playtest notes, re-reads `M5-3` and `M5-4`, then `M3-4` against M3-3 as built. Next Build run: M3-13 (the halo on plain turns, now unblocked), then M3-4.
+- **Next:** tomorrow's Design run reads the playtest notes, re-reads `M5-3` and `M5-4`, then `M3-4` against M3-3 as built. Next Build run: M3-4 (the top `[O]` item with a spec; M3-13, now unblocked, is `[O-free]` and waits until no specced `[O]` item is ready).
