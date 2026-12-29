@@ -178,7 +178,7 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `attract_idle_seconds` | `20` | quiet seconds before the attract pause; never less than 2.5 × `idle_repeat_seconds` |
 | `[session]` | `screen_awake_seconds` | `180` | quiet seconds before a tablet may dim and sleep; a touch brings the game back (30..3600; 0 = never) |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
-| `[learning]` | `order_skills` | `find,count` | which kinds of order customers make: `find` (one named thing) is always on; `count` = "Can I have three apples, please?" (every other customer, never the last). Missing key = `find` alone |
+| `[learning]` | `order_skills` | `find,count,color,size,shape` | which kinds of order customers make: `find` (one named thing) is always on; `count` = "Can I have three apples, please?", `color` = "the red balloon", `size` = "the big teddy", `shape` = "a star" (every other customer, never the last, in that order round and round). Missing key = `find` alone |
 | `[learning]` | `fixed_level` | `0` | 0 = the game picks the level (level 1 until M3-8); 1..4 = every kind of order at that level, for a grown-up trying things out |
 | `[voice]` | `voice_speed` | `0.9` | speaking rate of the device speech (0.5..2.0); recorded clips play at their own speed |
 | `[voice]` | `tts` | `on` | device speech says a line when it has no recorded clip |
@@ -296,7 +296,11 @@ wrong try: soft glow), `shop_help_3` (three: only the right one left),
 wrong tries), and the counting orders (M3-2): `shop_count_3` (three apples
 asked, six on the shelf, a halo behind one), `shop_count_3_got_2`,
 `shop_count_5`, `shop_count_others` (four oranges among other fruit) and
-`shop_count_8_got_6` (two rows in the bubble). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`shop_count_8_got_6` (two rows in the bubble), and the colour, size and shape
+orders (M3-3): `shop_color_1` (three balloons, the red one asked), `shop_color_2`,
+`shop_color_mixed` (two flowers among fruit), `shop_color_all` (all 80 colour
+pictures on one sheet), `shop_size_1` (a big and a small teddy), `shop_size_3`,
+`shop_shape_1` (circle, square, triangle) and `shop_shape_3` (six pieces). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 

@@ -51,6 +51,15 @@ const TABLE := {
 	"shop_count_5": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 2, "item": "banana", "n": 5}}},
 	"shop_count_others": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 3, "item": "orange", "n": 4}}},
 	"shop_count_8_got_6": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "count", "level": 4, "item": "strawberry", "n": 8, "got": 6}}},
+	# Colour, size and shape orders (docs/specs/M3-3.md).
+	"shop_color_1": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"turn": {"skill": "color", "level": 1, "item": "balloon", "color": "red"}}},
+	"shop_color_2": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "state": {"turn": {"skill": "color", "level": 2, "item": "bowl"}}},
+	"shop_color_mixed": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"turn": {"skill": "color", "level": 3, "item": "flower"}}},
+	"shop_color_all": {"node": "res://scripts/dev/variants_sheet.gd"},
+	"shop_size_1": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"turn": {"skill": "size", "level": 1, "item": "teddy", "size": "big"}}},
+	"shop_size_3": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "state": {"turn": {"skill": "size", "level": 3, "item": "turtle", "size": "small"}}},
+	"shop_shape_1": {"scene": SHOP, "seed": SEED, "theme": "bakery", "state": {"turn": {"skill": "shape", "level": 1, "shape": "triangle"}}},
+	"shop_shape_3": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"turn": {"skill": "shape", "level": 3}}},
 }
 
 

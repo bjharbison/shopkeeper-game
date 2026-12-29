@@ -20,6 +20,8 @@ const PULSE_PEAK := 1.12
 const _CORNER_STEPS := 8
 ## A copy still to be handed over (docs/specs/M3-2.md): drawn pale until it comes.
 const PALE_ALPHA := 0.35
+## A picture that is not the one asked for (the other sizes, docs/specs/M3-3.md).
+const FADED_ALPHA := 0.3
 const BOUNCE_FROM := 1.25
 const BOUNCE_SECONDS := 0.2
 ## With six to ten pictures each is at most this share of the gap between two centres.
@@ -37,6 +39,7 @@ var _pictures: Array[Sprite2D] = []
 var _fill: Array[bool] = []        ## per picture: it is a copy that fills in
 var _full: Array[bool] = []        ## per picture: drawn at full strength because handed over
 var _base_scale: Array[Vector2] = []
+var _px: Array[float] = []          ## per picture: its drawn height
 var _tween: Tween = null
 var _pulses := 0
 var _shadow: Sprite2D = null
@@ -54,9 +57,12 @@ func body_size() -> Vector2:
 	return _size
 
 
-## Height in pixels of each picture as drawn now (0 when none).
+## Height in pixels of the largest picture as drawn now (0 when none).
 func picture_height() -> float:
-	return _picture_px(_slugs.size())
+	var h := 0.0
+	for v in _px:
+		h = maxf(h, v)
+	return h
 
 
 ## Draw this prompt and pop in. An empty prompt hides the bubble. Pictures
@@ -110,44 +116,68 @@ func shown_got() -> int:
 	return n
 
 
-## Builds the pictures of p; false (and nothing drawn) when p is empty.
+## Builds the pictures of p; false (and nothing drawn) when p is empty. Where
+## each sits and how big comes from BubbleLayout.place (docs/specs/M3-3.md).
 func _draw_prompt(p: Prompt) -> bool:
 	_clear_pictures()
 	if p == null or p.is_empty():
 		return false
-	var fill_of: Array[bool] = []
-	var full_of: Array[bool] = []
-	for pic in p.pictures:
-		var d := pic as Dictionary
-		var fills_in := bool(d.get("fill", false))
-		var got := int(d.get("got", 0))
-		for i in maxi(0, int(d.get("count", 1))):
-			_slugs.append(str(d.get("sprite", "")))
-			fill_of.append(fills_in)
-			full_of.append(fills_in and i < got)
-	var centers := BubbleLayout.picture_centers(_slugs.size())
-	# Never claim more pictures than are drawn (above ten the pattern stops at ten).
-	_slugs.resize(centers.size())
+	var entries: Array = p.pictures
+	var placed := BubbleLayout.place(entries)
 	var area := Rect2(-_size * 0.5 + Vector2(INSET_PX, INSET_PX), _size - Vector2(INSET_PX, INSET_PX) * 2.0)
-	var px := _picture_px(_slugs.size())
-	if _slugs.size() >= 6:
-		px = minf(px, MANY_GAP_SHARE * 0.2 * area.size.x)
-	for i in centers.size():
+	var base := minf(PICTURE_PX, minf(area.size.x, area.size.y))
+	var many := entries.size() == 1 and placed.size() >= 6
+	# Several entries: when the largest would be wider than 0.9 of a column, all
+	# are made smaller by the same factor, so the sizes keep their ratio.
+	var shrink := 1.0
+	if entries.size() > 1 and not placed.is_empty():
+		var largest := 0.0
+		for d in placed:
+			largest = maxf(largest, base * float(d["size"]))
+		var column := area.size.x / float(mini(entries.size(), 3))
+		if largest > MANY_GAP_SHARE * column:
+			shrink = MANY_GAP_SHARE * column / largest
+	for d in placed:
+		var e: Dictionary = entries[int(d["entry"])]
+		var fills_in := bool(e.get("fill", false))
+		var faded := bool(e.get("faded", false))
+		var got := int(e.get("got", 0))
+		var full := fills_in and not faded and int(d["index"]) < got
+		var px := base * float(d["size"]) * shrink
+		if many:
+			px = minf(px, MANY_GAP_SHARE * 0.2 * area.size.x)
 		var spr := Sprite2D.new()
-		var tex := AssetLibrary.texture(_slugs[i])
+		var slug := str(e.get("sprite", ""))
+		var tex := AssetLibrary.texture(slug)
 		spr.texture = tex
 		if tex != null and tex.get_height() > 0:
-			var s := px / float(maxi(tex.get_width(), tex.get_height()))
-			spr.scale = Vector2(s, s)
-		spr.position = area.position + centers[i] * area.size
-		_fill.append(fill_of[i])
-		_full.append(full_of[i])
+			var sc := px / float(maxi(tex.get_width(), tex.get_height()))
+			spr.scale = Vector2(sc, sc)
+		spr.position = area.position + (d["center"] as Vector2) * area.size
+		_slugs.append(slug)
+		_fill.append(fills_in and not faded)
+		_full.append(full)
+		_px.append(px)
 		_base_scale.append(spr.scale)
-		if fill_of[i] and not full_of[i]:
+		if faded:
+			spr.modulate.a = FADED_ALPHA
+		elif fills_in and not full:
 			spr.modulate.a = PALE_ALPHA
 		add_child(spr)
 		_pictures.append(spr)
 	return true
+
+
+## [{ "sprite", "alpha", "size" (drawn height, px) }] in drawing order (tests).
+func shown_pictures() -> Array:
+	var out: Array = []
+	for i in _pictures.size():
+		var spr := _pictures[i]
+		var h := _px[i]
+		if spr.texture != null:
+			h = spr.texture.get_height() * spr.scale.y
+		out.append({"sprite": _slugs[i], "alpha": spr.modulate.a, "size": h})
+	return out
 
 
 func _bounce(i: int) -> void:
@@ -203,13 +233,6 @@ func pulse_count() -> int:
 	return _pulses
 
 
-func _picture_px(count: int) -> float:
-	if count < 1:
-		return 0.0
-	var room := _size - Vector2(INSET_PX, INSET_PX) * 2.0
-	return minf(PICTURE_PX, minf(room.x, room.y)) * BubbleLayout.picture_scale(count)
-
-
 func _clear_pictures() -> void:
 	for spr in _pictures:
 		remove_child(spr)
@@ -219,6 +242,7 @@ func _clear_pictures() -> void:
 	_fill.clear()
 	_full.clear()
 	_base_scale.clear()
+	_px.clear()
 
 
 # Made the first time it is needed and kept as child 0; pictures never shadow.

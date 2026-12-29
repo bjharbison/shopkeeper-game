@@ -7,6 +7,9 @@
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --customers [--only=3,7] [--force]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --extras [--only=coin|shopkeeper] [--force]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --icon [--force]
+#        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --variants [--only=donut] [--force]
+#        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --shapes [--only=star] [--force]
+#   --variants paints item_<id>_<color>.png, --shapes shape_<shape>.png (docs/specs/M3-3.md).
 #   --icon paints the launcher icon to game/assets/icon/ (docs/specs/M5-2b.md).
 #   --extras paints game/assets/sprites/coin.png and shopkeeper.png (docs/specs/M1-4b.md).
 #   --customers paints game/assets/sprites/customer_<id>.png (docs/specs/M2-5.md).

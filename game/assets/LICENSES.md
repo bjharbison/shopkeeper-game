@@ -3,6 +3,7 @@
 | files | source | licence |
 | --- | --- | --- |
 | `sprites/item_*.png` | All item pictures are original, drawn in code by `tools/gen_sprites.sh` (`game/scripts/dev/sprite_art.gd`). | original to this project |
+| `sprites/shape_*.png` | Original: the six wooden shape pieces, drawn in code by `tools/gen_sprites.sh --shapes` (`game/scripts/dev/sprite_art.gd`). The colour variants `item_<id>_<color>.png` are item pictures too (`--variants`). | original to this project |
 | `backgrounds/*.png` | Original: each shop's wall, awning and floor, painted in code by `tools/gen_sprites.sh --backgrounds` (`game/scripts/dev/sprite_art.gd`). | original to this project |
 | `sprites/customer_*.png` | Original: the ten customers, drawn in code by `tools/gen_sprites.sh --customers` (`game/scripts/dev/sprite_art.gd`). | original to this project |
 | `sprites/shopkeeper.png`, `sprites/coin.png` | Original, drawn in code by `tools/gen_sprites.sh --extras` (`game/scripts/dev/sprite_art.gd`). | original to this project |

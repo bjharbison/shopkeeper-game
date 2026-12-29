@@ -14,6 +14,8 @@ const DIR := "res://data/"
 const COLORS := ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"]
 const SHAPES := ["circle", "square", "triangle", "star", "heart", "rectangle"]
 const ARTICLES := ["a", "an", "some"]
+## The two size words (docs/specs/M3-3.md); a middle size is never named.
+const SIZES := ["big", "small"]
 ## How numbers are said (docs/specs/M3-2.md); never shown as numerals.
 const NUMBER_WORDS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 ## Level recipes (skills.json), as built in: the fallback and the default of from_tables.
@@ -23,7 +25,22 @@ const BUILTIN_SKILLS := {
 		{"min": 1, "max": 5, "slots": 6, "others": 0},
 		{"min": 1, "max": 5, "slots": 8, "others": 3},
 		{"min": 6, "max": 10, "slots": 8, "others": 0}]},
+	"color": {"stretch_from": 4, "levels": [
+		{"form": "same", "slots": 3, "colors": ["red", "blue", "yellow"]},
+		{"form": "same", "slots": 4, "colors": ["red", "blue", "yellow", "green", "orange", "purple"]},
+		{"form": "mixed", "slots": 4, "colors": ["red", "blue", "yellow", "green", "orange", "purple"]},
+		{"form": "same", "slots": 4, "colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"]}]},
+	"size": {"stretch_from": 0, "levels": [
+		{"slots": 2, "scales": [0.6, 1.0], "other": false},
+		{"slots": 3, "scales": [0.6, 1.0], "other": true},
+		{"slots": 3, "scales": [0.5, 0.75, 1.0], "other": false}]},
+	"shape": {"stretch_from": 0, "levels": [
+		{"slots": 3, "shapes": ["circle", "square", "triangle"]},
+		{"slots": 4, "shapes": ["circle", "square", "triangle", "star", "heart"]},
+		{"slots": 6, "shapes": ["circle", "square", "triangle", "star", "heart", "rectangle"]}]},
 }
+## The three skills whose levels are checked for `slots` (count keeps its own checks).
+const _SLOT_SKILLS := ["color", "size", "shape"]
 
 const ITEM_KEYS := ["id", "name", "plural", "article", "color", "shape", "subject"]
 const CUSTOMER_KEYS := ["id", "slug", "name", "tts_pitch", "move", "subject"]
@@ -62,8 +79,10 @@ static func builtin() -> Content:
 		_item("apple", "apple", "apples", "an", "red", "", "a single shiny red apple"),
 		_item("bread", "bread", "", "some", "", "", "a crusty loaf of bread"),
 		_item("teddy", "teddy", "teddies", "a", "brown", "", "a cuddly brown teddy bear toy"),
-		_item("balloon", "balloon", "balloons", "a", "blue", "", "a single round blue party balloon on a short string"),
-		_item("flower", "flower", "flowers", "a", "pink", "", "a single cheerful pink flower in a pot"),
+		_item("balloon", "balloon", "balloons", "a", "blue", "", "a single round blue party balloon on a short string",
+			COLORS, "a single round {color} party balloon on a short string"),
+		_item("flower", "flower", "flowers", "a", "pink", "", "a single cheerful pink flower in a pot",
+			COLORS, "a single cheerful {color} flower in a pot"),
 		_item("fish", "fish", "fish", "a", "orange", "", "a plump friendly orange fish"),
 		_item("cake", "cake", "cakes", "a", "", "", "a small frosted birthday cake"),
 		_item("hat", "hat", "hats", "a", "", "", "a colourful party hat"),
@@ -87,6 +106,8 @@ static func builtin() -> Content:
 		"items": ["apple", "bread", "teddy", "balloon", "flower", "fish", "cake", "hat"],
 		"icon_items": ["flower", "apple", "hat"],
 		"count_items": ["apple", "balloon", "flower", "fish"],
+		"color_items": ["balloon", "flower"],
+		"size_items": ["teddy", "cake", "hat", "fish"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
 	}]
 	var c := from_tables(items, customers, themes)
@@ -197,6 +218,18 @@ func problems() -> PackedStringArray:
 		var shape := str(it["shape"])
 		if shape != "" and not shape in SHAPES:
 			out.append("item %s has shape \"%s\", not one of %s" % [id, shape, SHAPES])
+		# The colours it comes in (M3-3): the first bad one is named, and then the
+		# subject is not checked as well.
+		var cols: Array = it.get("colors", [])
+		var bad_col := ""
+		for cc in cols:
+			if not str(cc) in COLORS:
+				bad_col = str(cc)
+				break
+		if bad_col != "":
+			out.append("item %s comes in colour \"%s\", not one of %s" % [id, bad_col, COLORS])
+		elif not cols.is_empty() and not str(it.get("variant_subject", "")).contains("{color}"):
+			out.append("item %s comes in colours but its variant_subject has no {color}" % id)
 	var seen_c := {}
 	for cu in _customers:
 		var missing := _missing_keys(cu, CUSTOMER_KEYS)
@@ -272,6 +305,23 @@ func problems() -> PackedStringArray:
 						var it: Dictionary = _item_by_id[s]
 						if str(it.get("plural", "")).strip_edges() == "" and str(it.get("article", "")) == "some":
 							out.append("theme %s counts %s, which has no plural" % [tid, s])
+			# Colour and size orders (M3-3): one sentence per bad id.
+			var col_items = th.get("color_items", [])
+			if col_items is Array:
+				for cid in col_items:
+					var s := str(cid)
+					if not _item_by_id.has(s):
+						out.append("theme %s asks for unknown item %s in colours" % [tid, s])
+					elif (_item_by_id[s].get("colors", []) as Array).is_empty():
+						out.append("theme %s asks for %s in colours, which it does not come in" % [tid, s])
+			var size_items = th.get("size_items", [])
+			if size_items is Array:
+				for sid in size_items:
+					var s := str(sid)
+					if not th["items"].has(s):
+						out.append("theme %s asks for %s big or small, which it does not sell" % [tid, s])
+					elif _item_by_id.has(s) and str(_item_by_id[s].get("article", "")) == "some":
+						out.append("theme %s asks for %s big or small, which is \"some\"" % [tid, s])
 		if th["customers"].is_empty():
 			out.append("theme %s has no customer" % tid)
 		for cid in th["customers"]:
@@ -286,6 +336,12 @@ func problems() -> PackedStringArray:
 		var from := int(sk.get("stretch_from", 0))
 		if from < 0 or from > levels.size():
 			out.append("skill %s has stretch_from %d, outside 0..%d" % [sid, from, levels.size()])
+		if sid in _SLOT_SKILLS:
+			for i in levels.size():
+				var fault := _level_fault(sid, levels[i])
+				if fault != "":
+					out.append("skill %s level %d %s" % [sid, i + 1, fault])
+			continue
 		if sid != "count":
 			continue
 		for i in levels.size():
@@ -308,6 +364,54 @@ func problems() -> PackedStringArray:
 			elif others >= slots or others < 0:
 				out.append("skill count level %d has %d others for %d slots" % [i + 1, others, slots])
 	return out
+
+
+## The first fault of one level of color, size or shape, as the end of a sentence; "" when sound.
+static func _level_fault(sid: String, r: Variant) -> String:
+	if not r is Dictionary:
+		return "is not a recipe"
+	var slots := int(r.get("slots", 0))
+	if slots < 2 or slots > 8:
+		return "has %d slots, outside 2..8" % slots
+	if sid == "size":
+		var scales = r.get("scales", [])
+		if not scales is Array or scales.size() < 2:
+			return "has fewer than 2 scales"
+		var lo := INF
+		var hi := -INF
+		for v in scales:
+			lo = minf(lo, float(v))
+			hi = maxf(hi, float(v))
+		if hi < 1.6 * lo:
+			return "has its largest scale below 1.6 times its smallest"
+		var want: int = scales.size() + (1 if bool(r.get("other", false)) else 0)
+		if slots != want:
+			return "has %d slots, not %d (the scales and the other thing)" % [slots, want]
+		return ""
+	var key := "colors" if sid == "color" else "shapes"
+	var allowed: Array = COLORS if sid == "color" else SHAPES
+	var names = r.get(key, [])
+	if not names is Array:
+		return "has no %s list" % key
+	for n in names:
+		if not str(n) in allowed:
+			return "names %s \"%s\", not one of %s" % [key.trim_suffix("s"), str(n), allowed]
+	var usable: int = names.size()
+	if sid == "color":
+		if names.has("red") and names.has("green"):
+			usable -= 1   # red and green are never on one shelf
+		var form := str(r.get("form", ""))
+		if form != "same" and form != "mixed":
+			return "has form \"%s\", not same or mixed" % form
+		if form == "mixed":
+			if slots < 3:
+				return "is mixed with %d slots, below 3" % slots
+			if usable < 2:
+				return "is mixed with fewer than 2 colours"
+			return ""
+	if slots > usable:
+		return "has %d slots, more than the %d %s it could show" % [slots, usable, key]
+	return ""
 
 
 func item_ids() -> PackedStringArray:
@@ -450,7 +554,10 @@ func counted_text(item_id: String, n: int) -> String:
 
 ## slug → text for every line the data implies, in a stable order: order_ and
 ## oops_ for every item, theme_ for every theme, count_1..count_10, then for every
-## count item of any theme, n = 1..10: order_<id>_x<n> and counted_<id>_x<n>.
+## count item of any theme, n = 1..10: order_<id>_x<n> and counted_<id>_x<n>; then
+## (M3-3) order_/oops_<id>_<color> for every colour of every thing that comes in
+## colours, order_/oops_<id>_big and _small for every size item of any theme, and
+## order_/oops_shape_<shape> for the six shapes.
 func all_lines() -> Dictionary:
 	var out := {}
 	for id in item_ids():
@@ -469,7 +576,83 @@ func all_lines() -> Dictionary:
 			for n in range(1, 11):
 				out["order_%s_x%d" % [id, n]] = count_order_text(id, n)
 				out["counted_%s_x%d" % [id, n]] = counted_text(id, n)
+	# Colour, size and shape orders (docs/specs/M3-3.md).
+	for id in item_ids():
+		for col in item(id).get("colors", []):
+			out["order_%s_%s" % [id, col]] = color_order_text(id, col)
+			out["oops_%s_%s" % [id, col]] = color_oops_text(id, col)
+	var sized := {}
+	for tid in theme_ids():
+		for id in theme_list(tid, "size_items"):
+			if sized.has(id) or size_order_text(id, "big") == "":
+				continue
+			sized[id] = true
+			for sz in SIZES:
+				out["order_%s_%s" % [id, sz]] = size_order_text(id, sz)
+				out["oops_%s_%s" % [id, sz]] = size_oops_text(id, sz)
+	for sh in SHAPES:
+		out["order_shape_" + sh] = shape_order_text(sh)
+		out["oops_shape_" + sh] = shape_oops_text(sh)
 	return out
+
+
+# --- colours, sizes and shapes (docs/specs/M3-3.md) ------------------------------
+
+## "item_<id>" when color is "", is the item's own colour, or is not one it comes
+## in; otherwise "item_<id>_<color>".
+func variant_sprite(item_id: String, color: String) -> String:
+	var it: Dictionary = _item_by_id.get(item_id, {})
+	if color == "" or str(it.get("color", "")) == color or not (it.get("colors", []) as Array).has(color):
+		return "item_" + item_id
+	return "item_%s_%s" % [item_id, color]
+
+
+## "the red balloon"; "" when the thing does not come in that colour.
+func _color_phrase(item_id: String, color: String) -> String:
+	if not _item_by_id.has(item_id) or not (_item_by_id[item_id].get("colors", []) as Array).has(color):
+		return ""
+	return "the %s %s" % [color, str(_item_by_id[item_id].get("name", ""))]
+
+
+## "the big teddy"; "" for a size other than big and small, or a thing that is "some".
+func _size_phrase(item_id: String, size: String) -> String:
+	if not size in SIZES or not _item_by_id.has(item_id) or str(_item_by_id[item_id].get("article", "")) == "some":
+		return ""
+	return "the %s %s" % [size, str(_item_by_id[item_id].get("name", ""))]
+
+
+## "Can I have the red balloon, please?"
+func color_order_text(item_id: String, color: String) -> String:
+	var ph := _color_phrase(item_id, color)
+	return "" if ph == "" else "Can I have %s, please?" % ph
+
+
+## "Hee hee, that's the blue balloon!"
+func color_oops_text(item_id: String, color: String) -> String:
+	var ph := _color_phrase(item_id, color)
+	return "" if ph == "" else "Hee hee, that's %s!" % ph
+
+
+## "Can I have the big teddy, please?"
+func size_order_text(item_id: String, size: String) -> String:
+	var ph := _size_phrase(item_id, size)
+	return "" if ph == "" else "Can I have %s, please?" % ph
+
+
+## "Hee hee, that's the small teddy!"
+func size_oops_text(item_id: String, size: String) -> String:
+	var ph := _size_phrase(item_id, size)
+	return "" if ph == "" else "Hee hee, that's %s!" % ph
+
+
+## "Can I have a star, please?"
+func shape_order_text(shape: String) -> String:
+	return "Can I have a %s, please?" % shape if shape in SHAPES else ""
+
+
+## "Hee hee, that's a square!"
+func shape_oops_text(shape: String) -> String:
+	return "Hee hee, that's a %s!" % shape if shape in SHAPES else ""
 
 
 func order_text(item_id: String) -> String:
@@ -482,8 +665,10 @@ func oops_text(item_id: String) -> String:
 
 # --- internals ------------------------------------------------------------------
 
-static func _item(id: String, name: String, plural: String, article: String, color: String, shape: String, subject: String) -> Dictionary:
-	return {"id": id, "name": name, "plural": plural, "article": article, "color": color, "shape": shape, "subject": subject}
+static func _item(id: String, name: String, plural: String, article: String, color: String, shape: String, subject: String,
+		colors: Array = [], variant_subject: String = "") -> Dictionary:
+	return {"id": id, "name": name, "plural": plural, "article": article, "color": color, "shape": shape, "subject": subject,
+		"colors": colors.duplicate(), "variant_subject": variant_subject}
 
 
 static func _customer(id: int, name: String, pitch: float, move: String, subject: String) -> Dictionary:
@@ -501,6 +686,11 @@ static func _norm_item(row: Dictionary) -> Dictionary:
 	var out := {}
 	for k in row:
 		out[str(k)] = str(row[k])   # every item field is text
+	# But the colours a thing comes in (M3-3) stay a list of text. Not in ITEM_KEYS:
+	# a row without them is sound and reads [] and "".
+	var cols = row.get("colors", [])
+	out["colors"] = Array(cols).map(func(v): return str(v)) if cols is Array else []
+	out["variant_subject"] = str(row.get("variant_subject", ""))
 	return out
 
 
@@ -519,8 +709,9 @@ static func _norm_theme(row: Dictionary) -> Dictionary:
 		out["items"] = Array(out["items"]).map(func(v): return str(v)) if out["items"] is Array else []
 	if out.has("icon_items"):
 		out["icon_items"] = Array(out["icon_items"]).map(func(v): return str(v)) if out["icon_items"] is Array else []
-	if out.has("count_items") and out["count_items"] is Array:
-		out["count_items"] = Array(out["count_items"]).map(func(v): return str(v))
+	for key in ["count_items", "color_items", "size_items"]:
+		if out.has(key) and out[key] is Array:
+			out[key] = Array(out[key]).map(func(v): return str(v))
 	if out.has("customers"):
 		out["customers"] = Array(out["customers"]).map(func(v): return _whole(v)) if out["customers"] is Array else []
 	if out.has("listed"):

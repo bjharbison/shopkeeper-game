@@ -110,12 +110,17 @@ tablet acts on it.
 before the other things shrink, fade and cannot be picked up, so only the right
 one is left to hand over. She still makes the delivery herself.
 
-**`order_skills`** (`[learning]`) — default `"find,count"`. Which kinds of order
-customers make. `find` is one named thing and is always on. `count`: every other
-customer (never the last) asks for a number of one thing ("Can I have three
+**`order_skills`** (`[learning]`) — default `"find,count,color,size,shape"`. Which kinds of order
+customers make. `find` is one named thing and is always on. Every other
+customer (never the last) asks one of the others, in turn. `count`: a number of one thing ("Can I have three
 apples, please?"); she hands them over one at a time, the customer counts each
-one aloud and the bubble's pale pictures fill in; she cannot give too many. Set
-`"find"` to turn counting off. Not yet chosen by her pace: M3-8 does that. `hint_glow` and
+one aloud and the bubble's pale pictures fill in; she cannot give too many.
+`color`: the same thing in several colours on the shelf, "Can I have the red
+balloon, please?". `size`: the same thing big and small, "the big teddy"; the
+bubble shows every size with the wanted one in full colour and the rest pale.
+`shape`: wooden shape pieces all one colour, "Can I have a star, please?". A
+wrong one gets the giggle and its own name ("that's the blue balloon!"). Set
+`"find"` to turn them all off, or list only the ones you want. Not yet chosen by her pace: M3-8 does that. `hint_glow` and
 `hint_rounds` rule plain orders only: at level 1 a counting turn glows from the
 start (a soft yellow halo behind one of the pile), whatever they say.
 

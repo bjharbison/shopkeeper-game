@@ -291,6 +291,7 @@ func _initialize() -> void:
 		_test_export_presets()
 
 	await _m32_run()
+	await _m33_run()
 	await _m52a_run()
 	_m52b_run()
 
@@ -903,7 +904,7 @@ func _test_lines_csv_parsing() -> void:
 
 func _test_lines_json_in_step_with_csv() -> void:
 	print("\n[lines: data/lines.json matches tools/voice_lines.csv]")
-	_check(LinesCls.load_table() == 459, "lines.json holds 459 lines (89 + 370 counting lines, M3-2) (got %d)" % LinesCls.load_table())
+	_check(LinesCls.load_table() == 703, "lines.json holds 703 lines (89 + 370 counting lines, M3-2, + 244 colour, size and shape lines, M3-3) (got %d)" % LinesCls.load_table())
 	_check(LinesCls.text("order_apple") == "Can I have an apple, please?", "order_apple text")
 	_check(LinesCls.text("oops_bread") == "Hee hee, that's some bread!", "oops_bread text")
 	_check(LinesCls.has("thanks") and not LinesCls.has("nope"), "has() knows real slugs only")
@@ -912,7 +913,7 @@ func _test_lines_json_in_step_with_csv() -> void:
 		print("  (tools/voice_lines.csv not present; skipping the in-step check)")
 		return
 	var csv: Dictionary = LinesCls.table_from_csv_text(FileAccess.get_file_as_string(_csv_path()))
-	_check(csv.size() == 459, "the real CSV has 459 slugs (got %d)" % csv.size())
+	_check(csv.size() == 703, "the real CSV has 703 slugs (got %d)" % csv.size())
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LinesCls.PATH))
 	_check(parsed is Dictionary and parsed == csv, "lines.json equals the CSV (if not: run tools/gen_lines.sh)")
 
@@ -925,6 +926,15 @@ func _test_lines_follow_wording_rules() -> void:
 	var counted_re := RegEx.new()
 	counted_re.compile("^Can I have (one|two|three|four|five|six|seven|eight|nine|ten) [a-z]+, please\\?$")
 	var counted_orders := 0
+	# M3-3: colour, size and shape orders, each in its own frame.
+	var color_slug := RegEx.create_from_string("^order_.+_(red|blue|yellow|green|orange|purple|pink|brown|black|white)$")
+	var color_re := RegEx.create_from_string("^Can I have the (red|blue|yellow|green|orange|purple|pink|brown|black|white) [a-z]+, please\\?$")
+	var size_slug := RegEx.create_from_string("^order_.+_(big|small)$")
+	var size_re := RegEx.create_from_string("^Can I have the (big|small) [a-z]+, please\\?$")
+	var shape_orders := 0
+	var color_orders := 0
+	var size_orders := 0
+	var attr_ok := true
 	var word_re := RegEx.new()
 	word_re.compile("[A-Za-z']+")
 	var banned := ["no", "wrong", "bad", "oops", "hurry", "quick", "time", "lose"]
@@ -939,6 +949,21 @@ func _test_lines_follow_wording_rules() -> void:
 			if counted_re.search(text) == null:
 				orders_ok = false
 				print("    bad counted order frame: %s = %s" % [slug, text])
+		elif color_slug.search(slug) != null:
+			color_orders += 1
+			if color_re.search(text) == null:
+				attr_ok = false
+				print("    bad colour order frame: %s = %s" % [slug, text])
+		elif size_slug.search(slug) != null:
+			size_orders += 1
+			if size_re.search(text) == null:
+				attr_ok = false
+				print("    bad size order frame: %s = %s" % [slug, text])
+		elif slug.begins_with("order_shape_"):
+			shape_orders += 1
+			if order_re.search(text) == null:
+				attr_ok = false
+				print("    bad shape order frame: %s = %s" % [slug, text])
 		elif slug.begins_with("order_"):
 			orders += 1
 			if order_re.search(text) == null:
@@ -958,6 +983,7 @@ func _test_lines_follow_wording_rules() -> void:
 				length_ok = false
 				print("    too long: %s" % slug)
 	_check(orders == 41 and counted_orders == 180 and orders_ok, "all 41 order lines are 'Can I have <a|an|some> <word>, please?' and all 180 counted ones 'Can I have <number> <word>, please?' (%d, %d)" % [orders, counted_orders])
+	_check(shape_orders == 6 and color_orders == 80 and size_orders == 36 and attr_ok, "6 shape, 80 colour and 36 size orders, all in their frames (M3-3) (%d, %d, %d)" % [shape_orders, color_orders, size_orders])
 	_check(words_ok, "no line uses a word the game never says")
 	_check(length_ok, "every sentence is at most 8 words")
 
@@ -1334,7 +1360,8 @@ const FIXTURE_NAMES := ["title", "shop_order", "shop_hint_strong", "shop_drag", 
 	"title_chosen", "title_one", "title_any",
 	"customers_all", "shop_customer_6", "shop_customer_9", "shop_move_stretch", "shop_move_hop",
 	"shop_help_1", "shop_help_3", "shop_quiet_2",
-	"shop_count_3", "shop_count_3_got_2", "shop_count_5", "shop_count_others", "shop_count_8_got_6"]
+	"shop_count_3", "shop_count_3_got_2", "shop_count_5", "shop_count_others", "shop_count_8_got_6",
+	"shop_color_1", "shop_color_2", "shop_color_mixed", "shop_color_all", "shop_size_1", "shop_size_3", "shop_shape_1", "shop_shape_3"]
 
 
 func _test_dev_args() -> void:
@@ -1374,7 +1401,7 @@ func _test_fixture_table() -> void:
 	var all_there := names.size() == FIXTURE_NAMES.size()
 	for n in FIXTURE_NAMES:
 		all_there = all_there and names.has(n)
-	_check(all_there, "the thirty-five fixtures are named (%s)" % ", ".join(names))
+	_check(all_there, "the forty-three fixtures are named (%s)" % ", ".join(names))
 	_check(FixturesCls.get_fixture("nope").is_empty(), "an unknown fixture is {}")
 	_check(FixturesCls.instantiate("nope") == null, "an unknown fixture instantiates to null")
 	for n in names:
@@ -1540,7 +1567,7 @@ func _test_asset_check() -> void:
 	var r: Dictionary = AssetCheckCls.report(content)
 	_check(r.get("data") == "files", "the tables come from the data files")
 	_check(r.get("themes") == content.theme_ids().size(), "every theme is counted")
-	var want_sprites: int = content.item_ids().size() + content.customer_ids().size() + 2
+	var want_sprites: int = content.item_ids().size() + content.customer_ids().size() + 2 + 74 + 6   # M3-3: 74 colour variants, 6 shapes
 	_check(r.get("sprites_wanted") == want_sprites, "sprites wanted: every thing, every customer, the shopkeeper and the coin (got %s)" % str(r.get("sprites_wanted")))
 	_check(r.get("sprites_found") == want_sprites, "every one of them has a picture today (got %s)" % str(r.get("sprites_found")))
 	_check(r.get("sfx_found") == r.get("sfx_wanted") and r.get("sfx_wanted") == 6, "all six sounds are found")
@@ -5437,7 +5464,7 @@ func _test_count_data() -> void:
 	_check(c.recipe("count", 9) == c.recipe("count", 4) and int(c.recipe("count", 4)["min"]) == 6, "recipe(count, 9) is level 4")
 	_check(c.level_count("count") == 4 and c.stretch_from("count") == 4, "four levels, the stretch from level 4")
 	_check(c.level_count("nope") == 0 and c.recipe("nope", 1).is_empty() and c.stretch_from("nope") == 0, "an unknown skill has nothing")
-	_check(c.skill_ids() == PackedStringArray(["count"]), "skill_ids() (%s)" % str(c.skill_ids()))
+	_check(c.skill_ids() == PackedStringArray(["count", "color", "size", "shape"]), "skill_ids() (%s)" % str(c.skill_ids()))
 	for th in c.theme_ids():
 		_check(c.theme_list(th, "count_items").size() == 4, "%s has four count_items" % th)
 	_check(c.theme_list("nope", "count_items").is_empty(), "an unknown theme has none")
@@ -5503,7 +5530,7 @@ func _test_count_lines_in_step() -> void:
 	_check(same, "every line the data implies has its text in lines.json")
 	_check(no_digit, "no line has a digit")
 	_check(short, "every order is at most 8 words")
-	_check(all.size() == 2 * c.item_ids().size() + c.theme_ids().size() + 370, "all_lines() has %d lines" % all.size())
+	_check(all.size() == 2 * c.item_ids().size() + c.theme_ids().size() + 370 + 244, "all_lines() has %d lines" % all.size())
 	_check(all.has("count_1") and all["count_1"] == "One..." and all["count_10"] == "Ten...", "count_1 .. count_10")
 	_check(all.get("order_apple_x3", "") == "Can I have three apples, please?" and all.get("counted_fish_x2", "") == "Two! Two fish!", "the counted lines")
 	var sync = load(SYNC_PATH)
@@ -6170,7 +6197,7 @@ func _test_count_config() -> void:
 	var d = GameConfigCls.new()
 	_check(d.order_skills == PackedStringArray(["find"]) and d.fixed_level == 0, "defaults: find alone, fixed_level 0")
 	var f = GameConfigCls.new().load_from("res://config.cfg")
-	_check(f.order_skills == PackedStringArray(["find", "count"]) and f.fixed_level == 0, "config.cfg: find,count (%s)" % str(f.order_skills))
+	_check(f.order_skills == PackedStringArray(["find", "count", "color", "size", "shape"]) and f.fixed_level == 0, "config.cfg: find,count,color,size,shape (%s)" % str(f.order_skills))
 	var o = GameConfigCls.new().set_overrides({"order_skills": "count,nope,color", "fixed_level": 9})
 	_check(o.order_skills == PackedStringArray(["find", "count", "color"]) and o.fixed_level == 4, "unknown names dropped, find always there, level clamped (%s)" % str(o.order_skills))
 	var a = GameConfigCls.new().set_overrides({"order_skills": ["find", "count"]})
@@ -6219,6 +6246,651 @@ func _test_count_words() -> void:
 	_check(ok and _log_slugs(shop).size() >= 6, "every line is an order, an oops, a count, a counted total or a thanks")
 	_drop_scene(shop)
 	await _idle(0.1)
+
+
+# ============================= M3-3 attributes ===============================
+# docs/specs/M3-3.md, "Tests to write first": colour, size and shape orders.
+const M33_TABLE := {
+	"corner_shop": [["balloon", "flower"], ["teddy", "cake", "hat", "fish"]],
+	"fruit_stand": [["flower"], ["watermelon", "pineapple", "pear", "peach"]],
+	"bakery": [["cupcake", "donut"], ["cake", "pie", "cookie", "pretzel"]],
+	"toy_shop": [["balloon", "ball", "car"], ["teddy", "drum", "kite", "train"]],
+	"pet_shop": [["bowl", "yarn"], ["turtle", "snail", "hamster", "bird"]],
+}
+
+
+func _m33_run() -> void:
+	print("\n== M3-3 attributes ==")
+	_test_attr_data()
+	_test_attr_variant_sprite()
+	_test_attr_texts()
+	_test_attr_lines()
+	_test_attr_pictures()
+	_test_attr_colours_true()
+	_test_attr_shapes()
+	_test_attr_color_turns()
+	_test_attr_size_turns()
+	_test_attr_shape_turns()
+	_test_attr_one_hand_over()
+	_test_attr_bubble_layout()
+	_test_attr_order_bubble()
+	await _test_attr_hints_never_recolour()
+	await _test_attr_small_stands()
+	_test_attr_bot()
+	await _test_attr_bot_observe_plain()
+	await _test_attr_shop_per_skill()
+	_test_attr_skill_mix()
+	_check(true, "M3-3 section ran to its end")
+
+
+func _attr_problems(edit: Callable) -> PackedStringArray:
+	return _count_problems(edit)
+
+
+# 1
+func _test_attr_data() -> void:
+	print("\n[attributes: the data]")
+	var c := Content.shared()
+	_check(c.source() == "files" and c.problems().is_empty(), "the shipped data has no problems (%s)" % str(c.problems()))
+	var lists_ok := true
+	for th in M33_TABLE:
+		lists_ok = lists_ok and Array(c.theme_list(th, "color_items")) == M33_TABLE[th][0] and Array(c.theme_list(th, "size_items")) == M33_TABLE[th][1]
+	_check(lists_ok, "the theme lists are the spec's table")
+	var with_colors := []
+	var all_ten := true
+	for id in c.item_ids():
+		var cols: Array = c.item(id).get("colors", [])
+		if not cols.is_empty():
+			with_colors.append(id)
+			all_ten = all_ten and cols == Content.COLORS and String(c.item(id).get("variant_subject", "")).contains("{color}")
+	_check(with_colors.size() == 8 and all_ten, "exactly eight things come in colours, each in all ten (%s)" % str(with_colors))
+	var once := func(name: String, edit: Callable) -> void:
+		var p := _attr_problems(edit)
+		_check(p.size() == 1, "%s: one problem (%s)" % [name, str(p)])
+	_check(_attr_problems(func(_t): pass).is_empty(), "the built-in tables have no problems")
+	once.call("a colour outside the ten", func(t): t[0][3]["colors"] = ["red", "teal"])
+	once.call("a variant_subject without {color}", func(t): t[0][3]["variant_subject"] = "a balloon")
+	once.call("an unknown colour item", func(t): t[2][0]["color_items"] = ["balloon", "nope"])
+	once.call("a colour item that has no colours", func(t): t[2][0]["color_items"] = ["apple"])
+	once.call("a size item not sold", func(t): t[2][0]["size_items"] = ["teddy", "cookie"])
+	once.call("a size item that is 'some'", func(t): t[2][0]["size_items"] = ["bread"])
+	once.call("too few items and bad lists", func(t): t[2][0]["items"] = ["apple"]; t[2][0]["size_items"] = ["bread"]; t[2][0]["color_items"] = ["apple"])
+	once.call("a colour name outside the ten", func(t): t[3]["color"]["levels"][0]["colors"] = ["red", "teal", "blue"])
+	once.call("a bad form", func(t): t[3]["color"]["levels"][0]["form"] = "odd")
+	once.call("same: more slots than colours", func(t): t[3]["color"]["levels"][0]["slots"] = 4)
+	once.call("same: red and green count as one", func(t): t[3]["color"]["levels"][0]["colors"] = ["red", "green", "blue"])
+	once.call("mixed: slots below 3", func(t): t[3]["color"]["levels"][2]["slots"] = 2)
+	once.call("mixed: fewer than 2 colours", func(t): t[3]["color"]["levels"][2]["colors"] = ["red", "green"])
+	once.call("size: fewer than 2 scales", func(t): t[3]["size"]["levels"][0]["scales"] = [1.0])
+	once.call("size: too close", func(t): t[3]["size"]["levels"][0]["scales"] = [0.8, 1.0])
+	once.call("size: slots not scales and other", func(t): t[3]["size"]["levels"][0]["slots"] = 3)
+	once.call("a shape outside the six", func(t): t[3]["shape"]["levels"][0]["shapes"] = ["circle", "blob", "square"])
+	once.call("shape: more slots than shapes", func(t): t[3]["shape"]["levels"][0]["slots"] = 4)
+	once.call("slots above 8", func(t): t[3]["shape"]["levels"][2]["slots"] = 9)
+	once.call("a level that is not a recipe", func(t): t[3]["shape"]["levels"][0] = 5)
+	_check(_attr_problems(func(t): t[3]["sort"] = {"stretch_from": 0, "levels": [{"kinds": 2}]}).is_empty(), "a later skill without slots is not checked for them")
+	var t := _count_tables()
+	t[0].append({"id": "rocket", "name": "rocket", "plural": "rockets", "article": "a", "color": "", "shape": "", "subject": "a toy rocket"})
+	var cc = Content.from_tables(t[0], t[1], t[2], t[3])
+	_check(cc.problems().is_empty() and cc.item("rocket")["colors"] == [] and cc.item("rocket")["variant_subject"] == "", "a row with neither new key is sound and reads [] and \"\"")
+
+
+# 2
+func _test_attr_variant_sprite() -> void:
+	print("\n[attributes: variant_sprite]")
+	var c := Content.shared()
+	_check(c.variant_sprite("balloon", "blue") == "item_balloon", "the balloon's own blue is its base picture")
+	_check(c.variant_sprite("balloon", "red") == "item_balloon_red", "item_balloon_red")
+	_check(c.variant_sprite("balloon", "") == "item_balloon" and c.variant_sprite("apple", "blue") == "item_apple", "no colour, or a thing without colours: the base")
+	_check(c.variant_sprite("cupcake", "pink") == "item_cupcake_pink", "the cupcake has no colour of its own")
+
+
+# 3
+func _test_attr_texts() -> void:
+	print("\n[attributes: the words]")
+	var c := Content.shared()
+	_check(c.color_order_text("balloon", "red") == "Can I have the red balloon, please?", "Can I have the red balloon, please?")
+	_check(c.color_oops_text("balloon", "blue") == "Hee hee, that's the blue balloon!", "Hee hee, that's the blue balloon!")
+	_check(c.size_order_text("teddy", "big") == "Can I have the big teddy, please?", "Can I have the big teddy, please?")
+	_check(c.size_oops_text("teddy", "small") == "Hee hee, that's the small teddy!", "Hee hee, that's the small teddy!")
+	_check(c.shape_order_text("star") == "Can I have a star, please?", "Can I have a star, please?")
+	_check(c.shape_oops_text("square") == "Hee hee, that's a square!", "Hee hee, that's a square!")
+	_check(c.color_order_text("yarn", "red") == "Can I have the red yarn, please?", "the red yarn")
+	_check(c.size_order_text("bread", "big") == "" and c.color_order_text("apple", "blue") == "" and c.shape_order_text("blob") == "" and c.size_order_text("teddy", "middle") == "", "what it cannot say is \"\"")
+
+
+# 4
+func _test_attr_lines() -> void:
+	print("\n[attributes: lines and manifests in step]")
+	var c := Content.shared()
+	var keys: Array = c.all_lines().keys()
+	_check(keys.size() == 701 and LinesCls.load_table() == 703, "all_lines() 701, lines.json 703 (%d)" % keys.size())
+	_check(keys.find("order_balloon_red") == 457 and keys.find("order_teddy_big") == 617 and keys.find("order_shape_circle") == 689,
+		"the new rows in order (%d, %d, %d)" % [keys.find("order_balloon_red"), keys.find("order_teddy_big"), keys.find("order_shape_circle")])
+	var root := ProjectSettings.globalize_path("res://").path_join("../tools/").simplify_path()
+	var assets_csv := FileAccess.get_file_as_string(root.path_join("assets.csv"))
+	var n := 0
+	var re := RegEx.create_from_string("(?m)^(item_[a-z]+_(red|blue|yellow|green|orange|purple|pink|brown|black|white)|shape_[a-z]+),sprites,")
+	n = re.search_all(assets_csv).size()
+	_check(n == 80, "one assets.csv row per new variant and shape (%d)" % n)
+	var sync = load(SYNC_PATH)
+	var m: Dictionary = sync.missing_rows(c, "slug,dir,subject\n", "slug,voice,speed,text\n")
+	var rows: PackedStringArray = m["assets"]
+	_check(rows.has('item_ball_orange,sprites,"a single orange toy ball, one object, isolated on a plain flat background"'), "a variant row is worded from variant_subject")
+	var own := false
+	for r in rows:
+		own = own or r.begins_with("item_ball_red,")
+	_check(not own, "no row for a thing's own colour")
+	var b := Content.builtin()
+	var same := b.theme_list("corner_shop", "color_items") == c.theme_list("corner_shop", "color_items") and b.theme_list("corner_shop", "size_items") == c.theme_list("corner_shop", "size_items")
+	for id in ["balloon", "flower"]:
+		same = same and b.item(id)["colors"] == c.item(id)["colors"] and b.item(id)["variant_subject"] == c.item(id)["variant_subject"]
+	for sk in ["color", "size", "shape"]:
+		same = same and b.level_count(sk) == c.level_count(sk) and b.stretch_from(sk) == c.stretch_from(sk)
+		for lv in range(1, c.level_count(sk) + 1):
+			same = same and b.recipe(sk, lv) == c.recipe(sk, lv)
+	_check(same, "Content.builtin() equals the files for the new lists, fields and skills")
+
+
+# 5
+func _test_attr_pictures() -> void:
+	print("\n[attributes: a picture for every variant and shape]")
+	var c := Content.shared()
+	var slugs := []
+	for id in SpriteArt.VARIANT_IDS:
+		for col in Content.COLORS:
+			slugs.append(c.variant_sprite(id, col))
+	for sh in Content.SHAPES:
+		slugs.append("shape_" + sh)
+	var ok := slugs.size() == 86
+	for sl in slugs:
+		var tex := AssetLibrary.texture(sl)
+		if AssetLibrary.sprite_path(sl) == "" or tex == null:
+			ok = false
+			print("    missing %s" % sl)
+			continue
+		var img := tex.get_image()
+		if img.get_width() != 256 or img.get_height() != 256 or img.get_pixel(0, 0).a > 0.01:
+			ok = false
+			print("    %s is not 256 px square with a clear corner" % sl)
+	_check(ok, "86 pictures, each 256 px square with a clear corner")
+	var r: Dictionary = AssetCheckCls.report(Content.from_dir(Content.DIR))
+	_check(r["sprites_wanted"] == 133 and r["sprites_found"] == 133, "AssetCheck wants and finds 133 sprites (%d/%d)" % [r["sprites_found"], r["sprites_wanted"]])
+
+
+func _parts_inside(parts: Array, lim: float) -> bool:
+	for p in parts:
+		var pts: PackedVector2Array = p["pts"] if p.has("pts") else PackedVector2Array(p["line"])
+		for q in pts:
+			if absf(q.x) > lim or absf(q.y) > lim:
+				return false
+	return true
+
+
+# 6
+func _test_attr_colours_true() -> void:
+	print("\n[attributes: colours are true]")
+	var ok := true
+	var inside := true
+	for id in SpriteArt.VARIANT_IDS:
+		for col in Content.COLORS:
+			var parts := SpriteArt.variant_parts(id, col)
+			if SpriteArt.main_color_of(parts) != Palette.color(col) or Palette.nearest_name(SpriteArt.main_color_of(parts)) != col:
+				ok = false
+				print("    %s %s: main colour %s" % [id, col, SpriteArt.main_color_of(parts).to_html()])
+			inside = inside and _parts_inside(parts, 1.05)
+	_check(ok, "every one of the 80 is mainly its palette colour")
+	_check(inside, "every part inside -1.05..1.05")
+	var base := {"balloon": "blue", "ball": "red", "car": "orange", "flower": "pink", "bowl": "red", "yarn": "purple"}
+	var base_ok := true
+	for id in base:
+		base_ok = base_ok and SpriteArt.main_color(id) == Palette.color(base[id])
+	base_ok = base_ok and SpriteArt.main_color("cupcake") == SpriteArt.ICING and SpriteArt.main_color("donut") == SpriteArt.TAN
+	_check(base_ok, "the base drawings answer main_color as before")
+	var with_colors := []
+	for id in Content.shared().item_ids():
+		if not (Content.shared().item(id).get("colors", []) as Array).is_empty():
+			with_colors.append(id)
+	_check(with_colors == SpriteArt.VARIANT_IDS and SpriteArt.SHAPE_IDS == Content.SHAPES, "VARIANT_IDS are the items with colours; SHAPE_IDS are Content.SHAPES")
+	_check(SpriteArt.variant_parts("apple", "blue").is_empty() and SpriteArt.variant_parts("balloon", "teal").is_empty(), "no variant for a thing without colours or an unknown colour")
+
+
+# 7
+func _test_attr_shapes() -> void:
+	print("\n[attributes: the wooden pieces]")
+	var ok := true
+	for sh in Content.SHAPES:
+		var parts := SpriteArt.shape_parts(sh)
+		if parts.size() != 1 or parts[0]["col"] != SpriteArt.SHAPE_WOOD or bool(parts[0].get("bare", false)) or bool(parts[0].get("shine", false)):
+			ok = false
+			print("    %s: %s" % [sh, str(parts)])
+			continue
+		var box := BakeoffArtCls.bounds(parts[0]["pts"])
+		ok = ok and _parts_inside(parts, 1.05) and absf(box.end.y - SpriteArt.SHAPE_FOOT) < 0.001
+	_check(ok, "each piece is one plain part of SHAPE_WOOD, inside the box, standing at SHAPE_FOOT")
+	var sq := BakeoffArtCls.bounds(SpriteArt.shape_parts("square")[0]["pts"])
+	var re := BakeoffArtCls.bounds(SpriteArt.shape_parts("rectangle")[0]["pts"])
+	_check(absf(sq.size.x - 1.5) < 0.01 and absf(sq.size.y - 1.5) < 0.01 and re.size.x >= 1.6 * re.size.y, "the square is 1.5 by 1.5, the rectangle at least 1.6 times wider than tall")
+	_check(SpriteArt.shape_parts("nope").is_empty(), "an unknown shape has no parts")
+
+
+func _keys_of(t) -> Array:
+	return t.shelf.map(func(e): return e["key"])
+
+
+# 8
+func _test_attr_color_turns() -> void:
+	print("\n[attributes: colour turns]")
+	var c := Content.shared()
+	var ok := true
+	var no_rg := true
+	var mixed_ok := true
+	var same_ok := true
+	for th in c.theme_ids():
+		for lv in range(1, 5):
+			var r := c.recipe("color", lv)
+			for sd in range(1, 41):
+				var t := TurnMaker.make("color", lv, c, th, _rng_of(sd))
+				if t == null:
+					ok = false
+					continue
+				var cols := []
+				var things := {}
+				for e in t.shelf:
+					var k := String(e["key"])
+					if k.contains("/"):
+						cols.append(k.get_slice("/", 1))
+						things[k.get_slice("/", 0)] = true
+				no_rg = no_rg and not (cols.has("red") and cols.has("green"))
+				var match_n := 0
+				var sprite_ok := false
+				for e in t.shelf:
+					if e["key"] == t.wants[0]["key"]:
+						match_n += 1
+						sprite_ok = e["sprite"] == t.pictures[0]["sprite"]
+				ok = ok and t.shelf.size() == int(r["slots"]) and match_n == 1 and sprite_ok and t.skill == "color" and t.base_hint == (lv == 1)
+				if String(r["form"]) == "same":
+					var distinct := {}
+					for col in cols:
+						distinct[col] = true
+					var from_list := true
+					for col in cols:
+						from_list = from_list and (r["colors"] as Array).has(col)
+					same_ok = same_ok and things.size() == 1 and cols.size() == t.shelf.size() and distinct.size() == cols.size() and from_list
+				else:
+					var others := 0
+					for e in t.shelf:
+						if not String(e["key"]).contains("/"):
+							others += 1
+							mixed_ok = mixed_ok and e["key"] != "orange" and c.theme_items(th).has(e["key"])
+					mixed_ok = mixed_ok and cols.size() == 2 and cols[0] != cols[1] and others == 2
+				var t2 := TurnMaker.make("color", lv, c, th, _rng_of(sd))
+				same_ok = same_ok and t2.shelf == t.shelf and t2.wants == t.wants
+	_check(ok, "shelf size is slots; exactly one entry matches; the bubble shows it")
+	_check(no_rg, "never red and green on one shelf")
+	_check(same_ok, "same: one thing, all colours different and from the recipe; same seed, same turn")
+	_check(mixed_ok, "mixed: two of the thing in two colours, two other things of the shop, never the orange")
+	var f := TurnMaker.make("color", 2, c, "toy_shop", _rng_of(3), {"item": "car", "color": "purple"})
+	_check(f.wants[0]["key"] == "car/purple" and f.order_line == "order_car_purple" and f.pictures[0]["sprite"] == "item_car_purple", "forced item and colour are kept")
+	var g := TurnMaker.make("color", 1, c, "toy_shop", _rng_of(3), {"item": "teddy", "color": "teal"})
+	_check(g != null and ["balloon", "ball", "car"].has(String(g.wants[0]["key"]).get_slice("/", 0)), "a pin it cannot use is ignored")
+
+
+# 9
+func _test_attr_size_turns() -> void:
+	print("\n[attributes: size turns]")
+	var c := Content.shared()
+	var ok := true
+	var bubble_ok := true
+	var other_ok := true
+	for th in c.theme_ids():
+		for lv in range(1, 4):
+			var r := c.recipe("size", lv)
+			var scales: Array = (r["scales"] as Array).duplicate()
+			scales.sort()
+			for sd in range(1, 41):
+				var t := TurnMaker.make("size", lv, c, th, _rng_of(sd))
+				if t == null:
+					ok = false
+					continue
+				var key := String(t.wants[0]["key"])
+				var size := key.get_slice("/", 1)
+				ok = ok and (size == "big" or size == "small") and t.order_line == "order_%s_%s" % [key.get_slice("/", 0), size]
+				var shelf_scales := []
+				var others := 0
+				for e in t.shelf:
+					if String(e["key"]).contains("/"):
+						shelf_scales.append(float(e["scale"]))
+					else:
+						others += 1
+						other_ok = other_ok and is_equal_approx(float(e["scale"]), 0.8)
+				shelf_scales.sort()
+				ok = ok and shelf_scales == scales
+				other_ok = other_ok and others == (1 if bool(r["other"]) else 0)
+				var full := 0
+				var pic_scales := []
+				for pic in t.pictures:
+					pic_scales.append(float(pic["scale"]))
+					if not pic["faded"]:
+						full += 1
+						bubble_ok = bubble_ok and is_equal_approx(float(pic["scale"]), scales[-1] if size == "big" else scales[0])
+				bubble_ok = bubble_ok and full == 1 and pic_scales == scales
+				for i in t.shelf.size():
+					if String(t.shelf[i]["key"]).ends_with("/middle"):
+						ok = ok and t.again_lines(i).is_empty()
+	_check(ok, "the scales are the recipe's; the want is big or small; the middle one has no naming line")
+	_check(bubble_ok, "the bubble: one entry per scale, smallest first, only the wanted one full")
+	_check(other_ok, "with other: one different thing at 0.8")
+
+
+func _square_rect_ok(t) -> bool:
+	var sq := _slot_of(t, "shape/square")
+	var re := _slot_of(t, "shape/rectangle")
+	if sq < 0 or re < 0:
+		return true
+	var z := ZonesCls.new(t.shelf.size(), 0.22, 0.33)
+	return is_equal_approx(z.slot_center(sq).y, z.slot_center(re).y) and absi(sq - re) == 1
+
+
+# 10
+func _test_attr_shape_turns() -> void:
+	print("\n[attributes: shape turns]")
+	var c := Content.shared()
+	var ok := true
+	var l1 := true
+	var side := true
+	for lv in range(1, 4):
+		var r := c.recipe("shape", lv)
+		for sd in range(1, 41):
+			var t := TurnMaker.make("shape", lv, c, "bakery", _rng_of(sd))
+			var seen := {}
+			for e in t.shelf:
+				var sh := String(e["key"]).get_slice("/", 1)
+				ok = ok and not seen.has(sh) and (r["shapes"] as Array).has(sh) and e["sprite"] == "shape_" + sh
+				seen[sh] = true
+			ok = ok and t.shelf.size() == int(r["slots"]) and seen.has(String(t.wants[0]["key"]).get_slice("/", 1))
+			if lv == 1:
+				var ks := seen.keys()
+				ks.sort()
+				l1 = l1 and ks == ["circle", "square", "triangle"]
+			if lv == 3:
+				var sq := _slot_of(t, "shape/square")
+				side = side and _slot_of(t, "shape/rectangle") == (sq ^ 1)
+	_check(ok, "shapes distinct, from the recipe, and the wanted one is on the shelf")
+	_check(l1, "L1 is always circle, square, triangle")
+	_check(side, "L3: the square and the rectangle in s and s ^ 1")
+	var tb := _count_tables()
+	var five := true
+	for n in [3, 5, 7]:
+		tb = _count_tables()
+		tb[3]["shape"]["levels"][2]["slots"] = n
+		tb[3]["shape"]["levels"][2]["shapes"] = ["circle", "square", "triangle", "star", "heart", "rectangle", "square", "circle"].slice(0, 6)
+		if n == 7:
+			continue   # six shapes cannot fill seven places
+		var cc = Content.from_tables(tb[0], tb[1], tb[2], tb[3])
+		for sd in range(1, 81):
+			var t := TurnMaker.make("shape", 3, cc, "corner_shop", _rng_of(sd), {"shape": "square"})
+			five = five and _square_rect_ok(t)
+	_check(five, "with three or five places the square and the rectangle still stand side by side in one row")
+
+
+# 11
+func _test_attr_one_hand_over() -> void:
+	print("\n[attributes: one hand-over ends each]")
+	var c := Content.shared()
+	var ok := true
+	for sk in ["color", "size", "shape"]:
+		var act = _count_activity(["find", "find", "find"])
+		var t := TurnMaker.make(sk, 1, c, "corner_shop", _rng_of(11))
+		act.force_turn(t)
+		var right := _slot_of(t, String(t.wants[0]["key"]))
+		var wrong := -1
+		for i in t.shelf.size():
+			if i != right:
+				wrong = i
+		var oops := String(t.shelf[wrong]["oops"])
+		ok = ok and act.place(wrong, 0) == "again" and (oops == "" or act.again_lines(wrong) == PackedStringArray([oops]))
+		act.place(wrong, 0)
+		act.place(wrong, 0)
+		ok = ok and int(act.hint()["strength"]) == 3
+		ok = ok and act.place(right, 0) == "correct"
+		if not ok:
+			print("    %s failed" % sk)
+	_check(ok, "wrong: again with its own oops, three wrong bring strength 3; right: correct")
+	var one := false
+	for sd in range(100, 140):
+		var act = _count_activity(["find", "color", "count", "find"], sd, "corner_shop", {"fixed_level": 1})
+		var guard := 0
+		while act.turn() < 2 and guard < 40:
+			guard += 1
+			var t = act.current_turn()
+			if t == null:
+				act.place(act.model().order_slot(), 0)
+			else:
+				act.place(t.hint_slots()[0], 0)
+		var ct = act.current_turn()
+		if ct != null and ct.skill == "count" and int(ct.wants[0]["count"]) == 1:
+			one = true
+	_check(one, "after a colour turn, counting may ask for one")
+
+
+# 12
+func _test_attr_bubble_layout() -> void:
+	print("\n[attributes: BubbleLayout.place]")
+	var p3 := BubbleLayout.place([{"sprite": "a", "count": 3}])
+	var ok := p3.size() == 3
+	for i in p3.size():
+		ok = ok and (p3[i]["center"] as Vector2).is_equal_approx(BubbleLayout.picture_centers(3)[i]) and is_equal_approx(p3[i]["size"], BubbleLayout.picture_scale(3))
+	_check(ok, "one entry of three is today's pattern")
+	var p8 := BubbleLayout.place([{"sprite": "a", "count": 8}])
+	_check(p8.size() == 8 and (p8[5]["center"] as Vector2).is_equal_approx(Vector2(0.1, 0.7)) and is_equal_approx(p8[0]["size"], 0.30), "one entry of eight is the ten-pattern")
+	var two := BubbleLayout.place([{"sprite": "a", "scale": 0.6}, {"sprite": "a", "scale": 1.0}])
+	_check(two.size() == 2 and is_equal_approx(two[0]["center"].x, 0.25) and is_equal_approx(two[1]["center"].x, 0.75) and is_equal_approx(two[0]["size"], 0.62 * 0.6) and is_equal_approx(two[1]["size"], 0.62), "two entries: x 0.25 and 0.75, 0.62 x scale")
+	var three := BubbleLayout.place([{"sprite": "a", "scale": 0.5}, {"sprite": "a", "scale": 0.75}, {"sprite": "a"}])
+	_check(three.size() == 3 and is_equal_approx(three[0]["center"].x, 1.0 / 6.0) and is_equal_approx(three[1]["center"].x, 0.5) and is_equal_approx(three[2]["center"].x, 5.0 / 6.0) and is_equal_approx(three[2]["size"], 0.48), "three entries: x 1/6, 1/2, 5/6, 0.48 x scale")
+	var st := BubbleLayout.place([{"sprite": "a", "count": 2}, {"sprite": "b", "count": 1}])
+	_check(st.size() == 3 and (st[0]["center"] as Vector2).is_equal_approx(Vector2(0.25, 0.25)) and (st[1]["center"] as Vector2).is_equal_approx(Vector2(0.25, 0.75)) and (st[2]["center"] as Vector2).is_equal_approx(Vector2(0.75, 0.5)), "two stacked on the left, one in the middle right")
+	_check(BubbleLayout.place([]).is_empty(), "no entries: nothing")
+
+
+# 13
+func _test_attr_order_bubble() -> void:
+	print("\n[attributes: the bubble draws sizes and colours]")
+	var c := Content.shared()
+	var b := OrderBubbleCls.new()
+	var t := TurnMaker.make("size", 1, c, "toy_shop", _rng_of(1), {"item": "teddy", "size": "big"})
+	b.show_prompt(t.prompt(1))
+	var pics := b.shown_pictures()
+	_check(pics.size() == 2 and is_equal_approx(pics[0]["alpha"], 0.3) and is_equal_approx(pics[1]["alpha"], 1.0), "the small one pale, the big one full (%s)" % str(pics))
+	_check(pics.size() == 2 and absf(pics[0]["size"] / pics[1]["size"] - 0.6) < 0.01 and b.shown_got() == 0 and not b.fills(), "sizes in the ratio of the scales; nothing counts as got")
+	b.show_prompt(TurnMaker.make("color", 1, c, "toy_shop", _rng_of(1)).prompt(1))
+	_check(b.shown_pictures().size() == 1 and is_equal_approx(b.shown_pictures()[0]["alpha"], 1.0), "a colour order: one full picture")
+	b.setup(Vector2(200, 200), Vector2(0, 150))
+	b.show_prompt(TurnMaker.make("size", 3, c, "pet_shop", _rng_of(1), {"item": "turtle", "size": "small"}).prompt(1))
+	var col := (200.0 - 2.0 * OrderBubbleCls.INSET_PX) / 3.0
+	var narrow_ok := true
+	var p3 := b.shown_pictures()
+	for p in p3:
+		narrow_ok = narrow_ok and p["size"] <= 0.9 * col + 0.01
+	_check(p3.size() == 3 and narrow_ok and absf(p3[0]["size"] / p3[2]["size"] - 0.5) < 0.01, "a narrow bubble: no picture wider than 0.9 of a column, ratio kept")
+	b.free()
+
+
+func _attr_shop(skill: String, level: int, forced: Dictionary, auto := true) -> Array:
+	var made: Array = await _depth_shop("drag")
+	var shop = made[0]
+	var fake := FakeSpeech.new()
+	fake.auto = auto
+	var audio: ShopAudio = shop.audio()
+	audio.set_clip_lookup(_no_clips)
+	audio.set_speech_backend(fake)
+	var t := TurnMaker.make(skill, level, Content.shared(), shop.session().theme_id(), _rng_of(SEED), forced)
+	shop.session().current().force_turn(t)
+	audio.stop_speech()
+	audio.clear_spoken_log()
+	shop._show_turn()
+	return [shop, made[1], fake, t]
+
+
+# 13b
+func _test_attr_hints_never_recolour() -> void:
+	print("\n[attributes: hints never recolour]")
+	var made := await _attr_shop("color", 1, {"item": "balloon", "color": "red"})
+	var shop = made[0]
+	var t = made[3]
+	shop._animate_idle(0.0)
+	var src: int = shop.help_look()["source"]
+	_check(shop.shelf_sprite(src).modulate == Color.WHITE, "L1: the hinted balloon is white")
+	var right := _slot_of(t, "balloon/red")
+	var wrong: int = (right + 1) % t.shelf.size()
+	var white_after := true
+	for k in 3:
+		shop._on_item_released(wrong, 0)
+		await _count_wait(0.5)
+		shop._animate_idle(0.0)
+		if k >= 1:
+			for i in t.shelf.size():
+				var m: Color = shop.shelf_sprite(i).modulate
+				white_after = white_after and m.r == 1.0 and m.g == 1.0 and m.b == 1.0
+	_check(white_after and shop.shelf_sprite(shop.help_look()["source"]).modulate == Color.WHITE, "after two and three wrong offers every shelf sprite keeps r, g and b at 1")
+	_drop_scene(shop)
+	await _idle(0.1)
+	var ms := await _attr_shop("size", 1, {"item": "teddy", "size": "small"})
+	var s2 = ms[0]
+	var t2 = ms[3]
+	var big := _slot_of(t2, "teddy/big")
+	var small := _slot_of(t2, "teddy/small")
+	for k in 3:
+		s2._on_item_released(big, 0)
+		await _count_wait(0.5)
+	await _count_wait(0.6)
+	s2._animate_idle(0.0)
+	_check(s2.shelf_sprite(big).scale.x > s2.shelf_sprite(small).scale.x, "at strength 3 the stepped-back big teddy is still bigger than the small one")
+	_drop_scene(s2)
+	await _idle(0.1)
+
+
+# 13c
+func _test_attr_small_stands() -> void:
+	print("\n[attributes: a small thing stands on its board]")
+	var made := await _attr_shop("size", 1, {"item": "teddy", "size": "big"})
+	var shop = made[0]
+	var t = made[3]
+	await _count_wait(0.3)
+	ViewClockCls.freeze(0.0)
+	shop._animate_idle(0.0)
+	shop._animate_depth(0.0)
+	var small := _slot_of(t, "teddy/small")
+	var big := _slot_of(t, "teddy/big")
+	var edge := func(i: int) -> float:
+		var spr: Sprite2D = shop.shelf_sprite(i)
+		return spr.position.y + spr.texture.get_height() * spr.scale.y * 0.5 - sin(float(i)) * 6.0
+	_check(absf(edge.call(small) - edge.call(big)) <= 1.0, "the bottom edges are level (%.1f, %.1f)" % [edge.call(small), edge.call(big)])
+	var inside := true
+	for i in [small, big]:
+		inside = inside and shop._zones.slot_rect(i).has_point(shop.shelf_sprite(i).position / shop.DESIGN)
+	_check(inside, "each picture's centre is inside its slot's hit box")
+	var sh_s: Sprite2D = shop.shelf_shadow(small)
+	var sh_b: Sprite2D = shop.shelf_shadow(big)
+	_check(absf(sh_s.position.y - sh_b.position.y) <= 1.5 and sh_s.scale.x < sh_b.scale.x, "the shadows at one height, the small one's narrower")
+	var at: Vector2 = shop._zones.slot_center(small)
+	_check(shop._zones.slot_at(at) == small if shop._zones.has_method("slot_at") else shop._zones.slot_rect(small).has_point(at), "a press at the slot centre of the small one finds it")
+	var carried := func(i: int) -> float:
+		shop._held_slot = i
+		shop._carry_slot = i
+		shop._carry_frozen = true
+		shop._carry.snap(true)
+		shop._animate_depth(0.0)
+		var w: float = shop.shelf_shadow(i).scale.x
+		shop._carry.snap(false)
+		shop._held_slot = -1
+		shop._carry_slot = -1
+		return w
+	var ws: float = carried.call(small)
+	var wb: float = carried.call(big)
+	_check(absf(ws / wb - 0.6) < 0.01, "carried, the small teddy's shadow is 0.6 of the big one's (%.3f)" % (ws / wb))
+	ViewClockCls.unfreeze()
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 14
+func _test_attr_bot() -> void:
+	print("\n[attributes: the bot sees sizes]")
+	var Brain = load(BOT_BRAIN_PATH)
+	var obs := {"screen": "shop", "busy": false, "attracting": false, "mode": "drag", "held": -1,
+		"prompt": ["item_teddy", "item_teddy"], "wanted": [{"sprite": "item_teddy", "scale": 1.0}],
+		"sources": [{"slot": 0, "sprite": "item_teddy", "scale": 0.6, "at": Vector2(0.5, 0.3), "blocked": false},
+			{"slot": 1, "sprite": "item_teddy", "scale": 1.0, "at": Vector2(0.7, 0.3), "blocked": false}],
+		"dest_at": Vector2(0.15, 0.55)}
+	var b = Brain.new(1, 0.0)
+	var a: Dictionary = b.next_action(obs)
+	_check(a.get("kind") == "drag" and (a["from"] as Vector2).is_equal_approx(Vector2(0.7, 0.3)), "the brain carries the big teddy")
+	var wrong := false
+	var b2 = Brain.new(3, 0.5)
+	for k in 40:
+		var a2: Dictionary = b2.next_action(obs)
+		wrong = wrong or (a2.get("kind") == "drag" and (a2["from"] as Vector2).is_equal_approx(Vector2(0.5, 0.3)))
+	_check(wrong, "with mistakes it sometimes offers the other size")
+	var old := obs.duplicate(true)
+	old.erase("wanted")
+	old["prompt"] = ["item_teddy"]
+	var b3 = Brain.new(1, 0.0)
+	_check(b3.next_action(old).get("kind") == "drag", "an observation without wanted behaves as before")
+
+
+func _test_attr_bot_observe_plain() -> void:
+	print("\n[attributes: bot_observe on a plain turn]")
+	var made: Array = await _depth_shop("drag")
+	var shop = made[0]
+	var o: Dictionary = shop.bot_observe()
+	var ok := true
+	for s in o["sources"]:
+		ok = ok and is_equal_approx(float(s["scale"]), 1.0)
+	_check(ok and o["wanted"].size() == 1 and o["wanted"][0]["sprite"] == shop.bubble().shown_sprites()[0], "every source at 1.0, wanted is the one bubble picture")
+	_drop_scene(shop)
+	await _idle(0.1)
+
+
+# 15
+func _test_attr_shop_per_skill() -> void:
+	print("\n[attributes: the shop plays each kind]")
+	var forced := {"color": {"item": "balloon", "color": "red"}, "size": {"item": "teddy", "size": "small"}, "shape": {"shape": "star"}}
+	for sk in ["color", "size", "shape"]:
+		var made := await _attr_shop(sk, 1, forced[sk])
+		var shop = made[0]
+		var t = made[3]
+		var right := _slot_of(t, String(t.wants[0]["key"]))
+		var wrong: int = (right + 1) % t.shelf.size()
+		var scales_ok := true
+		for i in t.shelf.size():
+			scales_ok = scales_ok and is_equal_approx(shop._drawn_scale_at(i), float(t.shelf[i]["scale"]))
+		_check(scales_ok, "%s: shelf sprites have the entry scales" % sk)
+		var o: Dictionary = shop.bot_observe()
+		_check(o["wanted"].size() == 1 and o["wanted"][0]["sprite"] == t.shelf[right]["sprite"] and is_equal_approx(float(o["wanted"][0]["scale"]), float(t.shelf[right]["scale"])), "%s: bot_observe wants the right one" % sk)
+		var oops := String(t.shelf[wrong]["oops"])
+		shop._on_item_released(wrong, 0)
+		await _count_wait(0.5)
+		var log := _log_slugs(shop)
+		_check(log.size() >= 2 and log[0] == t.order_line and log[-2] == oops and log[-1] == t.order_line, "%s: a wrong one says its oops, then the order again (%s)" % [sk, str(log)])
+		shop.audio().clear_spoken_log()
+		await _count_hand(shop, right)
+		log = _log_slugs(shop)
+		_check(log.size() >= 1 and log[0] == "thanks", "%s: the right one is thanked (%s)" % [sk, str(log)])
+		var back: bool = shop.session().current().current_turn() == null and shop._shelf_sprites.size() == 6
+		for i in shop._shelf_sprites.size():
+			back = back and is_equal_approx(shop._drawn_scale_at(i), 1.0)
+		_check(back, "%s: after the turn the plain shelf of six is back at full size" % sk)
+		_drop_scene(shop)
+		await _idle(0.1)
+
+
+# 16
+func _test_attr_skill_mix() -> void:
+	print("\n[attributes: the shipped mix]")
+	var cfg = GameConfigCls.new().load_from("res://config.cfg")
+	var b := SkillMix.block(10, cfg.order_skills)
+	_check(b[1] == "count" and b[3] == "color" and b[5] == "size" and b[7] == "shape", "turns 1, 3, 5, 7: count, color, size, shape (%s)" % str(b))
 
 
 # ============================ M5-2a tablet manners ============================

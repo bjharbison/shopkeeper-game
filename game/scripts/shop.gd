@@ -270,7 +270,7 @@ func _on_screen_resized() -> void:
 ## Put the shop into a named moment without playing up to it (the screenshot
 ## harness, docs/specs/M0-5.md). No tweens, no sound effects; rules still go
 ## through the model. Keys, all optional, applied in this order:
-##   "turn": { "skill", "level", "item", "n", "got" }   this turn is made by
+##   "turn": { "skill", "level", "item", "n", "got", "color", "size", "shape" }   made by
 ##                          TurnMaker (rng seeded with the shop's seed) and shown
 ##   "order_slot": int      the customer asks for the item in this slot
 ##   "rounds_done": int     that many correct deliveries already made; coins drawn
@@ -361,7 +361,8 @@ func bot_observe() -> Dictionary:
 	var sources: Array = []
 	for src in act.sources():
 		var i := int(src["slot"])
-		sources.append({"slot": i, "sprite": src["sprite"], "at": _zones.slot_center(i), "blocked": _select.is_blocked(i)})
+		sources.append({"slot": i, "sprite": src["sprite"], "at": _zones.slot_center(i), "blocked": _select.is_blocked(i),
+			"scale": float(src.get("scale", 1.0))})
 	var dests: Array = []
 	for d in act.dests():
 		var j := int(d["slot"])
@@ -373,6 +374,7 @@ func bot_observe() -> Dictionary:
 		"mode": _select.mode(),
 		"held": _select.held_slot(),
 		"prompt": _bubble.shown_sprites(),
+		"wanted": _wanted_pictures(act.prompt()),
 		"sources": sources,
 		"dests": dests,
 		"dest_at": _customer_pos() / DESIGN,
@@ -381,6 +383,20 @@ func bot_observe() -> Dictionary:
 		"wrong_total": _session.wrong_total,
 		"steps": _session.steps(),
 	}
+
+
+## The prompt's entries a child is still asked for (docs/specs/M3-3.md): not faded
+## and not yet full. [{ "sprite", "scale" }]
+func _wanted_pictures(p: Prompt) -> Array:
+	var out: Array = []
+	if p == null:
+		return out
+	for pic in p.pictures:
+		var d := pic as Dictionary
+		if bool(d.get("faded", false)) or int(d.get("got", 0)) >= int(d.get("count", 1)):
+			continue
+		out.append({"sprite": str(d.get("sprite", "")), "scale": float(d.get("scale", 1.0))})
+	return out
 
 
 func _exit_tree() -> void:
@@ -543,6 +559,8 @@ const WIGGLE_HZ := 3.0
 const BACK_RISE_PX := 30.0
 const BACK_SCALE := 0.6
 const BACK_ALPHA := 0.4
+## The others under help on a turn that has a Turn: paler, never darker (M3-3).
+const HELP_PALE_ALPHA := 0.55
 
 
 func _animate_idle(_delta: float) -> void:
@@ -571,9 +589,10 @@ func _animate_idle(_delta: float) -> void:
 		elif _look_also.has(i):
 			spr.modulate = Color.WHITE
 		elif block:
-			spr.modulate = Color(HELP_DIM, lerpf(1.0, BACK_ALPHA, b))
+			# On a turn that has a Turn help never changes a colour (M3-3): paler, not darker.
+			spr.modulate = Color(1, 1, 1, lerpf(1.0, BACK_ALPHA, b)) if _drawn_turn else Color(HELP_DIM, lerpf(1.0, BACK_ALPHA, b))
 		elif dim:
-			spr.modulate = HELP_DIM
+			spr.modulate = Color(1, 1, 1, HELP_PALE_ALPHA) if _drawn_turn else HELP_DIM
 		else:
 			spr.modulate = Color.WHITE
 		if i != _carry_slot:
@@ -644,10 +663,13 @@ func _animate_depth(delta: float) -> void:
 		if i == _carry_slot:
 			spr.scale = _rest_scale(i) * _carry.scale_mul()
 			spr.rotation = _carry.tilt
-			SoftBlob.place(_shadows[i], spr.position + _carry.shadow_offset(ITEM_DISPLAY_PX), _carry.shadow_half(ITEM_DISPLAY_PX), _carry.shadow_strength() * _shadow_fade[i])
+			# A small thing casts a small shadow in the hand (M3-3).
+			var held_px := ITEM_DISPLAY_PX * _drawn_scale_at(i)
+			SoftBlob.place(_shadows[i], spr.position + _carry.shadow_offset(held_px), _carry.shadow_half(held_px), _carry.shadow_strength() * _shadow_fade[i])
 		elif i == _delivered_slot:
 			# Flying to the customer: the shadow goes with it and fades.
-			SoftBlob.place(_shadows[i], spr.position + Style.SHADOW_REST_OFFSET * ITEM_DISPLAY_PX, Style.SHADOW_REST_HALF * ITEM_DISPLAY_PX, Style.SHADOW_REST_STRENGTH * _shadow_fade[i])
+			var fly_px := ITEM_DISPLAY_PX * _drawn_scale_at(i)
+			SoftBlob.place(_shadows[i], spr.position + Style.SHADOW_REST_OFFSET * fly_px, Style.SHADOW_REST_HALF * fly_px, Style.SHADOW_REST_STRENGTH * _shadow_fade[i])
 		else:
 			# On the shelf the shadow stays still while the thing bobs.
 			# A stepped-back thing takes a smaller, fainter shadow with it.
@@ -1334,8 +1356,10 @@ func _apply_blocked() -> void:
 
 
 # ---------------------------------------------------------------- small helpers
+## A small thing stands on its board (docs/specs/M3-3.md): lowered by half of what
+## its picture is smaller than a full one, at the scale last drawn in that place.
 func _slot_home(i: int) -> Vector2:
-	return _zones.slot_center(i) * DESIGN
+	return _zones.slot_center(i) * DESIGN + Vector2(0, (1.0 - _drawn_scale_at(i)) * 0.5 * ITEM_DISPLAY_PX)
 
 
 func _customer_pos() -> Vector2:

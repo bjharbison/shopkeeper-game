@@ -41,3 +41,40 @@ static func picture_scale(count: int) -> float:
 	if count >= 6:
 		return _MANY_SCALE
 	return _SCALES[count - 1]
+
+
+## Several entries side by side (docs/specs/M3-3.md): column width share by number of entries, and
+## the share of a column one of k stacked copies may take.
+const COLUMN := {2: 0.62, 3: 0.48}
+const STACK := {1: 1.0, 2: 0.42, 3: 0.30}
+
+
+## One Dictionary per drawn picture, in drawing order, for a Prompt's pictures:
+## { "entry": int, "index": int (copy within the entry), "center": Vector2 (0..1),
+##   "size": float (share of the one-picture size) }.
+## One entry: today's pattern for its count, times its scale. Two or three: equal
+## columns left to right, each entry's copies (1..3) stacked down its middle.
+## More than three entries, or more than three copies beside others: the first three.
+static func place(entries: Array) -> Array:
+	var out: Array = []
+	if entries.is_empty():
+		return out
+	if entries.size() == 1:
+		var e: Dictionary = entries[0]
+		var n := int(e.get("count", 1))
+		var centers := picture_centers(n)
+		var size := picture_scale(n) * float(e.get("scale", 1.0))
+		for i in centers.size():
+			out.append({"entry": 0, "index": i, "center": centers[i], "size": size})
+		return out
+	var g := mini(entries.size(), 3)
+	for ei in g:
+		var e: Dictionary = entries[ei]
+		var k := clampi(int(e.get("count", 1)), 0, 3)
+		if k < 1:
+			continue
+		var x := (float(ei) + 0.5) / float(g)
+		var size := minf(float(COLUMN[g]), float(STACK[k])) * float(e.get("scale", 1.0))
+		for j in k:
+			out.append({"entry": ei, "index": j, "center": Vector2(x, (float(j) + 0.5) / float(k)), "size": size})
+	return out

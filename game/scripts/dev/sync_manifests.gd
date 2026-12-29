@@ -45,6 +45,15 @@ static func missing_rows(content, assets_csv: String, voice_csv: String) -> Dict
 			var slug := str(th.get(key, ""))
 			if slug != "":
 				add_asset.call(slug, "backgrounds", bg_subject)
+	# The colour variants and the wooden shape pieces (docs/specs/M3-3.md).
+	for id in content.item_ids():
+		var it: Dictionary = content.item(id)
+		for c in it.get("colors", []):
+			var vslug: String = content.variant_sprite(id, c)
+			if vslug != "item_" + id:
+				add_asset.call(vslug, "sprites", "%s, one object, isolated on a plain flat background" % str(it.get("variant_subject", "")).replace("{color}", c))
+	for sh in Content.SHAPES:
+		add_asset.call("shape_" + sh, "sprites", "a flat wooden toy %s shape piece, one object, isolated on a plain flat background" % sh)
 	# Every line the data implies, in Content.all_lines() order (M3-2). The start
 	# screen's theme_ lines keep the helper voice.
 	var lines: Dictionary = content.all_lines()

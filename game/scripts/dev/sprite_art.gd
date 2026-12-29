@@ -105,10 +105,106 @@ static func main_color_of(parts: Array) -> Color:
 	return best
 
 
+# ------------------------------------- colours and shapes (docs/specs/M3-3.md) ---
+
+## The things that come in colours, in the data's order (a test keeps it equal to
+## the items with `colors`).
+const VARIANT_IDS := ["balloon", "flower", "cupcake", "donut", "ball", "car", "bowl", "yarn"]
+## The ball's band and the bowl's paw on a white thing.
+const VARIANT_GREY := Color("C9C6C0")
+const SHAPE_IDS := ["circle", "square", "triangle", "star", "heart", "rectangle"]
+## One wood for all six pieces, so colour never gives the answer; dark enough to
+## stand out from every shop's wall and boards.
+const SHAPE_WOOD := Color("9A6A3E")
+## Where a piece's lowest point is, so it stands on the shelf like the things.
+const SHAPE_FOOT := 0.9
+
+
+## The thing drawn in that palette colour; [] when it has no variants.
+static func variant_parts(item_id: String, color: String) -> Array:
+	if not VARIANT_IDS.has(item_id) or not Palette.COLORS.has(color):
+		return []
+	var c := Palette.color(color)
+	var white := Palette.color("white")
+	var flip := color == "black"
+	var light := VARIANT_GREY if color == "white" else white
+	match item_id:
+		"balloon": return _recolour(Art.item_parts("balloon"), {Color(0.22, 0.52, 0.95): c})
+		"flower": return _recolour(Art.item_parts("flower"), {Color(0.98, 0.50, 0.70): c})
+		"cupcake": return _cupcake(c, CREAM, TAN, flip)
+		"donut": return _donut(c, true)
+		"ball": return _ball(c, light)
+		"car": return _car(c)
+		"bowl": return _bowl(c, light, flip)
+		"yarn": return _yarn(c, flip)
+	return []
+
+
+## A flat wooden shape piece standing at SHAPE_FOOT; [] for an unknown shape.
+static func shape_parts(shape: String) -> Array:
+	var pts := PackedVector2Array()
+	match shape:
+		"circle":
+			pts = Art.ellipse(Vector2.ZERO, 0.8, 0.8)
+		"square":
+			pts = Art.rrect(Vector2.ZERO, 1.5, 1.5, 0.08)
+		"rectangle":
+			pts = Art.rrect(Vector2.ZERO, 1.7, 0.95, 0.08)
+		"triangle":
+			pts = _round_corners(PackedVector2Array([Vector2(0, -0.8), Vector2(0.8, 0.8), Vector2(-0.8, 0.8)]), 0.10)
+		"star":
+			var star := PackedVector2Array()
+			for i in 10:
+				var a := -PI * 0.5 + TAU * i / 10.0
+				star.append(Vector2.from_angle(a) * (0.86 if i % 2 == 0 else 0.42))
+			pts = _round_corners(star, 0.07)
+		"heart":
+			var heart := PackedVector2Array()
+			for i in 64:
+				var t := TAU * i / 64.0
+				heart.append(Vector2(16.0 * pow(sin(t), 3), -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))))
+			var box := Art.bounds(heart)
+			var k := 1.6 / maxf(box.size.x, box.size.y)
+			var mid := box.get_center()
+			for i in heart.size():
+				heart[i] = (heart[i] - mid) * k
+			pts = heart
+		_:
+			return []
+	var low := -INF
+	for p in pts:
+		low = maxf(low, p.y)
+	for i in pts.size():
+		pts[i] += Vector2(0, SHAPE_FOOT - low)
+	return [Art.fill(SHAPE_WOOD, pts)]
+
+
+## Each corner of the polygon cut by a small curve of radius r (docs/STYLE_GUIDE.md §3).
+static func _round_corners(poly: PackedVector2Array, r: float, steps := 6) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := poly.size()
+	for i in n:
+		var prev := poly[(i + n - 1) % n]
+		var p := poly[i]
+		var next := poly[(i + 1) % n]
+		var a := p + (prev - p).normalized() * minf(r, prev.distance_to(p) * 0.45)
+		var b := p + (next - p).normalized() * minf(r, next.distance_to(p) * 0.45)
+		for k in steps + 1:
+			var t := float(k) / steps
+			# A quadratic curve from a to b with p as its control point.
+			out.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+	return out
+
+
 # ---------------------------------------------------------------- helpers ---
 
 static func _pal(name: String) -> Color:
 	return Palette.color(name)
+
+
+## A darker shade of c; on a black thing (flip) a lighter one, or it would vanish.
+static func _shade(c: Color, by: float, flip: bool) -> Color:
+	return c.lightened(by) if flip else c.darkened(by)
 
 
 static func _recolour(parts: Array, to: Dictionary) -> Array:
@@ -392,20 +488,20 @@ static func _cracker() -> Array:
 	return parts
 
 
-static func _cupcake() -> Array:
+static func _cupcake(icing: Color = ICING, cup_col: Color = Color(0.62, 0.83, 0.94), stripe: Color = Color(0.38, 0.62, 0.82), flip := false) -> Array:
 	var cup := _v([-0.66, 0.16, 0.66, 0.16, 0.46, 0.94, -0.46, 0.94])
 	var parts := [
 		Art.stroke(STEM, _curve([0.02, -0.80, 0.08, -0.94, 0.20, -1.0], 5), 0.06),
 		Art.fill(_pal("red"), Art.ellipse(Vector2(0.0, -0.72), 0.19, 0.19), SHINE),
-		Art.fill(Color(0.62, 0.83, 0.94), cup)]
+		Art.fill(cup_col, cup)]
 	for i in 4:
 		var x := -0.42 + i * 0.28
-		parts.append(Art.stroke(Color(0.38, 0.62, 0.82), _v([x, 0.30, x * 0.74, 0.88]), 0.07, BARE))
+		parts.append(Art.stroke(stripe, _v([x, 0.30, x * 0.74, 0.88]), 0.07, BARE))
 	var swirl := _union([
 		Art.ellipse(Vector2(0.0, 0.08), 0.84, 0.25), Art.ellipse(Vector2(0.0, -0.20), 0.64, 0.25), Art.ellipse(Vector2(0.0, -0.46), 0.40, 0.22)])
-	parts.append_array(_over(ICING, swirl))
+	parts.append_array(_over(icing, swirl))
 	for l in [[0.60, -0.04, 0.10], [0.38, -0.32, 0.08]]:
-		parts.append(Art.stroke(ICING.darkened(0.22), _curve([-l[0], l[1], 0.0, l[1] + l[2], l[0], l[1] - 0.02]), 0.05, BARE))
+		parts.append(Art.stroke(_shade(icing, 0.22, flip), _curve([-l[0], l[1], 0.0, l[1] + l[2], l[0], l[1] - 0.02]), 0.05, BARE))
 	parts.append(_glint(-0.24, -0.42, 0.12, 0.07))
 	parts.append_array(_over(_pal("red"), Art.ellipse(Vector2(0.0, -0.72), 0.19, 0.19), SHINE))
 	return parts
@@ -421,14 +517,22 @@ static func _ring(outer: PackedVector2Array, hole: PackedVector2Array) -> Packed
 	return out
 
 
-static func _donut() -> Array:
-	var wavy := PackedVector2Array()
-	for i in 72:
-		var a := TAU * i / 72.0
-		wavy.append(Vector2.from_angle(a) * (0.75 + 0.045 * sin(a * 7.0)))
-	var parts := [
-		Art.fill(TAN, _ring(Art.ellipse(Vector2.ZERO, 0.94, 0.94, 0.0, 72), Art.ellipse(Vector2.ZERO, 0.27, 0.27, 0.0, 72))),
-		Art.fill(ICING, _ring(wavy, Art.ellipse(Vector2.ZERO, 0.36, 0.36, 0.0, 72)), {"bare": true, "shine": true})]
+## glazed (the colour variants, docs/specs/M3-3.md): the icing is the outlined
+## ring itself and the dough shows only round the hole.
+static func _donut(icing: Color = ICING, glazed := false) -> Array:
+	var parts: Array
+	if glazed:
+		parts = [
+			Art.fill(icing, _ring(Art.ellipse(Vector2.ZERO, 0.94, 0.94, 0.0, 72), Art.ellipse(Vector2.ZERO, 0.27, 0.27, 0.0, 72)), SHINE),
+			Art.fill(TAN, _ring(Art.ellipse(Vector2.ZERO, 0.40, 0.40, 0.0, 72), Art.ellipse(Vector2.ZERO, 0.27, 0.27, 0.0, 72)), BARE)]
+	else:
+		var wavy := PackedVector2Array()
+		for i in 72:
+			var a := TAU * i / 72.0
+			wavy.append(Vector2.from_angle(a) * (0.75 + 0.045 * sin(a * 7.0)))
+		parts = [
+			Art.fill(TAN, _ring(Art.ellipse(Vector2.ZERO, 0.94, 0.94, 0.0, 72), Art.ellipse(Vector2.ZERO, 0.27, 0.27, 0.0, 72))),
+			Art.fill(icing, _ring(wavy, Art.ellipse(Vector2.ZERO, 0.36, 0.36, 0.0, 72)), {"bare": true, "shine": true})]
 	var cols := [_pal("yellow"), _pal("blue"), _pal("white"), _pal("yellow"), _pal("blue"), _pal("white"), _pal("yellow"), _pal("blue"), _pal("white")]
 	for i in cols.size():
 		var at := Vector2.from_angle(TAU * i / 9.0 + 0.35) * (0.52 if i % 2 == 0 else 0.62)
@@ -499,22 +603,22 @@ static func _bun() -> Array:
 
 # --------------------------------------------------------------- toy shop ---
 
-static func _ball() -> Array:
+static func _ball(c: Color = Palette.color("red"), band_col: Color = Palette.color("white")) -> Array:
 	var body := Art.ellipse(Vector2.ZERO, 0.92, 0.92)
-	var parts := [Art.fill(_pal("red"), body)]
+	var parts := [Art.fill(c, body)]
 	var band := _curve([-1.1, 0.10, -0.5, 0.34, 0.1, 0.30, 0.6, 0.02, 1.1, -0.50])
 	var low := _curve([1.1, -0.06, 0.66, 0.40, 0.14, 0.66, -0.5, 0.70, -1.1, 0.50])
 	band.append_array(low)
-	parts.append_array(_clip(_pal("white"), band, body))
+	parts.append_array(_clip(band_col, band, body))
 	parts.append(Art.fill(Color(1, 1, 1, Style.SHINE_ALPHA), Art.ellipse(Vector2(-0.38, -0.46), 0.22, 0.13, -32.0), BARE))
 	return parts
 
 
-static func _car() -> Array:
+static func _car(c: Color = Palette.color("orange")) -> Array:
 	var body := _union([
 		Art.rrect(Vector2(0.0, 0.16), 1.96, 0.56, 0.24),
 		_blob([-0.62, -0.06, -0.52, -0.44, -0.34, -0.62, 0.0, -0.64, 0.28, -0.60, 0.48, -0.36, 0.62, -0.06, 0.0, 0.10])])
-	var parts := [Art.fill(_pal("orange"), body, {})]
+	var parts := [Art.fill(c, body, {})]
 	parts.append(Art.fill(GLASS, _blob([-0.40, -0.12, -0.34, -0.38, -0.20, -0.46, 0.16, -0.46, 0.32, -0.34, 0.42, -0.12, 0.0, -0.10]), BARE))
 	parts.append(_dot(_pal("yellow"), 0.84, 0.10, 0.09))
 	for x in [-0.52, 0.52]:
@@ -704,24 +808,22 @@ static func _bone() -> Array:
 	return [Art.fill(_pal("white"), _union(shapes))]
 
 
-static func _bowl() -> Array:
-	var c := _pal("red")
+static func _bowl(c: Color = Palette.color("red"), paw: Color = Palette.color("white"), flip := false) -> Array:
 	var body := _v([-0.72, -0.16, 0.72, -0.16, 0.96, 0.44, 0.90, 0.54, -0.90, 0.54, -0.96, 0.44])
 	var parts := [Art.fill(c, body)]
 	parts.append_array(_over(c.lightened(0.30), Art.ellipse(Vector2(0.0, -0.18), 0.76, 0.24)))
 	var kibble := Color(0.60, 0.36, 0.20)
-	parts.append(Art.fill(c.darkened(0.45), Art.ellipse(Vector2(0.0, -0.16), 0.62, 0.15), BARE))
+	parts.append(Art.fill(_shade(c, 0.45, flip), Art.ellipse(Vector2(0.0, -0.16), 0.62, 0.15), BARE))
 	for k in [[-0.40, -0.18], [-0.14, -0.22], [0.14, -0.22], [0.40, -0.18], [-0.26, -0.12], [0.02, -0.11], [0.28, -0.12]]:
 		parts.append(Art.fill(kibble, Art.ellipse(Vector2(k[0], k[1]), 0.12, 0.08), BARE))
 	# A paw print says whose bowl it is.
-	parts.append(Art.fill(_pal("white"), Art.ellipse(Vector2(0.0, 0.34), 0.13, 0.10), BARE))
+	parts.append(Art.fill(paw, Art.ellipse(Vector2(0.0, 0.34), 0.13, 0.10), BARE))
 	for t in [[-0.17, 0.22], [-0.06, 0.15], [0.06, 0.15], [0.17, 0.22]]:
-		parts.append(_dot(_pal("white"), t[0], t[1], 0.045))
+		parts.append(_dot(paw, t[0], t[1], 0.045))
 	return parts
 
 
-static func _yarn() -> Array:
-	var c := _pal("purple")
+static func _yarn(c: Color = Palette.color("purple"), flip := false) -> Array:
 	var body := Art.ellipse(Vector2(-0.08, -0.10), 0.80, 0.80)
 	var parts := [Art.stroke(c, _curve([0.20, 0.62, 0.50, 0.80, 0.78, 0.66, 0.70, 0.46, 0.60, 0.68, 0.76, 0.90, 0.98, 0.86]), 0.09), Art.fill(c, body)]
 	var strands := []
@@ -734,7 +836,7 @@ static func _yarn() -> Array:
 	for i in 2:
 		strands.append(_curve([-0.80, 0.36 + i * 0.22, -0.30, 0.48 + i * 0.16, 0.24, 0.34 + i * 0.22]))
 	for s in strands:
-		parts.append_array(_clip_line(c.darkened(0.34), s, 0.05, body))
+		parts.append_array(_clip_line(_shade(c, 0.34, flip), s, 0.05, body))
 	return parts
 
 

@@ -44,7 +44,7 @@ These are the only colours ever named aloud. A thing whose data says `color: "re
 
 - **Things beat the room.** Shelf things use full-strength colour. Walls, wood and floor are paler or browner than any thing. If a thing is hard to see against the wall, change the wall.
 - **No large area of pure black or pure white.** "Black" and "white" things use the palette's soft black and cream.
-- **Colour is never the only difference** between two things on one shelf (`docs/LEARNING.md` §2): red and green in particular. Shape must also differ.
+- **Colour is never the only difference** between two things on one shelf (`docs/LEARNING.md` §2), **except on a colour turn, where the same thing stands in several colours and the colour is what is asked for; even there, red and green are never together** (M3-3).
 - **A named colour covers most of the thing.** Leaves, stems, eyes and glints are small.
 - At most four hues in one thing, counting its main colour.
 
@@ -174,13 +174,15 @@ Before a painted file replaces a drawn one, check it against the drawn one side 
 6. No letters, numbers, logos or flags anywhere.
 7. Backgrounds: an empty wall where the shelf goes (right two thirds, upper half) and a calm left third where the customer stands.
 
+A thing that comes in colours (`colors` in `items.json`) is ten pictures, `item_<id>.png` and nine `item_<id>_<color>.png`. Paint all ten or none: the same thing, the same pose, only the colour changed, each plainly its palette colour.
+
 Mixing is expected: some things painted, some drawn. Checks 2 to 4 are what keep them looking like one set.
 
 ## 11. Checks for every item that changes how something looks
 
 - **Squint test:** at 1280x800, squint. The bubble's picture and the shelf things should be the first things seen; the wall and floor the last.
 - **Cover test:** cover everything but one thing and ask "what is it?". The answer is its name.
-- **Neighbour test:** look-alikes side by side differ in shape, not just colour.
+- **Neighbour test:** look-alikes side by side differ in shape, not just colour, except on a colour turn (the same thing in several colours, never red beside green).
 - **Layer test:** nothing in a nearer layer hides a thing she needs (the bubble's picture, any shelf thing, the customer's face).
 - **Still test:** leave the screen alone for seven seconds (less than `idle_repeat_seconds`). Only the shelf bob moves. After that the game is helping: the customer asks again at 8 s and the right thing rocks from 16 s.
 - Targets are unchanged: looks never move or shrink what she can touch (`docs/specs/M0-9.md`, hard boundary 10).

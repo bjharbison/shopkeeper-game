@@ -19,6 +19,11 @@ extends SceneTree
 ##   --extras       paint the coin (coin.png, 96x96) and the shopkeeper
 ##                  (shopkeeper.png, 300x420) instead (docs/specs/M1-4b.md);
 ##                  --only=coin or --only=shopkeeper picks one; --sheet is ignored
+##   --variants     paint the colour variants instead (docs/specs/M3-3.md): every
+##                  item_<id>_<color>.png that Content names (a thing's own colour
+##                  is its base picture, never touched); --only takes item ids
+##   --shapes       paint the six wooden shape pieces, shape_<shape>.png;
+##                  --only takes shape names
 ##   --icon         paint the launcher icon instead (docs/specs/M5-2b.md):
 ##                  icon_192.png, icon_fg_432.png and icon_bg_432.png, to
 ##                  res://assets/icon unless --out is given
@@ -84,7 +89,7 @@ class Painter extends Node2D:
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false, "icon": false}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false, "icon": false, "variants": false, "shapes": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -102,6 +107,10 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["extras"] = true
 		elif a == "--icon":
 			o["icon"] = true
+		elif a == "--variants":
+			o["variants"] = true
+		elif a == "--shapes":
+			o["shapes"] = true
 	if o["out"] == "":
 		if o["icon"]:
 			o["out"] = "res://assets/icon"
@@ -128,6 +137,9 @@ func _run() -> void:
 	if o["icon"]:
 		await _run_icon(o)
 		return
+	if o["variants"] or o["shapes"]:
+		await _run_pieces(o)
+		return
 	var ids: PackedStringArray = SpriteArtCls.item_ids()
 	if not o["only"].is_empty():
 		for id in o["only"]:
@@ -153,6 +165,62 @@ func _run() -> void:
 			return _fail("could not save %s" % path)
 		wrote += 1
 	if o["sheet"] != "":
+		if _sheet(pictures).save_png(o["sheet"]) != OK:
+			return _fail("could not save %s" % o["sheet"])
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
+
+
+## { slug: [item id or shape, colour or ""] } for --variants or --shapes, in data order.
+static func piece_jobs(content, variants: bool, only: PackedStringArray) -> Dictionary:
+	var jobs := {}
+	if variants:
+		for id in content.item_ids():
+			if not only.is_empty() and not only.has(id):
+				continue
+			for c in content.item(id).get("colors", []):
+				var slug: String = content.variant_sprite(id, c)
+				if slug != "item_" + id:
+					jobs[slug] = [id, c]
+	else:
+		for sh in SpriteArtCls.SHAPE_IDS:
+			if only.is_empty() or only.has(sh):
+				jobs["shape_" + sh] = [sh, ""]
+	return jobs
+
+
+func _run_pieces(o: Dictionary) -> void:
+	var variants: bool = o["variants"]
+	var content := Content.from_dir(Content.DIR)
+	for x in o["only"]:
+		if variants and (content.item(x).get("colors", []) as Array).is_empty():
+			return _fail("'%s' does not come in colours" % x)
+		if not variants and not SpriteArtCls.SHAPE_IDS.has(x):
+			return _fail("unknown shape '%s'" % x)
+	var jobs := piece_jobs(content, variants, o["only"])
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var wrote := 0
+	var skipped := PackedStringArray()
+	var pictures := []
+	for slug in jobs:
+		var path := str(o["out"]).path_join("%s.png" % slug)
+		var keep: bool = FileAccess.file_exists(path) and not o["force"]
+		if keep:
+			skipped.append(slug)
+			if o["sheet"] == "":
+				continue
+		var job: Array = jobs[slug]
+		var parts: Array = SpriteArtCls.variant_parts(job[0], job[1]) if variants else SpriteArtCls.shape_parts(job[0])
+		var img := await _paint(parts)
+		pictures.append(img)
+		if keep:
+			continue
+		if img.save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
+	if o["sheet"] != "" and not pictures.is_empty():
 		if _sheet(pictures).save_png(o["sheet"]) != OK:
 			return _fail("could not save %s" % o["sheet"])
 	if not skipped.is_empty():

@@ -12,7 +12,7 @@ extends RefCounted
 ## would have caught it, and it also catches a preset that leaves the data
 ## files (data/*.json, config.cfg) out of a build.
 ##
-##   ASSETS data=files themes=5 sprites=53/53 backgrounds=6/6 sfx=6/6 voice=0/459 config=yes
+##   ASSETS data=files themes=5 sprites=133/133 backgrounds=6/6 sfx=6/6 voice=0/703 config=yes
 ##
 ## "wanted" is what the tables name; a clip or a background that does not exist
 ## yet is fine (the game has a fallback for each). The line must simply be the
@@ -29,6 +29,14 @@ static func report(content: Content) -> Dictionary:
 	for cid in content.customer_ids():
 		sprites.append(str(content.customer(cid).get("slug", "customer_%d" % cid)))
 	sprites.append_array(EXTRA_SPRITES)
+	# The colour variants and the shape pieces (docs/specs/M3-3.md).
+	for id in content.item_ids():
+		for c in content.item(id).get("colors", []):
+			var v := content.variant_sprite(id, c)
+			if v != "item_" + id:
+				sprites.append(v)
+	for sh in Content.SHAPES:
+		sprites.append("shape_" + sh)
 
 	var backgrounds: Array = []
 	for tid in content.theme_ids():

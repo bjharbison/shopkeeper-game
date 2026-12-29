@@ -14,6 +14,7 @@ extends RefCounted
 ## contract"):
 ##   sprites/      item_<id>.png   customer_<n>.png   shopkeeper.png   coin.png
 ##   sprites/      theme_<id>.png (optional start-screen button picture)
+##   sprites/      item_<id>_<color>.png (a thing in a colour not its own, M3-3)   shape_<shape>.png (M3-3)
 ##   backgrounds/  shop.png        shop_sunset.png   shop_<theme id>.png
 ##   voice/        order_<id>.ogg  thanks.ogg  (optionally *_c<n> per customer)
 ##   sfx/          pop / boing / cheer / giggle / coin / till  (.ogg)

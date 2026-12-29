@@ -105,6 +105,8 @@ these names.
 | Folder (`game/assets/…`) | Slug / filename | What it is |
 | --- | --- | --- |
 | `sprites/` | `item_<id>.png` | a shop item; `<id>` is an id in `game/data/items.json` (41 today; drawn by `tools/gen_sprites.sh`, and a painted file of the same name replaces a drawing) |
+| `sprites/` | `item_<id>_<color>.png` | a thing that comes in colours (`colors` in `items.json`), in a colour other than its own; drawn by `tools/gen_sprites.sh --variants` (M3-3) |
+| `sprites/` | `shape_<shape>.png` | a flat wooden shape piece, one of `circle square triangle star heart rectangle`; drawn by `tools/gen_sprites.sh --shapes` (M3-3) |
 | `sprites/` | `customer_<n>.png` | a customer, `<n>` = an id in `game/data/customers.json` (1..10; drawn by `tools/gen_sprites.sh --customers`); the file is the customer's `slug` |
 | `sprites/` | `shopkeeper.png` | her avatar (used for the attract-mode wave); drawn by `tools/gen_sprites.sh --extras`; a painted file of the same name replaces a drawing |
 | `sprites/` | `coin.png` | the coin on the counter and on the till plate; drawn by `tools/gen_sprites.sh --extras`; a painted file of the same name replaces a drawing |
@@ -120,6 +122,9 @@ these names.
 | `voice/` | `order_<id>_x<n>.ogg` | a counting order, n = 1..10, for each thing in a shop's `count_items` ("Can I have three apples, please?"; M3-2) |
 | `voice/` | `count_<k>.ogg` | the customer counting a thing handed over, k = 1..10 ("One...", "Two...") |
 | `voice/` | `counted_<id>_x<n>.ogg` | the last one of a counting order ("Three! Three apples!") |
+| `voice/` | `order_<id>_<color>.ogg` / `oops_<id>_<color>.ogg` | a colour order and its naming line, every colour of a thing that comes in colours ("Can I have the red balloon, please?", "Hee hee, that's the blue balloon!"; M3-3) |
+| `voice/` | `order_<id>_big` / `_small`, `oops_<id>_big` / `_small` | a size order for each thing in a shop's `size_items` ("Can I have the big teddy, please?") |
+| `voice/` | `order_shape_<shape>.ogg` / `oops_shape_<shape>.ogg` | a shape order ("Can I have a star, please?") and its naming line ("Hee hee, that's a square!") |
 | `sfx/` | `pop` / `boing` / `cheer` / `giggle` / `coin` / `till` | event sounds |
 
 Resolution rules (`AssetLibrary`):

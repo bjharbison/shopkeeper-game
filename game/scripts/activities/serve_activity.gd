@@ -137,7 +137,9 @@ func place(source: int, dest: int) -> String:
 	_step = t.step_line()
 	if r == "correct":
 		_others_done += 1
-		if not t.wants.is_empty():
+		# Only a counting turn is remembered (M3-3): a colour turn's count of 1 would
+		# keep the next counting turn from ever asking for one.
+		if not t.wants.is_empty() and t.skill == "count":
 			_last_item = String(t.wants[0]["key"])
 			_last_n = int(t.wants[0]["count"])
 		if not is_done():

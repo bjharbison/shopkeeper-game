@@ -46,8 +46,11 @@ func _shop(obs: Dictionary) -> Dictionary:
 	var sources: Array = obs.get("sources", [])
 	var right: Array = []
 	var others: Array = []
+	# Since M3-3 the shop also says which pictures are still wanted, with their
+	# size: the same teddy big and small is two different answers.
+	var wanted = obs.get("wanted", null)
 	for s in sources:
-		if prompt.has((s as Dictionary).get("sprite", "")):
+		if _is_right(s as Dictionary, prompt, wanted):
 			right.append(s)
 		elif not bool((s as Dictionary).get("blocked", false)):
 			others.append(s)   # a stepped-back thing cannot be picked (docs/specs/M2-6.md)
@@ -69,3 +72,12 @@ func _shop(obs: Dictionary) -> Dictionary:
 	if tap_tap:
 		return {"kind": "tap", "at": at}
 	return {"kind": "drag", "from": at, "to": dest}
+
+
+static func _is_right(s: Dictionary, prompt: Array, wanted) -> bool:
+	if not wanted is Array:
+		return prompt.has(s.get("sprite", ""))
+	for w in wanted:
+		if str(w.get("sprite", "")) == str(s.get("sprite", "")) and absf(float(w.get("scale", 1.0)) - float(s.get("scale", 1.0))) <= 0.01:
+			return true
+	return false
