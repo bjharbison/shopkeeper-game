@@ -25,6 +25,8 @@ var _slot_centers: PackedVector2Array = PackedVector2Array()
 ## Destinations set by the current activity (M2-3); empty means the default,
 ## which is the customer strip alone.
 var _dests: Array[Rect2] = []
+## True while an activity has put the slots where it wants them (M3-4).
+var _by_hand := false
 
 # Shelf region (fractions). Left edge is placed just right of the drop zone.
 const _SHELF_TOP := 0.10
@@ -47,6 +49,7 @@ func configure(p_slot_count: int, p_hit_box_size: float, p_drop_zone_size: float
 
 
 func _rebuild_slots() -> void:
+	_by_hand = false
 	_slot_centers = PackedVector2Array()
 	var cols := mini(slot_count, _MAX_COLS)
 	var rows := int(ceil(float(slot_count) / float(cols)))
@@ -71,8 +74,23 @@ func _rebuild_slots() -> void:
 		_slot_centers.append(Vector2(cx, cy))
 
 
-## The distinct y of the slot centres, top to bottom (one per shelf row).
+## An activity's own slot centres (docs/specs/M3-4.md). Used when there is one per
+## slot: they replace the grid and the hit boxes follow. [] or a wrong size puts
+## the grid back, as configure() does.
+func set_slot_centers(centers: PackedVector2Array) -> void:
+	if centers.size() != slot_count or centers.is_empty():
+		if _by_hand:
+			_rebuild_slots()
+		return
+	_slot_centers = centers.duplicate()
+	_by_hand = true
+
+
+## The distinct y of the slot centres, top to bottom (one per shelf row). Empty
+## while the centres are set by hand: they are not shelf rows.
 func row_ys() -> PackedFloat32Array:
+	if _by_hand:
+		return PackedFloat32Array()
 	var out := PackedFloat32Array()
 	for c in _slot_centers:
 		var seen := false

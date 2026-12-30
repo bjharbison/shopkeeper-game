@@ -40,8 +40,12 @@ game/                 # the Godot 4 project (open THIS folder in Godot)
     select.gd         # drag + tap-tap gesture state machine over Pointer; a tap on the customer = "say it again"
     shop_model.gd     # pure rules: shelf, order, till, rounds (tested headless)
     activity.gd       # Activity: one "carry this to there" activity (sources, places, prompt, place → correct/again)
-    activities/       # serve_activity.gd: serving customers, an adapter over ShopModel
-    session.gd        # Session: a plan of activities; shop.gd drives it (default: one serving block)
+    activities/       # serve_activity.gd: serving customers, an adapter over ShopModel;
+                      # bins_activity.gd: "one thing at a time into the right place"; restock_activity.gd: sorting onto shelves
+    activity_layout.gd # ActivityLayout: where an activity's places, crate and thing sit (pure geometry)
+    bins_maker.gd     # BinsMaker: builds a restock job (which places, which things) from a level (rules, static)
+    bin_view.gd       # BinView: one place on screen, its picture tag and the things put away on it (view)
+    session.gd        # Session: a plan of activities; shop.gd drives it (default: serving, one restock visit in the middle, serving)
     prompt.gd         # Prompt: what is asked, as data (the line to speak + its pictures)
     bubble_layout.gd  # BubbleLayout: where 1 to 5 pictures sit in the order bubble (pure)
     order_bubble.gd   # OrderBubble: the speech bubble over the customer that shows the order as a picture
@@ -177,6 +181,7 @@ Edit a value, restart the game, done. The knobs:
 | `[session]` | `help_clear_after` | `3` | wrong tries in one turn before the other things step back (2..5) |
 | `[session]` | `attract_idle_seconds` | `20` | quiet seconds before the attract pause; never less than 2.5 × `idle_repeat_seconds` |
 | `[session]` | `screen_awake_seconds` | `180` | quiet seconds before a tablet may dim and sleep; a touch brings the game back (30..3600; 0 = never) |
+| `[session]` | `activities` | `restock` | which activities besides serving may be played, in the order first met. `restock` = half way through the day a delivery crate arrives and she puts each thing on the shelf whose picture tag matches. One visit a session. Empty = customers only |
 | `[session]` | `parent_exit_hold_seconds` | `3` | corner-hold seconds to quit (hidden) |
 | `[learning]` | `order_skills` | `find,count,color,size,shape` | which kinds of order customers make: `find` (one named thing) is always on; `count` = "Can I have three apples, please?", `color` = "the red balloon", `size` = "the big teddy", `shape` = "a star" (every other customer, never the last, in that order round and round). Missing key = `find` alone |
 | `[learning]` | `fixed_level` | `0` | 0 = the game picks the level (level 1 until M3-8); 1..4 = every kind of order at that level, for a grown-up trying things out |
@@ -300,7 +305,12 @@ asked, six on the shelf, a halo behind one), `shop_count_3_got_2`,
 orders (M3-3): `shop_color_1` (three balloons, the red one asked), `shop_color_2`,
 `shop_color_mixed` (two flowers among fruit), `shop_color_all` (all 80 colour
 pictures on one sheet), `shop_size_1` (a big and a small teddy), `shop_size_3`,
-`shop_shape_1` (circle, square, triangle) and `shop_shape_3` (six pieces). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
+`shop_shape_1` (circle, square, triangle) and `shop_shape_3` (six pieces), and
+the restock (M3-4): `restock_kind_start` (two shelves, fruit and toys, the
+right one framed), `restock_kind_mid` (two put away), `restock_color` (by
+colour, no frame), `restock_size` (big and small, no frame), `restock_three`
+(three shelves), `restock_help_3` (three wrong shelves: the other one steps
+back) and `restock_held` (the thing carried up). They are rows in `game/scripts/dev/fixtures.gd`. The script needs
 `xvfb-run` on Linux (a real renderer; `--headless` cannot draw). The raw command
 it wraps, which also works on a desktop without xvfb:
 
@@ -330,16 +340,21 @@ bash tools/bot.sh --bot-pace=3.5 --bot-mistakes=0.3  # roughly a child's pace
 It prints one line and exits 0 only when the session finished:
 
 ```
-BOT ok theme=corner_shop seed=1 mode=drag rounds=10/10 wrong=3 actions=14 game_seconds=17.2 max_idle=1.1
+BOT ok theme=fruit_stand seed=1 mode=drag rounds=14/14 wrong=3 actions=20 game_seconds=32.9 max_idle=1.7
 ```
 
 `game_seconds` is game time (the bot runs the clock 8x faster); `max_idle` is
 the longest wait after an action before something happened. Other flags:
 `--bot-mistakes=0..0.5`, `--bot-speed=1..20`, `--bot-max-seconds=S`, and
+`--activities=restock` (or nothing after the `=` for customers only), which
+overrides the knob, `--plan=serve:2,restock:4,serve:1`, which plays exactly
+those plan entries (activity:turns), and
 `--bot-log-speech`, which adds a `SPEECH order_pear,order_pear,thanks,…` line
 after the result line: every line the shop was asked to say.
 A session that does not end prints `BOT fail reason=stall|timeout|hang ...`.
 `tools/run_tests.sh` runs five bot sessions after the unit tests, one per shop.
+With the shipped config each day has a restock in the middle, so a full day
+reads `rounds=14/14` (ten customers and four things put away).
 
 ## Run the tests headless
 

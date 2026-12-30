@@ -14,6 +14,10 @@ var mistake_rate := 0.2
 var _rng := RandomNumberGenerator.new()
 ## The order (its prompt) on which the last pick was a mistake; never two in a row.
 var _wrong_on := ""
+## The places rule (docs/specs/M3-4.md): turns_done at the last wrong place, the
+## place chosen for the thing in hand (tap_tap), and whether this carry has drawn.
+var _wrong_at := -1
+var _place_at := Vector2(-1, -1)
 
 
 func _init(seed_val: int = 1, p_mistake_rate: float = 0.2) -> void:
@@ -39,6 +43,11 @@ func _shop(obs: Dictionary) -> Dictionary:
 	if obs.get("attracting", false):
 		return {"kind": "tap", "at": dest}
 	var tap_tap: bool = obs.get("mode", "drag") == "tap_tap"
+	var places: Array = obs.get("dests", [])
+	var things: Array = obs.get("sources", [])
+	var match_at := int(obs.get("match", -1))
+	if match_at >= 0 and match_at < places.size() and places.size() > 1 and not things.is_empty():
+		return _to_place(obs, things[0], places, match_at, tap_tap)
 	if tap_tap and int(obs.get("held", -1)) >= 0:
 		return {"kind": "tap", "at": dest}
 
@@ -74,6 +83,31 @@ func _shop(obs: Dictionary) -> Dictionary:
 	return {"kind": "drag", "from": at, "to": dest}
 
 
+## One thing, several places (docs/specs/M3-4.md): the shop says which place the
+## growing help would show (`match`). One draw for a mistake per carry; never two
+## wrong places at the same turns_done, never a blocked place.
+func _to_place(obs: Dictionary, thing: Dictionary, places: Array, match_at: int, tap_tap: bool) -> Dictionary:
+	var from: Vector2 = thing.get("at", Vector2(0.5, 0.5))
+	if tap_tap and int(obs.get("held", -1)) >= 0:
+		# The thing is in hand: tap the place chosen when it was picked up.
+		var at := _place_at if _place_at.x >= 0.0 else (places[match_at] as Dictionary).get("at", from) as Vector2
+		_place_at = Vector2(-1, -1)
+		return {"kind": "tap", "at": at}
+	var done := int(obs.get("turns_done", 0))
+	var others: Array = []
+	for j in places.size():
+		if j != match_at and not bool((places[j] as Dictionary).get("blocked", false)):
+			others.append(places[j])
+	var pick: Dictionary = places[match_at]
+	var roll := _rng.randf()
+	if roll < mistake_rate and not others.is_empty() and _wrong_at != done:
+		pick = others[_rng.randi_range(0, others.size() - 1)]
+		_wrong_at = done
+	var to: Vector2 = pick.get("at", Vector2(0.5, 0.3))
+	if tap_tap:
+		_place_at = to
+		return {"kind": "tap", "at": from}
+	return {"kind": "drag", "from": from, "to": to}
 static func _is_right(s: Dictionary, prompt: Array, wanted) -> bool:
 	if not wanted is Array:
 		return prompt.has(s.get("sprite", ""))

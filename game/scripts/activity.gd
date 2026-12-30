@@ -25,7 +25,9 @@ func sources() -> Array:
 	return []
 
 
-## [{ "slot": int, "sprite": String }] plus an optional "rect": Rect2 (0..1).
+## [{ "slot": int, "sprite": String }] plus an optional "rect": Rect2 (0..1),
+## "label": Array (picture entries, the Prompt grammar) and "holds": Array of
+## { "sprite": String, "scale": float }, the things put there, oldest first.
 ## When every entry has a rect the controller calls zones.set_dests(rects);
 ## otherwise the layout's default destinations stand.
 func dests() -> Array:
@@ -62,7 +64,9 @@ func thanks_line() -> String:
 
 
 ## strength: 0 none · 1 soft glow · 2 strong glow · 3 only the right thing is left.
-## May also carry "also": PackedInt32Array, other sources that are just as right.
+## May also carry "also": PackedInt32Array, other sources that are just as right,
+## and "on": "source" (default) | "dest": the side the glow, the wiggle, the
+## dimming and the stepping back apply to (docs/specs/M3-4.md).
 func hint() -> Dictionary:
 	return {"source": -1, "dest": -1, "strength": 0}
 
@@ -79,3 +83,34 @@ func is_done() -> bool:
 ## (turns finished, turns planned); never shown as a score.
 func progress() -> Vector2i:
 	return Vector2i.ZERO
+
+
+## The picture standing in the left strip; "" = dests()[0].sprite (serving).
+func host() -> String:
+	return ""
+
+
+## One per slot, 0..1 stage units; [] = the shelf grid.
+func slot_centers() -> PackedVector2Array:
+	return PackedVector2Array()
+
+
+## How the controller runs this activity's turns (docs/specs/M3-4.md).
+## say_each_turn: the prompt's line is said on every turn (false: only on turn 0)
+## say_after_again: the prompt's line is said again after the again_lines
+## celebrate: "full" = cheer and confetti on every "correct" · "light" = only on
+##   the "correct" that ends the activity
+## source_is_coin: the thing she carries is itself the coin that lands in the till (M3-5)
+func manners() -> Dictionary:
+	return {"say_each_turn": true, "say_after_again": true, "celebrate": "full", "source_is_coin": false}
+
+
+## Coins this activity has put in the till.
+func coins() -> int:
+	return turn()
+
+
+## Whether this theme and config can play it at all; an entry that cannot is
+## dropped from the plan.
+func playable(_content: Content, _theme_id: String, _config: GameConfig = null) -> bool:
+	return true

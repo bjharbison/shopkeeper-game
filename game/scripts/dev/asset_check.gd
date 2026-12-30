@@ -12,14 +12,17 @@ extends RefCounted
 ## would have caught it, and it also catches a preset that leaves the data
 ## files (data/*.json, config.cfg) out of a build.
 ##
-##   ASSETS data=files themes=5 sprites=133/133 backgrounds=6/6 sfx=6/6 voice=0/703 config=yes
+##   ASSETS data=files themes=5 sprites=146/146 backgrounds=6/6 sfx=6/6 voice=0/705 config=yes
 ##
 ## "wanted" is what the tables name; a clip or a background that does not exist
 ## yet is fine (the game has a fallback for each). The line must simply be the
 ## same in a build as in the project.
 
 const CONFIG_PATH := "res://config.cfg"
-const EXTRA_SPRITES := ["shopkeeper", "coin"]
+## The shopkeeper, the coin, and the props of the activities (docs/specs/M3-4.md).
+const EXTRA_SPRITES := ["shopkeeper", "coin", "bin_shelf", "crate", "card_restock",
+	"swatch_red", "swatch_blue", "swatch_yellow", "swatch_green", "swatch_orange", "swatch_purple", "swatch_pink",
+	"swatch_brown", "swatch_black", "swatch_white"]
 
 
 static func report(content: Content) -> Dictionary:

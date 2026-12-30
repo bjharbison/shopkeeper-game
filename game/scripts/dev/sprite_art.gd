@@ -196,6 +196,106 @@ static func _round_corners(poly: PackedVector2Array, r: float, steps := 6) -> Pa
 	return out
 
 
+# ------------------------------------------ props (docs/specs/M3-4.md) ---
+
+## Pictures that are neither a thing nor a person: an activity's places, its
+## crate, its invitation card (M3-5, M3-6 and M3-12 add theirs).
+const PROPS := ["bin_shelf", "crate", "card_restock"]
+## Saved size; every other prop is Style.ITEM_PX (256).
+const PROP_PX := {"bin_shelf": 512, "crate": 512}
+const PROP_WOOD_DARK := Color(0.62, 0.42, 0.25)
+const PROP_BACK := Color(0.50, 0.33, 0.21)
+
+
+## PROPS, then swatch_<color> for every Content.COLORS.
+static func prop_slugs() -> PackedStringArray:
+	var out := PackedStringArray(PROPS)
+	for c in Content.COLORS:
+		out.append("swatch_" + c)
+	return out
+
+
+## [] for an unknown slug.
+static func prop_parts(slug: String) -> Array:
+	match slug:
+		"bin_shelf": return _bin_shelf()
+		"crate": return _crate()
+		"card_restock": return _card_restock()
+	if slug.begins_with("swatch_") and Palette.COLORS.has(slug.trim_prefix("swatch_")):
+		return _swatch(slug.trim_prefix("swatch_"))
+	return []
+
+
+## An open wooden shelf box seen from the front, filling its drawing box: a pale
+## frame, a darker back panel and one board across the lower third. Empty: the
+## things put away are drawn on the board by the scene.
+static func _bin_shelf() -> Array:
+	var parts := [Art.fill(WOOD, Art.rrect(Vector2.ZERO, 2.0, 2.0, 0.10))]
+	var back := Art.rrect(Vector2.ZERO, 1.74, 1.74, 0.05)
+	parts.append(Art.fill(PROP_BACK, back, BARE))
+	var ring := back.duplicate()
+	ring.append(back[0])
+	parts.append(Art.stroke(PROP_WOOD_DARK.darkened(0.25), ring, 0.035, BARE))
+	# The board, and the shade it throws on the back panel under it.
+	parts.append(Art.fill(Color(0.30, 0.18, 0.12, 0.45), _v([-0.87, 0.44, 0.87, 0.44, 0.87, 0.54, -0.87, 0.54]), BARE))
+	parts.append(Art.fill(WOOD, _v([-0.87, 0.30, 0.87, 0.30, 0.87, 0.44, -0.87, 0.44]), BARE))
+	parts.append(Art.stroke(Color(1.0, 0.92, 0.74, 0.85), _v([-0.86, 0.31, 0.86, 0.31]), 0.025, BARE))
+	parts.append(Art.stroke(PROP_WOOD_DARK.darkened(0.25), _v([-0.86, 0.44, 0.86, 0.44]), 0.03, BARE))
+	return parts
+
+
+## A closed wooden delivery crate: three slats, two darker bands, a small
+## arrow-up mark and no lettering.
+static func _crate() -> Array:
+	var parts := [Art.fill(WOOD, Art.rrect(Vector2(0.0, 0.10), 1.90, 1.56, 0.08))]
+	for y in [-0.16, 0.36]:
+		parts.append(Art.stroke(PROP_WOOD_DARK.darkened(0.2), _v([-0.93, y, 0.93, y]), 0.04, BARE))
+	for x in [-0.62, 0.62]:
+		parts.append(Art.fill(PROP_WOOD_DARK, _v([x - 0.13, -0.67, x + 0.13, -0.67, x + 0.13, 0.87, x - 0.13, 0.87]), BARE))
+		for y in [-0.50, 0.10, 0.70]:
+			parts.append(_dot(PROP_BACK, x, y, 0.045))
+	# This way up.
+	parts.append(Art.stroke(PROP_BACK, _v([0.0, 0.26, 0.0, 0.04]), 0.07, BARE))
+	parts.append(Art.fill(PROP_BACK, _v([-0.15, 0.06, 0.0, -0.10, 0.15, 0.06]), BARE))
+	return parts
+
+
+## The invitation: a small crate at the bottom left, a curved arrow rising from
+## it to a shelf at the top right with two round things on it.
+static func _card_restock() -> Array:
+	var parts := [Art.fill(WOOD, Art.rrect(Vector2(-0.48, 0.52), 0.86, 0.70, 0.06))]
+	parts.append(Art.stroke(PROP_WOOD_DARK.darkened(0.2), _v([-0.89, 0.40, -0.07, 0.40]), 0.04, BARE))
+	parts.append(Art.stroke(PROP_WOOD_DARK.darkened(0.2), _v([-0.89, 0.64, -0.07, 0.64]), 0.04, BARE))
+	# The shelf and what is on it.
+	parts.append(Art.fill(_pal("red"), Art.ellipse(Vector2(0.26, -0.50), 0.21, 0.21)))
+	parts.append(Art.fill(_pal("yellow"), Art.ellipse(Vector2(0.70, -0.50), 0.21, 0.21)))
+	parts.append(Art.fill(PROP_WOOD_DARK, Art.rrect(Vector2(0.48, -0.20), 0.98, 0.16, 0.04)))
+	# The arrow, from the crate up to the shelf.
+	var blue := _pal("blue")
+	var path := _curve([-0.50, 0.02, -0.46, -0.34, -0.26, -0.56, -0.02, -0.60])
+	parts.append(Art.stroke(Style.OUTLINE, path, 0.20, BARE))
+	parts.append(Art.stroke(blue, path, 0.11, BARE))
+	parts.append_array(_over(blue, _v([-0.10, -0.82, 0.18, -0.60, -0.10, -0.38])))
+	return parts
+
+
+## A round splat of paint with three small drops, filled from the palette. The
+## white one has a light grey shadow smaller than the splat, so it shows on a
+## white tag and white is still its main colour.
+static func _swatch(color: String) -> Array:
+	var c := Palette.color(color)
+	var splat := PackedVector2Array()
+	for i in 72:
+		var a := TAU * float(i) / 72.0
+		splat.append(Vector2.from_angle(a) * (0.66 + 0.07 * cos(a * 7.0) + 0.03 * sin(a * 3.0)) + Vector2(-0.04, -0.04))
+	var parts := [Art.fill(c, splat)]
+	for d in [[0.74, 0.58, 0.13], [0.46, 0.84, 0.09], [-0.78, 0.62, 0.10]]:
+		parts.append(Art.fill(c, Art.ellipse(Vector2(d[0], d[1]), d[2], d[2], 0.0, 24)))
+	if color == "white":
+		parts.append(Art.fill(VARIANT_GREY, Art.ellipse(Vector2(0.10, 0.22), 0.44, 0.30, -20.0, 32), BARE))
+	else:
+		parts.append(_glint(-0.30, -0.36, 0.17, 0.10))
+	return parts
 # ---------------------------------------------------------------- helpers ---
 
 static func _pal(name: String) -> Color:

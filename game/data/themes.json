@@ -25,6 +25,7 @@
 		"count_items": ["apple", "balloon", "flower", "fish"],
 		"color_items": ["balloon", "flower"],
 		"size_items": ["teddy", "cake", "hat", "fish"],
+		"sort_kinds": ["fruit", "toy", "animal"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -55,6 +56,7 @@
 		"count_items": ["apple", "banana", "orange", "strawberry"],
 		"color_items": ["flower"],
 		"size_items": ["watermelon", "pineapple", "pear", "peach"],
+		"sort_kinds": ["fruit", "toy", "animal"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -85,6 +87,7 @@
 		"count_items": ["cookie", "cupcake", "donut", "bun"],
 		"color_items": ["cupcake", "donut"],
 		"size_items": ["cake", "pie", "cookie", "pretzel"],
+		"sort_kinds": ["baked", "toy", "animal"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -115,6 +118,7 @@
 		"count_items": ["ball", "car", "duck", "block"],
 		"color_items": ["balloon", "ball", "car"],
 		"size_items": ["teddy", "drum", "kite", "train"],
+		"sort_kinds": ["toy", "fruit", "animal"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	},
 	{
@@ -145,6 +149,7 @@
 		"count_items": ["bone", "carrot", "bell", "fish"],
 		"color_items": ["bowl", "yarn"],
 		"size_items": ["turtle", "snail", "hamster", "bird"],
+		"sort_kinds": ["animal", "toy", "fruit"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 	}
 ]

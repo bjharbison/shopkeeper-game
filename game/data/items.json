@@ -8,7 +8,8 @@
 		"shape": "",
 		"subject": "a single shiny red apple",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "bread",
@@ -19,7 +20,8 @@
 		"shape": "",
 		"subject": "a crusty loaf of bread",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "teddy",
@@ -30,7 +32,8 @@
 		"shape": "",
 		"subject": "a cuddly brown teddy bear toy",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	},
 	{
 		"id": "balloon",
@@ -41,7 +44,8 @@
 		"shape": "",
 		"subject": "a single round blue party balloon on a short string",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a single round {color} party balloon on a short string"
+		"variant_subject": "a single round {color} party balloon on a short string",
+		"kind": ""
 	},
 	{
 		"id": "flower",
@@ -52,7 +56,8 @@
 		"shape": "",
 		"subject": "a single cheerful pink flower in a pot",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a single cheerful {color} flower in a pot"
+		"variant_subject": "a single cheerful {color} flower in a pot",
+		"kind": ""
 	},
 	{
 		"id": "fish",
@@ -63,7 +68,8 @@
 		"shape": "",
 		"subject": "a plump friendly orange fish",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "animal"
 	},
 	{
 		"id": "cake",
@@ -74,7 +80,8 @@
 		"shape": "",
 		"subject": "a small frosted birthday cake",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "hat",
@@ -85,7 +92,8 @@
 		"shape": "",
 		"subject": "a colourful party hat",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	},
 	{
 		"id": "banana",
@@ -96,7 +104,8 @@
 		"shape": "",
 		"subject": "a single yellow banana",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "orange",
@@ -107,7 +116,8 @@
 		"shape": "",
 		"subject": "a single round orange fruit",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "pear",
@@ -118,7 +128,8 @@
 		"shape": "",
 		"subject": "a single green pear",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "strawberry",
@@ -129,7 +140,8 @@
 		"shape": "",
 		"subject": "a single red strawberry",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "lemon",
@@ -140,7 +152,8 @@
 		"shape": "",
 		"subject": "a single yellow lemon",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "plum",
@@ -151,7 +164,8 @@
 		"shape": "",
 		"subject": "a single purple plum",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "watermelon",
@@ -162,7 +176,8 @@
 		"shape": "",
 		"subject": "a whole green watermelon",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "pineapple",
@@ -173,7 +188,8 @@
 		"shape": "",
 		"subject": "a single pineapple",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "peach",
@@ -184,7 +200,8 @@
 		"shape": "",
 		"subject": "a single peach with a leaf",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "fruit"
 	},
 	{
 		"id": "cookie",
@@ -195,7 +212,8 @@
 		"shape": "circle",
 		"subject": "a round chocolate chip cookie",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "cracker",
@@ -206,7 +224,8 @@
 		"shape": "square",
 		"subject": "a square cracker",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "cupcake",
@@ -217,7 +236,8 @@
 		"shape": "",
 		"subject": "a cupcake with pink icing",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a cupcake with {color} icing"
+		"variant_subject": "a cupcake with {color} icing",
+		"kind": "baked"
 	},
 	{
 		"id": "donut",
@@ -228,7 +248,8 @@
 		"shape": "",
 		"subject": "a donut with icing and sprinkles",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a donut with {color} icing"
+		"variant_subject": "a donut with {color} icing",
+		"kind": "baked"
 	},
 	{
 		"id": "pie",
@@ -239,7 +260,8 @@
 		"shape": "",
 		"subject": "a whole pie in a dish",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "pretzel",
@@ -250,7 +272,8 @@
 		"shape": "",
 		"subject": "a soft brown pretzel",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "croissant",
@@ -261,7 +284,8 @@
 		"shape": "",
 		"subject": "a golden croissant",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "bun",
@@ -272,7 +296,8 @@
 		"shape": "",
 		"subject": "a round bread bun",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "baked"
 	},
 	{
 		"id": "ball",
@@ -283,7 +308,8 @@
 		"shape": "",
 		"subject": "a red toy ball",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a single {color} toy ball"
+		"variant_subject": "a single {color} toy ball",
+		"kind": "toy"
 	},
 	{
 		"id": "car",
@@ -294,7 +320,8 @@
 		"shape": "",
 		"subject": "an orange toy car",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a single {color} toy car"
+		"variant_subject": "a single {color} toy car",
+		"kind": "toy"
 	},
 	{
 		"id": "duck",
@@ -305,7 +332,8 @@
 		"shape": "",
 		"subject": "a yellow rubber duck",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	},
 	{
 		"id": "train",
@@ -316,7 +344,8 @@
 		"shape": "",
 		"subject": "a green toy train engine",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "toy"
 	},
 	{
 		"id": "kite",
@@ -327,7 +356,8 @@
 		"shape": "",
 		"subject": "a colourful kite",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "toy"
 	},
 	{
 		"id": "drum",
@@ -338,7 +368,8 @@
 		"shape": "",
 		"subject": "a toy drum",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "toy"
 	},
 	{
 		"id": "block",
@@ -349,7 +380,8 @@
 		"shape": "square",
 		"subject": "a wooden toy block",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "toy"
 	},
 	{
 		"id": "bird",
@@ -360,7 +392,8 @@
 		"shape": "",
 		"subject": "a small friendly blue bird",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "animal"
 	},
 	{
 		"id": "turtle",
@@ -371,7 +404,8 @@
 		"shape": "",
 		"subject": "a small friendly green turtle",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "animal"
 	},
 	{
 		"id": "hamster",
@@ -382,7 +416,8 @@
 		"shape": "",
 		"subject": "a small friendly hamster",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "animal"
 	},
 	{
 		"id": "snail",
@@ -393,7 +428,8 @@
 		"shape": "",
 		"subject": "a small friendly snail",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": "animal"
 	},
 	{
 		"id": "bone",
@@ -404,7 +440,8 @@
 		"shape": "",
 		"subject": "a white dog bone",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	},
 	{
 		"id": "bowl",
@@ -415,7 +452,8 @@
 		"shape": "",
 		"subject": "a red pet food bowl",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a single {color} pet food bowl"
+		"variant_subject": "a single {color} pet food bowl",
+		"kind": ""
 	},
 	{
 		"id": "yarn",
@@ -426,7 +464,8 @@
 		"shape": "",
 		"subject": "a ball of purple yarn",
 		"colors": ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"],
-		"variant_subject": "a ball of {color} yarn"
+		"variant_subject": "a ball of {color} yarn",
+		"kind": ""
 	},
 	{
 		"id": "carrot",
@@ -437,7 +476,8 @@
 		"shape": "",
 		"subject": "a single orange carrot",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	},
 	{
 		"id": "bell",
@@ -448,6 +488,7 @@
 		"shape": "",
 		"subject": "a small golden bell",
 		"colors": [],
-		"variant_subject": ""
+		"variant_subject": "",
+		"kind": ""
 	}
 ]

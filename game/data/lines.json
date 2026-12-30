@@ -1,4 +1,5 @@
 {
+	"activity_restock": "Let's put these away.",
 	"count_1": "One...",
 	"count_10": "Ten...",
 	"count_2": "Two...",
@@ -189,6 +190,7 @@
 	"counted_strawberry_x7": "Seven! Seven strawberries!",
 	"counted_strawberry_x8": "Eight! Eight strawberries!",
 	"counted_strawberry_x9": "Nine! Nine strawberries!",
+	"done_restock": "All put away!",
 	"oops_apple": "Hee hee, that's an apple!",
 	"oops_ball": "Hee hee, that's a ball!",
 	"oops_ball_black": "Hee hee, that's the black ball!",

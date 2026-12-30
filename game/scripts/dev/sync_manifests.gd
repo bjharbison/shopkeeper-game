@@ -54,6 +54,9 @@ static func missing_rows(content, assets_csv: String, voice_csv: String) -> Dict
 				add_asset.call(vslug, "sprites", "%s, one object, isolated on a plain flat background" % str(it.get("variant_subject", "")).replace("{color}", c))
 	for sh in Content.SHAPES:
 		add_asset.call("shape_" + sh, "sprites", "a flat wooden toy %s shape piece, one object, isolated on a plain flat background" % sh)
+	# The paint swatches on the tags of a colour sort (docs/specs/M3-4.md).
+	for c in Content.COLORS:
+		add_asset.call("swatch_" + c, "sprites", "a round splat of %s paint, one object, isolated on a plain flat background" % c)
 	# Every line the data implies, in Content.all_lines() order (M3-2). The start
 	# screen's theme_ lines keep the helper voice.
 	var lines: Dictionary = content.all_lines()

@@ -33,6 +33,16 @@
 				{ "slots": 4, "shapes": ["circle", "square", "triangle", "star", "heart"] },
 				{ "slots": 6, "shapes": ["circle", "square", "triangle", "star", "heart", "rectangle"] }
 			]
+		},
+		"sort": {
+			"stretch_from": 0,
+			"levels": [
+				{ "by": ["kind"], "bins": 2, "things": 4 },
+				{ "by": ["color", "size"], "bins": 2, "things": 5,
+					"colors": ["red", "blue", "yellow", "green", "orange", "purple"], "scales": [0.6, 1.0] },
+				{ "by": ["kind", "color"], "bins": 3, "things": 6,
+					"colors": ["red", "blue", "yellow", "green", "orange", "purple"] }
+			]
 		}
 	}
 }

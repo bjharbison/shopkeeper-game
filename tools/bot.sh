@@ -4,6 +4,7 @@
 # Usage: GODOT_BIN=/path/to/godot bash tools/bot.sh [--bot-seed=N] [--bot-pace=S]
 #        [--bot-mistakes=R] [--bot-speed=X] [--bot-max-seconds=S] [--mode=drag|tap_tap]
 #        [--theme=fruit_stand|bakery|toy_shop|pet_shop|corner_shop] [--bot-log-speech] [--skills=find,count]
+#        [--activities=restock] [--plan=serve:2,restock:4,serve:1]
 # With --bot-log-speech a SPEECH line (every slug the shop said) follows the result line.
 # Exit 0 only when the line is "BOT ok ...".
 set -uo pipefail

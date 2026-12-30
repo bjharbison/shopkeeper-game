@@ -28,9 +28,10 @@ var max_idle := 0.0
 var _last_action_at := -INF
 var _waiting_since := -1.0     ## game time the first unanswered action finished
 var _acting := false           ## an action is still being played out
-var _last_progress_at := 0.0   ## last till, step or scene change
+var _last_progress_at := 0.0   ## last till, step or scene change (a visit that earns no coin still makes steps)
 var _last_scene: Node = null
 var _till := 0
+var _turns_done := 0           ## turns finished (the till when the shop does not say)
 var _steps := 0                ## things handed over: a slow count is not a stall
 var _rounds_total := 0
 var _wrong_total := 0
@@ -90,6 +91,7 @@ func _process(delta: float) -> void:
 		_rounds_total = int(obs.get("rounds_total", _rounds_total))
 		_wrong_total = int(obs.get("wrong_total", _wrong_total))
 		var till := int(obs.get("till", _till))
+		_turns_done = int(obs.get("turns_done", till))
 		if till != _till:
 			_till = till
 			_progress()
@@ -151,7 +153,7 @@ func _progress() -> void:
 func _finish(ok: bool, reason: String, code: int) -> void:
 	_finished = true
 	print(result_line({"ok": ok, "reason": reason, "theme": SessionState.theme_id, "seed": _seed, "mode": _mode,
-		"rounds": _till, "rounds_total": _rounds_total, "wrong": _wrong_total, "actions": actions,
+		"rounds": _turns_done, "rounds_total": _rounds_total, "wrong": _wrong_total, "actions": actions,
 		"game_seconds": game_seconds, "max_idle": max_idle}))
 	if _args.get("bot_log_speech", false):
 		print("SPEECH " + ",".join(_speech))

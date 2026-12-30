@@ -50,6 +50,8 @@ var _config_override: GameConfig = null
 var _model_seed: int = 0
 var _theme_override := ""
 var _fixture_state: Dictionary = {}
+## A plan given by a test or a fixture; [] = none (docs/specs/M3-4.md).
+var _plan_override: Array = []
 ## Tests set this so reaching closing time does not change the real scene.
 var _no_scene_change := false
 ## The last thank-you is never cut off by the closing screen (docs/LEARNING.md
@@ -77,6 +79,7 @@ var _help: TurnHelp
 var _press_down := false               ## the last present sample's `down`, for press edges
 var _look: Dictionary = {}             ## TurnHelp.shown(...) as applied
 var _look_source := -1                 ## the right thing's slot for that look
+var _look_dest := -1                   ## the right place, while the help is on the places (M3-4)
 var _back := 0.0                       ## 0 on the shelf .. 1 stepped back (the others, at full help)
 var _back_tween: Tween = null
 
@@ -126,6 +129,20 @@ var _look_also := PackedInt32Array()    ## other sources just as right (the rest
 var _more_wait := false                 ## after a "more": input back once the count catches up
 var _leaving_slot := -1                 ## after a counted last one: leave once nothing waits
 var _stay := false                      ## this hand-over's customer waits for the count
+# An activity's places (docs/specs/M3-4.md): one BinView per destination that has
+# a rect, and the delivery crate, in one layer right above the pool of light.
+var _places_root: Node2D
+var _bins: Array = []                   ## BinView, by dest index; empty on serving
+var _crate: Sprite2D
+var _blocked_dests := PackedInt32Array()   ## places the help has stepped back
+var _places_built := false
+var _places_tween: Tween = null
+const CRATE_PX := 260.0
+const PLACE_INSET := 0.015              ## the picture inside its column, each side
+const PLACE_TOP := 0.12
+const PLACE_BOTTOM := 0.54
+const PLACES_FADE := 0.25
+const POP_OUT_SECONDS := 0.25
 
 # Attract-mode overlay (dim + a waving shopkeeper); hidden during play.
 var _attract_overlay: Node2D
@@ -153,6 +170,9 @@ func set_model_seed(s: int) -> void: _model_seed = s
 func set_theme_override(id: String) -> void: _theme_override = id
 ## A named state to build once ready (dev fixtures; see apply_fixture below).
 func set_fixture_state(state: Dictionary) -> void: _fixture_state = state
+## The plan to play, whatever the knobs say (tests, fixtures); [] = none. Call
+## before add_child, like set_config_override.
+func set_plan_override(plan: Array) -> void: _plan_override = plan.duplicate(true)
 ## The scene's sound service (tests inject a fake voice and read the spoken log).
 func audio() -> ShopAudio: return _audio
 ## Read-only looks for tests and dev tools.
@@ -169,6 +189,10 @@ func shelf_boards() -> ShelfBoards: return _boards
 func customer_shadow() -> Sprite2D: return _customer_shadow
 func glow() -> Sprite2D: return _glow
 func carry_pose() -> CarryPose: return _carry
+## The BinViews of the current activity, by dest index; [] on serving.
+func bins() -> Array: return _bins
+## Hidden when the current activity has no crate.
+func crate() -> Sprite2D: return _crate
 
 
 func _ready() -> void:
@@ -178,6 +202,8 @@ func _ready() -> void:
 		_config.set_overrides({"interaction_mode": dev["mode"]})
 	if _config_override == null and dev.has("skills"):
 		_config.set_overrides({"order_skills": dev["skills"]})
+	if _config_override == null and dev.has("activities"):
+		_config.set_overrides({"activities": dev["activities"]})
 	if _model_seed == 0 and dev.get("bot", false):
 		_model_seed = int(dev.get("bot_seed", 1))   # a bot session is repeatable
 	_zones = Zones.new(_config.items_on_shelf, _config.hit_box_size, _config.drop_zone_size)
@@ -189,7 +215,7 @@ func _ready() -> void:
 	if _config_override == null and _fixture_state.is_empty():
 		offset = SessionState.sessions_started
 		SessionState.sessions_started += 1
-	_session = Session.new(Session.default_plan(_config, offset), _content, _config, _model_seed, _wanted_theme())
+	_session = Session.new(_plan_for(dev, offset), _content, _config, _model_seed, _wanted_theme())
 	_session.start()
 	_activity_index = _session.activity_index()
 	_layout_for(_session.current())
@@ -228,6 +254,35 @@ func _ready() -> void:
 		apply_fixture(_fixture_state)
 
 
+## The plan, until M3-9 plans whole sessions (docs/specs/M3-4.md): a plan given
+## by a test or a fixture; else --plan; else serving with one visit in the middle
+## to an activity the knob allows and this shop can play; else serving alone.
+func _plan_for(dev: Dictionary, offset: int) -> Array:
+	if not _plan_override.is_empty():
+		return _plan_override
+	if _config_override == null and dev.get("plan") is Array and not (dev["plan"] as Array).is_empty():
+		var plan: Array = (dev["plan"] as Array).duplicate(true)
+		var serving := 0
+		for e in plan:
+			if e["activity"] == "serve":
+				serving += int(e["turns"])
+		# Its serving blocks take their skills from one SkillMix block, cut up in order.
+		var mix := SkillMix.block(serving, _config.order_skills, offset)
+		var at := 0
+		for e in plan:
+			if e["activity"] == "serve":
+				e["skills"] = mix.slice(at, at + int(e["turns"]))
+				at += int(e["turns"])
+		return plan
+	var theme := _wanted_theme()
+	var eligible := PackedStringArray()
+	for name in _config.activities:
+		if Session.KINDS.has(name) and (Session.KINDS[name].new() as Activity).playable(_content, theme, _config):
+			eligible.append(name)
+	if eligible.is_empty():
+		return Session.default_plan(_config, offset)
+	var it := eligible[posmod(offset, eligible.size())]
+	return Session.default_plan(_config, offset, {"activity": it, "turns": Session.turns_for(it, _content, maxi(1, _config.fixed_level))})
 ## The shop to open: an override, else what the title picked, else the corner shop.
 func _wanted_theme() -> String:
 	if _theme_override != "":
@@ -270,6 +325,11 @@ func _on_screen_resized() -> void:
 ## Put the shop into a named moment without playing up to it (the screenshot
 ## harness, docs/specs/M0-5.md). No tweens, no sound effects; rules still go
 ## through the model. Keys, all optional, applied in this order:
+##   "activity": { "id", "level", "by", "done", "wrong" }   an activity that is not
+##                          serving (docs/specs/M3-4.md; Fixtures.instantiate gives the
+##                          plan): the first `done` things put in their right places,
+##                          then `wrong` wrong tries on the thing now out. With it only
+##                          "quiet_step" and "held" (its slot given: 0) are read as well
 ##   "turn": { "skill", "level", "item", "n", "got", "color", "size", "shape" }   made by
 ##                          TurnMaker (rng seeded with the shop's seed) and shown
 ##   "order_slot": int      the customer asks for the item in this slot
@@ -285,6 +345,9 @@ func _on_screen_resized() -> void:
 ##   "attract": bool        the attract pause is on
 ##   "bubble_pulse": bool   the order bubble drawn at the top of its pulse
 func apply_fixture(state: Dictionary) -> void:
+	if state.has("activity"):
+		_apply_activity_fixture(state)
+		return
 	var m := model()
 	if m == null:
 		return   # the fixtures picture serving
@@ -329,27 +392,56 @@ func apply_fixture(state: Dictionary) -> void:
 	_update_hints(true)
 	_animate_idle(0.0)
 	if state.has("held"):
-		var held: Dictionary = state["held"]
-		var slot := int(held.get("slot", -1))
-		if slot < 0:
-			slot = m.order_slot()
-		var at: Array = held.get("at", [0.5, 0.5])
-		if slot >= 0 and slot < _shelf_sprites.size() and at.size() >= 2:
-			var pos := Vector2(float(at[0]), float(at[1]))
-			_held_slot = slot
-			_shelf_sprites[slot].z_index = 10
-			_shelf_sprites[slot].position = pos * DESIGN
-			_carry_slot = slot
-			_carry.snap(true)
-			_carry.tilt = deg_to_rad(float(held.get("tilt_deg", 0.0)))
-			_carry_frozen = true
-			_shadows[slot].z_index = 9
-			_update_drop_highlight(pos)
-			_animate_depth(0.0)
+		_apply_held(state["held"], m.order_slot())
 	if state.get("attract", false):
 		_attract.notice_absent()
 	if state.get("bubble_pulse", false):
 		_bubble.hold_at_peak()
+
+
+## The "activity" key of apply_fixture.
+func _apply_activity_fixture(state: Dictionary) -> void:
+	var ad: Dictionary = state["activity"]
+	var act := _session.current()
+	if not _has_places(act):
+		return
+	var done := clampi(int(ad.get("done", 0)), 0, maxi(0, act.progress().y - 1))   # never the last thing
+	for i in done:
+		_session.place(0, int(act.hint().get("dest", -1)))
+	for i in maxi(0, int(ad.get("wrong", 0))):
+		_session.place(0, (int(act.hint().get("dest", 0)) + 1) % act.dests().size())
+	_audio.stop_speech()
+	var ds := act.dests()
+	for j in mini(ds.size(), _bins.size()):
+		(_bins[j] as BinView).set_holds(ds[j].get("holds", []))
+	_refresh_shelf()
+	_present_turn()
+	if state.has("quiet_step"):
+		_help.set_quiet_step(int(state["quiet_step"]))
+	_update_hints(true)
+	_animate_idle(0.0)
+	if state.has("held"):
+		_apply_held(state["held"], 0)
+
+
+## The "held" key of apply_fixture: a thing shown lifted, frozen.
+func _apply_held(held: Dictionary, asked_slot: int) -> void:
+	var slot := int(held.get("slot", -1))
+	if slot < 0:
+		slot = asked_slot
+	var at: Array = held.get("at", [0.5, 0.5])
+	if slot >= 0 and slot < _shelf_sprites.size() and at.size() >= 2:
+		var pos := Vector2(float(at[0]), float(at[1]))
+		_held_slot = slot
+		_shelf_sprites[slot].z_index = 10
+		_shelf_sprites[slot].position = pos * DESIGN
+		_carry_slot = slot
+		_carry.snap(true)
+		_carry.tilt = deg_to_rad(float(held.get("tilt_deg", 0.0)))
+		_carry_frozen = true
+		_shadows[slot].z_index = 9
+		_update_drop_highlight(pos)
+		_animate_depth(0.0)
 
 
 # ---------------------------------------------------------------- bot player
@@ -366,7 +458,10 @@ func bot_observe() -> Dictionary:
 	var dests: Array = []
 	for d in act.dests():
 		var j := int(d["slot"])
-		dests.append({"slot": j, "sprite": d["sprite"], "at": _zones.dest_rect(j).get_center()})
+		dests.append({"slot": j, "sprite": d["sprite"], "at": _zones.dest_rect(j).get_center(), "blocked": _blocked_dests.has(j)})
+	# The place the growing help would show, when the hint is on a place (M3-4).
+	var h := act.hint()
+	var on_place := str(h.get("on", "source")) == "dest" and not sources.is_empty()
 	return {
 		"screen": "shop",
 		"busy": _busy,
@@ -379,6 +474,8 @@ func bot_observe() -> Dictionary:
 		"dests": dests,
 		"dest_at": _customer_pos() / DESIGN,
 		"till": _session.till(),
+		"turns_done": _session.turns_done(),
+		"match": int(h.get("dest", -1)) if on_place else -1,
 		"rounds_total": _session.turns_total(),
 		"wrong_total": _session.wrong_total,
 		"steps": _session.steps(),
@@ -572,6 +669,11 @@ func _animate_idle(_delta: float) -> void:
 	var dim := bool(_look.get("dim_others", false))
 	var block := bool(_look.get("block_others", false))
 	_animate_halos(glow)
+	# The help is on the places (M3-4): each BinView is told its look, and the
+	# thing itself keeps its plain look.
+	var on_places := _look_dest >= 0
+	for j in _bins.size():
+		(_bins[j] as BinView).set_look(_look if on_places else {}, j == _look_dest, _back)
 	for i in _shelf_sprites.size():
 		# Not the thing in her hand, and not the one handed over: that one is
 		# with the customer until the shelf is refreshed.
@@ -580,7 +682,9 @@ func _animate_idle(_delta: float) -> void:
 		var spr := _shelf_sprites[i]
 		var b := _b(i)
 		spr.position.y = _rest_pos(i).y + sin(t * 2.0 + float(i)) * 6.0
-		if i == _look_source:
+		if on_places:
+			spr.modulate = Color.WHITE
+		elif i == _look_source:
 			# On a turn that has a Turn the thing keeps its colour; its halo shows the hint.
 			if _drawn_turn:
 				spr.modulate = Color.WHITE
@@ -597,7 +701,7 @@ func _animate_idle(_delta: float) -> void:
 			spr.modulate = Color.WHITE
 		if i != _carry_slot:
 			# The carry pose owns tilt and size until it settles.
-			spr.rotation = WIGGLE_RAD * cos(TAU * WIGGLE_HZ * t) if (wiggle and i == _look_source) else 0.0
+			spr.rotation = WIGGLE_RAD * cos(TAU * WIGGLE_HZ * t) if (wiggle and i == _look_source and not on_places) else 0.0
 			spr.scale = _rest_scale(i)
 
 
@@ -605,7 +709,7 @@ func _animate_idle(_delta: float) -> void:
 func _animate_halos(glow: int) -> void:
 	for i in _halos.size():
 		var halo := _halos[i]
-		var on := _drawn_turn and glow >= 1 and i == _look_source and i < _shelf_sprites.size() \
+		var on := _drawn_turn and glow >= 1 and i == _look_source and _look_dest < 0 and i < _shelf_sprites.size() \
 			and _shelf_sprites[i].texture != null and i != _held_slot and i != _carry_slot and i != _delivered_slot
 		halo.visible = on
 		if on:
@@ -616,7 +720,7 @@ func _animate_halos(glow: int) -> void:
 
 ## Stepped back: the others, while the help has blocked them.
 func _stepped_back(i: int) -> bool:
-	return bool(_look.get("block_others", false)) and i != _look_source and not _look_also.has(i)
+	return _look_dest < 0 and bool(_look.get("block_others", false)) and i != _look_source and not _look_also.has(i)
 
 
 ## How far slot i is stepped back right now (0 for anything she can lift).
@@ -752,6 +856,18 @@ func _build_view() -> void:
 	_glow.scale = _glow_base
 	_glow.modulate = Color(1, 1, 1, Style.GLOW_REST)
 	add_child(_glow)
+	# An activity's places and its crate (docs/STYLE_GUIDE.md §7, layer 2b): above
+	# the boards and the pool of light, below the shadows of shelf things.
+	_places_root = Node2D.new()
+	_places_root.name = "Places"
+	add_child(_places_root)
+	_crate = Sprite2D.new()
+	_crate.texture = AssetLibrary.texture("crate")
+	_crate.scale = _fit_scale(_crate.texture, CRATE_PX)
+	_crate.position = ActivityLayout.CRATE * DESIGN
+	_crate.visible = false
+	_places_root.add_child(_crate)
+	_build_places()
 
 	# Every shelf shadow before any shelf sprite, so none covers a neighbour;
 	# then the hint's halos (docs/STYLE_GUIDE.md §7, layer 3b).
@@ -904,40 +1020,55 @@ func _on_item_released(slot: int, dest: int) -> void:
 	if slot < 0 or slot >= _shelf_sprites.size():
 		_held_slot = -1
 		return
+	# A place the help has stepped back is the same as nothing (M3-4).
+	if dest >= 0 and _blocked_dests.has(dest):
+		dest = -1
 	if dest < 0:
 		_return_to_slot(slot, true)   # released on nothing: boing home
 	else:
 		var act := _session.current()   # the activity this turn belongs to
 		var filling := _bubble.fills()
+		# With places the thing flies to the place it was put in, and rests there.
+		var to_place := _has_places(act) and dest < _bins.size()
+		var to := (_bins[dest] as BinView).hold_pos(_drawn_scale_at(slot)) if to_place else _customer_pos()
+		var size := BinView.HELD_PX / ITEM_DISPLAY_PX if to_place else 0.6
 		match _session.place(slot, dest):
 			"correct":
 				_busy = true
-				_stay = filling
-				_celebrate(slot, act.step_line(), act.thanks_line())
+				var holds: Array = act.dests()[dest].get("holds", []) if to_place else []
+				if to_place and str(act.manners().get("celebrate", "full")) == "light" and not act.is_done():
+					# Put away, with more to come: no cheer, no line, the host stays.
+					_fly_to_customer(slot, _on_put_away.bind(slot, dest, holds), to, size)
+				else:
+					_stay = filling
+					_celebrate(slot, act.step_line(), act.thanks_line(), to, size, dest if to_place else -1, holds)
 			"more":
 				# One of several: it flies to the customer and is gone; no cheer.
 				_busy = true
-				_fly_to_customer(slot, _on_one_landed.bind(slot))
+				_fly_to_customer(slot, _on_one_landed.bind(slot), to, size)
 			_:
-				_reject(slot, act.again_lines(slot))   # kind: giggle, return, brighten hint
+				_reject(slot, act.again_lines(slot), bool(act.manners().get("say_after_again", true)))   # kind: giggle, return, brighten hint
 	_held_slot = -1
 
 
 # ---------------------------------------------------------------- transitions
-func _celebrate(slot: int, step: String, thanks: String) -> void:
+func _celebrate(slot: int, step: String, thanks: String, to: Vector2 = _customer_pos(), size: float = 0.6,
+		place: int = -1, holds: Array = []) -> void:
 	_audio.play("cheer")
 	if not step.is_empty():
 		_audio.say(step, _customer_no, true)   # "Three! Three apples!" is never dropped
 	if not thanks.is_empty():
 		_audio.say(thanks, _customer_no)
-	_confetti.position = _customer_pos()
+	# Over the places when the thing went to one (M3-4), else over the customer.
+	_confetti.position = ActivityLayout.BINS.get_center() * DESIGN if place >= 0 else _customer_pos()
 	_confetti.restart()
 	_confetti.emitting = true
-	_fly_to_customer(slot, _on_delivered_landed.bind(slot))
+	_fly_to_customer(slot, _on_delivered_landed.bind(slot, place, holds), to, size)
 
 
-## The thing flies into the customer's hands, then `then` runs.
-func _fly_to_customer(slot: int, then: Callable) -> void:
+## The thing flies into the customer's hands (or to `to`, a place: M3-4), ending
+## at `size` times its shelf size, then `then` runs.
+func _fly_to_customer(slot: int, then: Callable, to: Vector2 = _customer_pos(), size: float = 0.6) -> void:
 	var spr := _shelf_sprites[slot]
 	spr.z_index = 10
 	if _carry_slot == slot:
@@ -947,8 +1078,8 @@ func _fly_to_customer(slot: int, then: Callable) -> void:
 		_shadows[slot].z_index = 0
 	_delivered_slot = slot
 	var t := create_tween()
-	t.tween_property(spr, "position", _customer_pos(), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(spr, "scale", _scale_of(slot) * 0.6, 0.35)
+	t.tween_property(spr, "position", to, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(spr, "scale", _scale_of(slot) * size, 0.35)
 	t.parallel().tween_property(spr, "rotation", 0.0, 0.15)
 	t.parallel().tween_method(_set_shadow_fade.bind(slot), _shadow_fade[slot], 0.0, 0.35)
 	t.tween_callback(then)
@@ -965,6 +1096,7 @@ func _on_one_landed(slot: int) -> void:
 	_prompt = act.prompt()
 	_bubble.update_prompt(_prompt)
 	_refresh_shelf(slot)
+	_pay_coins()
 	_help.reset()
 	_more_wait = true
 
@@ -974,15 +1106,17 @@ func _set_shadow_fade(v: float, slot: int) -> void:
 		_shadow_fade[slot] = v
 
 
-func _on_delivered_landed(slot: int) -> void:
+func _on_delivered_landed(slot: int, place: int = -1, holds: Array = []) -> void:
+	if place >= 0 and place < _bins.size():
+		# It rests on its shelf: the small picture there is what is left of it.
+		(_bins[place] as BinView).set_holds(holds)
+		if slot < _shelf_sprites.size():
+			_shelf_sprites[slot].visible = false
 	if _stay:
 		_bubble.fill_all()   # the last picture turns full; the bubble stays for the count
 	else:
 		_bubble.clear()      # that order is done; the next one pops in with its customer
-	_audio.play("coin")
-	_audio.play("till")
-	_spawn_coin()
-	_update_till()
+	_pay_coins()
 	# The customer makes their own happy move (docs/specs/M2-5.md).
 	var t := _start_customer_tween()
 	var kind := str(_content.customer(_customer_no).get("move", "hop"))
@@ -999,6 +1133,52 @@ func _on_delivered_landed(slot: int) -> void:
 	_add_leaving(t, slot)
 
 
+## Coins owed for what has landed (docs/specs/M3-4.md): one per coin the session
+## counts and the counter does not show yet. A serving turn earns one; a restock
+## earns none and shows none.
+func _pay_coins() -> void:
+	var any := false
+	while _coins_placed < _session.till():
+		_spawn_coin()
+		any = true
+	if any:
+		_audio.play("coin")
+		_audio.play("till")
+	_update_till()
+
+
+## A thing put away with more to come (docs/specs/M3-4.md): it is on its shelf
+## and the next one comes out. No cheer, no line; the host and the bubble stay.
+func _on_put_away(slot: int, dest: int, holds: Array) -> void:
+	_audio.play("pop")
+	if dest >= 0 and dest < _bins.size():
+		(_bins[dest] as BinView).set_holds(holds)
+		(_bins[dest] as BinView).hop()
+	_help.reset()
+	_refresh_shelf()   # a new thing is a new turn for the help
+	_pop_out(slot)
+	_pay_coins()
+	_animate_idle(0.0)   # drawn now, from a tween after this frame's _process
+	_busy = false
+
+
+## A thing comes out of the crate to its slot (or just pops in when there is no crate).
+func _pop_out(slot: int) -> void:
+	if slot < 0 or slot >= _shelf_sprites.size() or _drawn[slot] == "":
+		return
+	_pop_in(slot)
+	if ViewClock.is_frozen() or _crate == null or not _crate.visible:
+		return
+	_stop_return(slot)
+	var spr := _shelf_sprites[slot]
+	spr.position = _crate.position
+	var t := create_tween()
+	t.tween_property(spr, "position", _rest_pos(slot, true), POP_OUT_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func() -> void: spr.z_index = 0)
+	_return_tween = t
+	_return_slot = slot
+
+
 ## Slides out to the left and fades, taking the thing she gave; the next one
 ## (already named by the rules) slides in. One chain, so it stops with the scene
 ## and follows Engine.time_scale. Input stays ignored throughout.
@@ -1007,6 +1187,10 @@ func _add_leaving(t: Tween, slot: int) -> void:
 	t.tween_property(_customer, "position:x", SLIDE_OFF_X, SLIDE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(_customer, "modulate:a", 0.0, SLIDE_OUT)
 	t.parallel().tween_property(spr, "modulate:a", 0.0, SLIDE_OUT)
+	if not _bins.is_empty() and _session.activity_index() != _activity_index:
+		# The activity is over: its places and the crate go with its host (M3-4).
+		_kill_places_tween()
+		t.parallel().tween_property(_places_root, "modulate:a", 0.0, SLIDE_OUT)
 	t.tween_callback(func() -> void: _show_customer())
 	t.tween_property(_customer, "position:x", _stand_pos().x, SLIDE_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(_customer, "modulate:a", 1.0, SLIDE_IN)
@@ -1025,17 +1209,22 @@ func _show_turn() -> void:
 	if _session.activity_index() != _activity_index or _places() != _shelf_sprites.size():
 		_rebuild_for_activity()
 	_refresh_shelf()
+	# The first thing of a visit comes out of the crate (M3-4).
+	var act := _session.current()
+	if not act.slot_centers().is_empty() and not act.sources().is_empty():
+		_pop_out(0)
 	_present_turn()
 
 
-func _reject(slot: int, lines: PackedStringArray) -> void:
+func _reject(slot: int, lines: PackedStringArray, say_prompt := true) -> void:
 	# Kind, never "wrong": a giggle, the customer names what she gave, then asks
 	# again in the same words. The lines queue, so neither cuts the other off.
 	_audio.play("giggle")
 	_giggle_customer()
 	for line in lines:
 		_audio.say(line, _customer_no)
-	_audio.say(_prompt.line_slug, _customer_no)
+	if say_prompt:
+		_audio.say(_prompt.line_slug, _customer_no)
 	_bubble.pulse()   # the eye goes back to the picture of what was asked for
 	# The help grows first, so the float home aims at where the thing will rest.
 	_update_hints()
@@ -1063,10 +1252,13 @@ func _present_turn() -> void:
 	var p := act.prompt()
 	# The order is said and shown: one Prompt feeds the voice and the bubble.
 	_prompt = p
-	if p.speaker > 0:
+	if act.host() != "":
+		_customer_no = p.speaker   # 0 is the helper voice (M3-4)
+	elif p.speaker > 0:
 		_customer_no = p.speaker
 	_bubble.show_prompt(_prompt)
-	if not _prompt.is_empty():
+	# A quiet activity says its invitation once, on its first turn.
+	if not _prompt.is_empty() and (bool(act.manners().get("say_each_turn", true)) or act.turn() == 0):
 		_audio.say(_prompt.line_slug, _customer_no)
 	_update_hints()
 
@@ -1115,12 +1307,14 @@ func _rebuild_for_activity() -> void:
 		_add_halo()
 		if not _shelf_sprites.is_empty():
 			move_child(_halos[i], _shelf_sprites[0].get_index())
+	_build_places()
 
 
 ## Zones follows the activity: one slot per source, and its own destinations
 ## when every destination carries a rect (else the customer strip).
 func _layout_for(act: Activity) -> void:
 	_zones.configure(_places_of(act), _config.hit_box_size, _config.drop_zone_size)
+	_zones.set_slot_centers(act.slot_centers())
 	var rects: Array = []
 	for d in act.dests():
 		if (d as Dictionary).has("rect"):
@@ -1128,6 +1322,54 @@ func _layout_for(act: Activity) -> void:
 	_zones.set_dests(rects if not rects.is_empty() and rects.size() == act.dests().size() else [])
 	if _boards != null:
 		_boards.queue_redraw()   # the rows may have moved
+
+
+## Every destination of the activity has a rect: it has places of its own.
+func _has_places(act: Activity) -> bool:
+	var ds := act.dests()
+	if ds.is_empty():
+		return false
+	for d in ds:
+		if not (d as Dictionary).has("rect"):
+			return false
+	return true
+
+
+## The current activity's places (docs/specs/M3-4.md): one BinView per destination
+## that has a rect, and the crate while its host is the shopkeeper. Called once
+## the pool of light exists, and again whenever the activity changes.
+func _build_places() -> void:
+	for b in _bins:
+		_places_root.remove_child(b)
+		(b as Node).queue_free()
+	_bins.clear()
+	_blocked_dests = PackedInt32Array()
+	var act := _session.current()
+	var has := _has_places(act)
+	if has:
+		for d in act.dests():
+			var col: Rect2 = d["rect"]
+			var pic := Rect2((col.position.x + PLACE_INSET) * DESIGN.x, PLACE_TOP * DESIGN.y,
+				(col.size.x - 2.0 * PLACE_INSET) * DESIGN.x, (PLACE_BOTTOM - PLACE_TOP) * DESIGN.y)
+			var bv := BinView.new()
+			_places_root.add_child(bv)
+			bv.setup(pic, String(d["sprite"]), d.get("label", []))
+			bv.set_holds(d.get("holds", []))
+			_bins.append(bv)
+	_crate.visible = has and act.host() == "shopkeeper"
+	_kill_places_tween()
+	_places_root.modulate.a = 1.0
+	if has and _places_built and not ViewClock.is_frozen():
+		_places_root.modulate.a = 0.0
+		_places_tween = create_tween()
+		_places_tween.tween_property(_places_root, "modulate:a", 1.0, PLACES_FADE)
+	_places_built = true
+
+
+func _kill_places_tween() -> void:
+	if _places_tween != null and _places_tween.is_valid():
+		_places_tween.kill()
+	_places_tween = null
 
 
 ## A tap on the customer with empty hands: she says it again, the bubble pulses,
@@ -1193,10 +1435,13 @@ func _giggle_customer() -> void:
 ## (tests). She stands on the bottom edge of her picture, whatever its size.
 func _show_customer(tex: Texture2D = null) -> void:
 	if tex == null:
-		var ds := _session.current().dests()
-		if ds.is_empty():
-			return
-		tex = AssetLibrary.texture(String(ds[0]["sprite"]))
+		var slug := _session.current().host()
+		if slug == "":
+			var ds := _session.current().dests()
+			if ds.is_empty():
+				return
+			slug = String(ds[0]["sprite"])
+		tex = AssetLibrary.texture(slug)
 		if tex == null:
 			return
 	_customer.texture = tex
@@ -1325,11 +1570,25 @@ func _kill_back_tween() -> void:
 ## every frame by _animate_idle. `at_once` puts a step back on with no tween.
 func _update_hints(at_once := false) -> void:
 	var h := _session.current().hint()
-	_look_source = int(h.get("source", -1))
-	_look_also = PackedInt32Array(h.get("also", PackedInt32Array()))
 	_look = TurnHelp.shown(int(h.get("strength", 0)), _help.quiet_step())
-	if _look_source < 0 or _look_source >= _shelf_sprites.size():
-		_look["block_others"] = false   # never block everything
+	_blocked_dests = PackedInt32Array()
+	if str(h.get("on", "source")) == "dest":
+		# The look is for the places (M3-4); the thing keeps its plain look.
+		_look_dest = int(h.get("dest", -1))
+		_look_source = -1
+		_look_also = PackedInt32Array()
+		if _look_dest < 0 or _look_dest >= _bins.size():
+			_look["block_others"] = false   # never block everything
+		elif bool(_look["block_others"]):
+			for j in _bins.size():
+				if j != _look_dest:
+					_blocked_dests.append(j)
+	else:
+		_look_dest = -1
+		_look_source = int(h.get("source", -1))
+		_look_also = PackedInt32Array(h.get("also", PackedInt32Array()))
+		if _look_source < 0 or _look_source >= _shelf_sprites.size():
+			_look["block_others"] = false   # never block everything
 	_apply_blocked()
 	if bool(_look["block_others"]):
 		if at_once or ViewClock.is_frozen():
@@ -1347,7 +1606,8 @@ func _update_hints(at_once := false) -> void:
 ## every source but the right one and the others just as right.
 func _apply_blocked() -> void:
 	var blocked := PackedInt32Array()
-	var block := bool(_look.get("block_others", false))
+	# With the help on the places it is the places that step back, never the thing.
+	var block := bool(_look.get("block_others", false)) and _look_dest < 0
 	for i in _shelf_sprites.size():
 		var empty := i >= _drawn.size() or _drawn[i] == ""
 		if empty or (block and i != _look_source and not _look_also.has(i)):
@@ -1460,14 +1720,26 @@ func _update_till() -> void:
 
 
 func _update_drop_highlight(pos: Vector2) -> void:
-	var over := pos.x <= _config.drop_zone_size
+	if not _bins.is_empty():
+		# The strip is not a place during an activity with places (M3-4): the pool of
+		# light stays at rest, and the place under the thing grows a touch. It shows
+		# where the thing will go and tells nothing about the answer.
+		_set_drop_highlight(false, false)
+		var over := _zones.dest_at(pos)
+		for j in _bins.size():
+			(_bins[j] as BinView).set_over(j == over and not _blocked_dests.has(j))
+		return
+	var over_strip := pos.x <= _config.drop_zone_size
 	var near := pos.x <= _config.drop_zone_size + 0.12
-	_set_drop_highlight(over, near)
+	_set_drop_highlight(over_strip, near)
 
 
 ## The pool of light: brightest with a thing over the strip, brighter near it.
 ## Runs on every pointer sample, so it only starts a tween when the level changes.
 func _set_drop_highlight(over: bool, near: bool) -> void:
+	if not over and not near:
+		for b in _bins:
+			(b as BinView).set_over(false)
 	if _glow == null:
 		return
 	var level := 2 if over else (1 if near else 0)

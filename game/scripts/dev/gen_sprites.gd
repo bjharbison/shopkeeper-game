@@ -24,6 +24,10 @@ extends SceneTree
 ##                  is its base picture, never touched); --only takes item ids
 ##   --shapes       paint the six wooden shape pieces, shape_<shape>.png;
 ##                  --only takes shape names
+##   --props        paint the props instead (docs/specs/M3-4.md): an activity's
+##                  places, its crate, its invitation card and the ten paint
+##                  swatches, <slug>.png for every SpriteArt.prop_slugs();
+##                  --only takes slugs
 ##   --icon         paint the launcher icon instead (docs/specs/M5-2b.md):
 ##                  icon_192.png, icon_fg_432.png and icon_bg_432.png, to
 ##                  res://assets/icon unless --out is given
@@ -89,7 +93,7 @@ class Painter extends Node2D:
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
-	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false, "icon": false, "variants": false, "shapes": false}
+	var o := {"only": PackedStringArray(), "force": false, "out": "", "sheet": "", "backgrounds": false, "customers": false, "extras": false, "icon": false, "variants": false, "shapes": false, "props": false}
 	for a in args:
 		if a.begins_with("--only="):
 			o["only"] = a.substr(7).split(",", false)
@@ -111,6 +115,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			o["variants"] = true
 		elif a == "--shapes":
 			o["shapes"] = true
+		elif a == "--props":
+			o["props"] = true
 	if o["out"] == "":
 		if o["icon"]:
 			o["out"] = "res://assets/icon"
@@ -136,6 +142,9 @@ func _run() -> void:
 		return
 	if o["icon"]:
 		await _run_icon(o)
+		return
+	if o["props"]:
+		await _run_props(o)
 		return
 	if o["variants"] or o["shapes"]:
 		await _run_pieces(o)
@@ -229,6 +238,42 @@ func _run_pieces(o: Dictionary) -> void:
 	quit(0)
 
 
+func _run_props(o: Dictionary) -> void:
+	var slugs: PackedStringArray = SpriteArtCls.prop_slugs()
+	if not o["only"].is_empty():
+		for x in o["only"]:
+			if not slugs.has(x):
+				return _fail("unknown prop '%s'" % x)
+		slugs = o["only"]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(o["out"]))
+	var wrote := 0
+	var skipped := PackedStringArray()
+	var pictures := []
+	for slug in slugs:
+		var path := str(o["out"]).path_join("%s.png" % slug)
+		var keep: bool = FileAccess.file_exists(path) and not o["force"]
+		if keep:
+			skipped.append(slug)
+			if o["sheet"] == "":
+				continue
+		var img := await _paint(SpriteArtCls.prop_parts(slug), int(SpriteArtCls.PROP_PX.get(slug, Style.ITEM_PX)))
+		if keep:
+			continue
+		if img.save_png(path) != OK:
+			return _fail("could not save %s" % path)
+		wrote += 1
+		pictures.append(img)
+	if o["sheet"] != "":
+		# The sheet is laid out in 256 px cells.
+		var cells := []
+		for slug in slugs:
+			cells.append(await _paint(SpriteArtCls.prop_parts(slug)))
+		if _sheet(cells).save_png(o["sheet"]) != OK:
+			return _fail("could not save %s" % o["sheet"])
+	if not skipped.is_empty():
+		print("SPRITES kept (use --force to redraw): %s" % ", ".join(skipped))
+	print("SPRITES wrote=%d skipped=%d" % [wrote, skipped.size()])
+	quit(0)
 ## Every background the themes name: { slug: [colour, sunset, wall lift] }, first theme
 ## wins a shared slug, so "shop" and "shop_sunset" take the corner shop's colour.
 static func background_jobs(content) -> Dictionary:

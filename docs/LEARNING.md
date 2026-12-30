@@ -145,7 +145,7 @@ All in `game/config.cfg`, with the grown-up corner (M4-4) able to override five 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `[session] session_minutes` | 5 | 3, 5 or 8; replaces `rounds_per_session` as the main length control once M3-9 lands (0 = the old key decides, for tests and tuning) |
-| `[session] activities` | "restock,coins,bagging,shapes" | which activities may be played, in the order they are first met (grows as M3-4, M3-5, M3-6, M3-12 land) |
+| `[session] activities` | "restock,coins,bagging,shapes" | which activities may be played, in the order they are first met (grows as M3-4, M3-5, M3-6, M3-12 land). Shipped today as `restock` (M3-4); M3-5, M3-6 and M3-12 add `coins`, `bagging` and `shapes` |
 | `[session] serve_seconds`, `activity_seconds` | 15, 50 | what the plan counts for one customer and one activity before it has measured her |
 | `[session] adapt_pace` | "on" | "off" = always plan with those two numbers |
 | `[learning] difficulty_ceiling` | "middle" | "low" (L1 only), "middle" (to L3, no stretch), "high" (with stretch) |

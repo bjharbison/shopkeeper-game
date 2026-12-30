@@ -103,6 +103,7 @@ Back to front. Lower rows never draw over higher ones.
 | 0 | background picture: wall, skirting, floor, awning | `backgrounds/shop_<theme>.png` |
 | 1 | pool of light behind the customer | scene |
 | 2 | shelf boards, each with a lit top face and a darker front edge | `ShelfBoards` (M2-4b) |
+| 2b | an activity's places and the crate: above the shelf boards and the pool of light, below the shadows of shelf things (M3-4) | `BinView`, scene |
 | 3 | shadows of shelf things | scene |
 | 3b | the hint's halo, on turns that have a `Turn` (counting and later orders): a soft yellow blob behind the right thing, `Style.HINT_HALO`, alpha `HINT_HALO_SOFT` / `HINT_HALO_STRONG`, `HINT_HALO_SIZE` × the thing's height; the thing itself is never tinted there (M3-2) | scene |
 | 4 | shelf things | sprites |

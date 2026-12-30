@@ -14,6 +14,10 @@ const DIR := "res://data/"
 const COLORS := ["red", "blue", "yellow", "green", "orange", "purple", "pink", "brown", "black", "white"]
 const SHAPES := ["circle", "square", "triangle", "star", "heart", "rectangle"]
 const ARTICLES := ["a", "an", "some"]
+## Kinds of thing (docs/specs/M3-4.md); Session.KINDS is the kinds of activity.
+const KINDS := ["fruit", "baked", "toy", "animal"]
+## What a sort level may sort by.
+const SORT_BY := ["kind", "color", "size"]
 ## The two size words (docs/specs/M3-3.md); a middle size is never named.
 const SIZES := ["big", "small"]
 ## How numbers are said (docs/specs/M3-2.md); never shown as numerals.
@@ -38,6 +42,12 @@ const BUILTIN_SKILLS := {
 		{"slots": 3, "shapes": ["circle", "square", "triangle"]},
 		{"slots": 4, "shapes": ["circle", "square", "triangle", "star", "heart"]},
 		{"slots": 6, "shapes": ["circle", "square", "triangle", "star", "heart", "rectangle"]}]},
+	"sort": {"stretch_from": 0, "levels": [
+		{"by": ["kind"], "bins": 2, "things": 4},
+		{"by": ["color", "size"], "bins": 2, "things": 5,
+			"colors": ["red", "blue", "yellow", "green", "orange", "purple"], "scales": [0.6, 1.0]},
+		{"by": ["kind", "color"], "bins": 3, "things": 6,
+			"colors": ["red", "blue", "yellow", "green", "orange", "purple"]}]},
 }
 ## The three skills whose levels are checked for `slots` (count keeps its own checks).
 const _SLOT_SKILLS := ["color", "size", "shape"]
@@ -76,15 +86,15 @@ static func reset_shared() -> void:
 ## The corner shop, written out in code: the fallback when the files fail.
 static func builtin() -> Content:
 	var items := [
-		_item("apple", "apple", "apples", "an", "red", "", "a single shiny red apple"),
-		_item("bread", "bread", "", "some", "", "", "a crusty loaf of bread"),
+		_item("apple", "apple", "apples", "an", "red", "", "a single shiny red apple", [], "", "fruit"),
+		_item("bread", "bread", "", "some", "", "", "a crusty loaf of bread", [], "", "baked"),
 		_item("teddy", "teddy", "teddies", "a", "brown", "", "a cuddly brown teddy bear toy"),
 		_item("balloon", "balloon", "balloons", "a", "blue", "", "a single round blue party balloon on a short string",
 			COLORS, "a single round {color} party balloon on a short string"),
 		_item("flower", "flower", "flowers", "a", "pink", "", "a single cheerful pink flower in a pot",
 			COLORS, "a single cheerful {color} flower in a pot"),
-		_item("fish", "fish", "fish", "a", "orange", "", "a plump friendly orange fish"),
-		_item("cake", "cake", "cakes", "a", "", "", "a small frosted birthday cake"),
+		_item("fish", "fish", "fish", "a", "orange", "", "a plump friendly orange fish", [], "", "animal"),
+		_item("cake", "cake", "cakes", "a", "", "", "a small frosted birthday cake", [], "", "baked"),
 		_item("hat", "hat", "hats", "a", "", "", "a colourful party hat"),
 	]
 	var customers := [
@@ -108,6 +118,7 @@ static func builtin() -> Content:
 		"count_items": ["apple", "balloon", "flower", "fish"],
 		"color_items": ["balloon", "flower"],
 		"size_items": ["teddy", "cake", "hat", "fish"],
+		"sort_kinds": ["fruit", "toy", "animal"],
 		"customers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
 	}]
 	var c := from_tables(items, customers, themes)
@@ -230,6 +241,9 @@ func problems() -> PackedStringArray:
 			out.append("item %s comes in colour \"%s\", not one of %s" % [id, bad_col, COLORS])
 		elif not cols.is_empty() and not str(it.get("variant_subject", "")).contains("{color}"):
 			out.append("item %s comes in colours but its variant_subject has no {color}" % id)
+		var kind := str(it.get("kind", ""))
+		if kind != "" and not kind in KINDS:
+			out.append("item %s has kind \"%s\", not one of %s" % [id, kind, KINDS])
 	var seen_c := {}
 	for cu in _customers:
 		var missing := _missing_keys(cu, CUSTOMER_KEYS)
@@ -322,6 +336,12 @@ func problems() -> PackedStringArray:
 						out.append("theme %s asks for %s big or small, which it does not sell" % [tid, s])
 					elif _item_by_id.has(s) and str(_item_by_id[s].get("article", "")) == "some":
 						out.append("theme %s asks for %s big or small, which is \"some\"" % [tid, s])
+		# What a delivery is sorted into (M3-4). A theme with no sort_kinds is sound
+		# and simply cannot sort by kind. The first fault is the one named.
+		if th.has("sort_kinds"):
+			var sk_fault := _sort_kinds_fault(th["sort_kinds"])
+			if sk_fault != "":
+				out.append("theme %s %s" % [tid, sk_fault])
 		if th["customers"].is_empty():
 			out.append("theme %s has no customer" % tid)
 		for cid in th["customers"]:
@@ -341,6 +361,12 @@ func problems() -> PackedStringArray:
 				var fault := _level_fault(sid, levels[i])
 				if fault != "":
 					out.append("skill %s level %d %s" % [sid, i + 1, fault])
+			continue
+		if sid == "sort":
+			for i in levels.size():
+				var sort_fault := _sort_fault(levels[i])
+				if sort_fault != "":
+					out.append("skill sort level %d %s" % [i + 1, sort_fault])
 			continue
 		if sid != "count":
 			continue
@@ -414,6 +440,62 @@ static func _level_fault(sid: String, r: Variant) -> String:
 	return ""
 
 
+## The first fault of a theme's sort_kinds, as the end of a sentence; "" when sound.
+static func _sort_kinds_fault(v: Variant) -> String:
+	if not v is Array or v.size() < 2:
+		return "has fewer than 2 sort_kinds"
+	var seen := {}
+	for k in v:
+		var s := str(k)
+		if not s in KINDS:
+			return "sorts by unknown kind \"%s\"" % s
+		if seen.has(s):
+			return "lists the sort kind %s twice" % s
+		seen[s] = true
+	if seen.has("fruit") and seen.has("baked"):
+		return "sorts fruit and baked together, and both are food"
+	return ""
+
+
+## The first fault of one level of sort (docs/specs/M3-4.md); "" when sound.
+static func _sort_fault(r: Variant) -> String:
+	if not r is Dictionary:
+		return "is not a recipe"
+	var bins := int(r.get("bins", 0))
+	if bins < 2 or bins > 3:
+		return "has %d bins, outside 2..3" % bins
+	var things := int(r.get("things", 0))
+	if things < 2 or things > 8:
+		return "has %d things, outside 2..8" % things
+	var by = r.get("by", [])
+	if not by is Array or by.is_empty():
+		return "has an empty by"
+	for b in by:
+		if not str(b) in SORT_BY:
+			return "sorts by \"%s\", not one of %s" % [str(b), SORT_BY]
+	if by.has("size") and bins == 3:
+		return "sorts by size with 3 bins"
+	if by.has("color"):
+		var names = r.get("colors", [])
+		if not names is Array:
+			return "has no colors list"
+		for n in names:
+			if not str(n) in COLORS:
+				return "names color \"%s\", not one of %s" % [str(n), COLORS]
+		var usable: int = names.size()
+		if names.has("red") and names.has("green"):
+			usable -= 1   # red and green are never side by side
+		if usable < bins:
+			return "has %d bins, more than the %d colors it could show" % [bins, usable]
+	if by.has("size"):
+		var scales = r.get("scales", [])
+		if not scales is Array or scales.size() != 2:
+			return "sorts by size without exactly 2 scales"
+		var lo := minf(float(scales[0]), float(scales[1]))
+		var hi := maxf(float(scales[0]), float(scales[1]))
+		if hi < 1.6 * lo:
+			return "has its larger scale below 1.6 times its smaller"
+	return ""
 func item_ids() -> PackedStringArray:
 	var out := PackedStringArray()
 	for it in _items:
@@ -425,6 +507,20 @@ func item(id: String) -> Dictionary:
 	return _item_by_id.get(id, {}).duplicate(true)
 
 
+## "" for an unknown item or one with no kind.
+func item_kind(item_id: String) -> String:
+	return str(_item_by_id.get(item_id, {}).get("kind", ""))
+
+
+## The items of a kind, in items.json order; [] for "" or an unknown kind.
+func items_of_kind(kind: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if kind == "":
+		return out
+	for it in _items:
+		if str(it.get("kind", "")) == kind:
+			out.append(str(it.get("id", "")))
+	return out
 func has_item(id: String) -> bool:
 	return _item_by_id.has(id)
 
@@ -666,9 +762,9 @@ func oops_text(item_id: String) -> String:
 # --- internals ------------------------------------------------------------------
 
 static func _item(id: String, name: String, plural: String, article: String, color: String, shape: String, subject: String,
-		colors: Array = [], variant_subject: String = "") -> Dictionary:
+		colors: Array = [], variant_subject: String = "", kind: String = "") -> Dictionary:
 	return {"id": id, "name": name, "plural": plural, "article": article, "color": color, "shape": shape, "subject": subject,
-		"colors": colors.duplicate(), "variant_subject": variant_subject}
+		"colors": colors.duplicate(), "variant_subject": variant_subject, "kind": kind}
 
 
 static func _customer(id: int, name: String, pitch: float, move: String, subject: String) -> Dictionary:
@@ -691,6 +787,8 @@ static func _norm_item(row: Dictionary) -> Dictionary:
 	var cols = row.get("colors", [])
 	out["colors"] = Array(cols).map(func(v): return str(v)) if cols is Array else []
 	out["variant_subject"] = str(row.get("variant_subject", ""))
+	# Its kind (M3-4), "" when it has none: item(id) always has the key.
+	out["kind"] = str(row.get("kind", ""))
 	return out
 
 
@@ -709,7 +807,7 @@ static func _norm_theme(row: Dictionary) -> Dictionary:
 		out["items"] = Array(out["items"]).map(func(v): return str(v)) if out["items"] is Array else []
 	if out.has("icon_items"):
 		out["icon_items"] = Array(out["icon_items"]).map(func(v): return str(v)) if out["icon_items"] is Array else []
-	for key in ["count_items", "color_items", "size_items"]:
+	for key in ["count_items", "color_items", "size_items", "sort_kinds"]:
 		if out.has(key) and out[key] is Array:
 			out[key] = Array(out[key]).map(func(v): return str(v))
 	if out.has("customers"):

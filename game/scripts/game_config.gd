@@ -29,6 +29,8 @@ var help_clear_after: int = 3            ## wrong tries in one turn before the o
 var order_skills: PackedStringArray = PackedStringArray(["find"])  ## kinds of order customers may make; find always
 var fixed_level: int = 0                 ## 0 = the game picks; 1..4 = every skill at that level
 
+# --- [session] activities (docs/specs/M3-4.md) ---
+var activities: PackedStringArray = PackedStringArray()   ## which activities may be played, in the order they are first met; none = serving only
 # --- [voice] ---
 var voice_speed: float = 0.9   ## device speech rate (clips play at natural speed)
 var tts: bool = true            ## device speech when a line has no recorded clip
@@ -43,6 +45,8 @@ var screen_awake_seconds: float = 180.0     ## quiet seconds before the tablet m
 const _VALID_MODES := ["drag", "tap_tap"]
 ## Every kind of order the game knows (M3-3 and M3-7 build the rest).
 const ORDER_SKILLS := ["find", "count", "color", "size", "shape", "two_part"]
+## Every activity besides serving (M3-5, M3-6 and M3-12 build the rest).
+const ACTIVITIES := ["restock", "coins", "bagging", "shapes"]
 
 
 ## Load from a ConfigFile path (res:// or user://). Unknown/missing keys keep the
@@ -69,6 +73,7 @@ func load_from(path: String = "res://config.cfg") -> GameConfig:
 	attract_idle_seconds = clampf(float(cfg.get_value("session", "attract_idle_seconds", attract_idle_seconds)), 3.0, 600.0)
 	parent_exit_hold_seconds = clampf(float(cfg.get_value("session", "parent_exit_hold_seconds", parent_exit_hold_seconds)), 1.0, 10.0)
 	screen_awake_seconds = AwakeClock.clamp_seconds(float(cfg.get_value("session", "screen_awake_seconds", screen_awake_seconds)))
+	activities = _as_activities(cfg.get_value("session", "activities", activities))
 
 	order_skills = _as_skills(cfg.get_value("learning", "order_skills", order_skills))
 	fixed_level = clampi(int(cfg.get_value("learning", "fixed_level", fixed_level)), 0, 4)
@@ -105,6 +110,7 @@ func set_overrides(overrides: Dictionary) -> GameConfig:
 			"tts_volume": tts_volume = clampi(int(overrides[key]), 0, 100)
 			"order_skills": order_skills = _as_skills(overrides[key])
 			"fixed_level": fixed_level = clampi(int(overrides[key]), 0, 4)
+			"activities": activities = _as_activities(overrides[key])
 			_: push_warning("GameConfig: unknown override '%s'" % key)
 	return self
 
@@ -129,6 +135,19 @@ func _as_skills(v: Variant) -> PackedStringArray:
 	return out
 
 
+## "restock,coins" or a list → known names only, in the order given, none twice.
+func _as_activities(v: Variant) -> PackedStringArray:
+	var raw: Array = []
+	if v is Array or v is PackedStringArray:
+		raw = Array(v)
+	else:
+		raw = Array(str(v).split(","))
+	var out := PackedStringArray()
+	for x in raw:
+		var s := str(x).to_lower().strip_edges()
+		if s in ACTIVITIES and not out.has(s):
+			out.append(s)
+	return out
 func _as_mode(v: Variant) -> String:
 	var s := str(v).to_lower().strip_edges()
 	return s if s in _VALID_MODES else "drag"

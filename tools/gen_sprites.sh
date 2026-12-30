@@ -9,6 +9,8 @@
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --icon [--force]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --variants [--only=donut] [--force]
 #        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --shapes [--only=star] [--force]
+#        GODOT_BIN=/path/to/godot bash tools/gen_sprites.sh --props [--only=crate] [--force]
+#   --props paints bin_shelf.png, crate.png, card_restock.png and swatch_<color>.png (docs/specs/M3-4.md).
 #   --variants paints item_<id>_<color>.png, --shapes shape_<shape>.png (docs/specs/M3-3.md).
 #   --icon paints the launcher icon to game/assets/icon/ (docs/specs/M5-2b.md).
 #   --extras paints game/assets/sprites/coin.png and shopkeeper.png (docs/specs/M1-4b.md).

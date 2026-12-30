@@ -41,6 +41,7 @@ it.
 | "Again! Again!" | `rounds_per_session` | **up** |
 | Wants the same shop again | `theme` | set to that shop, e.g. `"pet_shop"` (only its button shows) |
 | Stuck on the start screen, can't choose | `theme` | `"any"` (one button, a shop picked for her) |
+| The restock in the middle loses her, or she asks to skip to customers | `activities` | set to `""` (customers only) |
 | Memorizes positions, goes robotic | `shuffle_every` | **down** (shuffle more often; 1 = every round) |
 
 ## Knob reference
@@ -109,6 +110,25 @@ tablet acts on it.
 **`help_clear_after`** — default `3`, range `2`–`5`. Wrong tries in one turn
 before the other things shrink, fade and cannot be picked up, so only the right
 one is left to hand over. She still makes the delivery herself.
+
+**`activities`** — default `"restock"`; missing or `""` = customers only. Which
+activities besides serving may be played, in the order she first meets them. One
+visit a session, half way through the day. Later items add `coins`, `bagging` and
+the shape box to the shipped value.
+
+*What she does in the restock:* a delivery crate appears on the counter and the
+shopkeeper says "Let's put these away." (the bubble shows a crate with an arrow
+up to a shelf). Two open shelves stand across the top, each with a picture tag:
+at level 1 one shelf is for one kind of thing (say fruit) and the other for
+another (say toys), and the right shelf has a yellow frame from the start. One
+thing at a time pops out of the crate; she carries it (drag, or tap then tap)
+to its shelf, where it stays. A wrong shelf: a giggle, the thing's name ("Hee
+hee, that's a banana!"), it floats back and the right shelf's frame comes on;
+after `help_clear_after` wrong tries the other shelf steps back. Letting go
+anywhere else costs nothing. After four things: confetti and "All put away!",
+then customers come again. No coins change hands. Worth watching: does she look
+at the tags, or only follow the frame? Does she wait for the next thing to pop
+out? About 30 to 50 seconds.
 
 **`order_skills`** (`[learning]`) — default `"find,count,color,size,shape"`. Which kinds of order
 customers make. `find` is one named thing and is always on. Every other

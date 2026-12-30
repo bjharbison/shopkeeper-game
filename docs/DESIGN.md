@@ -22,6 +22,17 @@ shop has its own wall, striped awning and shelf boards. Knob `theme`: `choose`
 different shop each session). The first corner shop is kept, unlisted, as the
 fallback.
 
+Half way through the shop day a delivery crate arrives (the restock, M3-4;
+knob `activities`). The shopkeeper says "Let's put these away." Two open
+shelves stand across the top, each with a picture tag of what belongs there
+(at level 1, things of one kind, say fruit, and things of another). One thing
+at a time pops out of the crate; she carries it to its shelf, where it stays.
+A wrong shelf gets the giggle and the thing's name, the right shelf's frame
+comes on, and after three wrong tries the other shelf steps back. After four
+things: confetti and "All put away!", then customers come again. Nothing is
+counted against her and no coins change hands. Later levels (once M3-8 steps
+levels) sort by colour, by big and small, and onto three shelves.
+
 ## Rules for a 4-year-old
 
 Drag-and-drop, large hit boxes, voice prompts instead of on-screen text (she
@@ -125,6 +136,10 @@ these names.
 | `voice/` | `order_<id>_<color>.ogg` / `oops_<id>_<color>.ogg` | a colour order and its naming line, every colour of a thing that comes in colours ("Can I have the red balloon, please?", "Hee hee, that's the blue balloon!"; M3-3) |
 | `voice/` | `order_<id>_big` / `_small`, `oops_<id>_big` / `_small` | a size order for each thing in a shop's `size_items` ("Can I have the big teddy, please?") |
 | `voice/` | `order_shape_<shape>.ogg` / `oops_shape_<shape>.ogg` | a shape order ("Can I have a star, please?") and its naming line ("Hee hee, that's a square!") |
+| `sprites/` | `bin_shelf.png` / `crate.png` | an activity's open shelf box and the delivery crate (512 px; `tools/gen_sprites.sh --props`; M3-4) |
+| `sprites/` | `card_<activity>.png` | the picture in the bubble when that activity begins (`card_restock`: a crate with an arrow up to a shelf) |
+| `sprites/` | `swatch_<color>.png` | a paint splat of one of the ten learning colours, the tag of a colour shelf |
+| `voice/` | `activity_restock.ogg` / `done_restock.ogg` | the shopkeeper starting and ending the restock ("Let's put these away.", "All put away!") |
 | `sfx/` | `pop` / `boing` / `cheer` / `giggle` / `coin` / `till` | event sounds |
 
 Resolution rules (`AssetLibrary`):

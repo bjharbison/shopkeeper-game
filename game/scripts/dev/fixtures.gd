@@ -60,6 +60,14 @@ const TABLE := {
 	"shop_size_3": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "state": {"turn": {"skill": "size", "level": 3, "item": "turtle", "size": "small"}}},
 	"shop_shape_1": {"scene": SHOP, "seed": SEED, "theme": "bakery", "state": {"turn": {"skill": "shape", "level": 1, "shape": "triangle"}}},
 	"shop_shape_3": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"turn": {"skill": "shape", "level": 3}}},
+	# The restock activity (docs/specs/M3-4.md).
+	"restock_kind_start": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"activity": {"id": "restock", "level": 1, "by": "kind"}}},
+	"restock_kind_mid": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"activity": {"id": "restock", "level": 1, "by": "kind", "done": 2}}},
+	"restock_color": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"activity": {"id": "restock", "level": 2, "by": "color", "done": 1}}},
+	"restock_size": {"scene": SHOP, "seed": SEED, "theme": "toy_shop", "state": {"activity": {"id": "restock", "level": 2, "by": "size", "done": 2}}},
+	"restock_three": {"scene": SHOP, "seed": SEED, "theme": "pet_shop", "state": {"activity": {"id": "restock", "level": 3, "by": "kind", "done": 3}}},
+	"restock_help_3": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"activity": {"id": "restock", "level": 1, "by": "kind", "wrong": 3}}},
+	"restock_held": {"scene": SHOP, "seed": SEED, "theme": "fruit_stand", "state": {"activity": {"id": "restock", "level": 1, "by": "kind"}, "held": {"slot": 0, "at": [0.5, 0.3]}}},
 }
 
 
@@ -70,7 +78,7 @@ static func names() -> PackedStringArray:
 ## {} when unknown. Shape: { "scene": path (or "node": a script path, built with
 ## new() and given nothing else, for a dev picture that is not a play state), "seed": int, "config": Dictionary of
 ## GameConfig overrides, "theme": theme id (default corner_shop), "state": Dictionary for the scene's apply_fixture,
-## "till": int (closing only), "skills": "find,count" (the order kinds; without it a
+## "till": int (closing only); a state with "activity": { "id", "level", ... } plays that activity alone at that level, "skills": "find,count" (the order kinds; without it a
 ## shop plays plain orders unless its state forces a "turn") }. Every key but "scene" is optional.
 static func get_fixture(name: String) -> Dictionary:
 	if not TABLE.has(name):
@@ -104,6 +112,11 @@ static func instantiate(name: String) -> Node:
 			cfg.set_overrides({"order_skills": f["skills"]})
 		elif not state.has("turn"):
 			cfg.set_overrides({"order_skills": "find"})
+		# The pictures from before the activities have no visit in the middle (M3-4);
+		# a fixture of an activity gives its own plan below.
+		cfg.set_overrides({"activities": ""})
+		if state.has("activity"):
+			cfg.set_overrides({"fixed_level": int((state["activity"] as Dictionary).get("level", 1))})
 		cfg.set_overrides(f.get("config", {}))
 		node.call("set_config_override", cfg)
 	if node.has_method("set_model_seed"):
@@ -112,4 +125,9 @@ static func instantiate(name: String) -> Node:
 		node.call("set_theme_override", str(f.get("theme", ThemePick.FALLBACK)))
 	if node.has_method("set_fixture_state"):
 		node.call("set_fixture_state", f.get("state", {}))
+	var st: Dictionary = f.get("state", {})
+	if st.has("activity") and node.has_method("set_plan_override"):
+		var ad: Dictionary = st["activity"]
+		var id := str(ad.get("id", ""))
+		node.call("set_plan_override", [{"activity": id, "turns": Session.turns_for(id, Content.shared(), int(ad.get("level", 1))), "forced": ad.duplicate(true)}])
 	return node
